@@ -1,0 +1,29 @@
+#!/bin/sh
+# Boots one headless AOSP emulator and relays its adb port to 0.0.0.0:5555.
+set -eu
+export ANDROID_SDK_ROOT=/opt/sdk HOME=/home/android ANDROID_AVD_HOME=/home/android/avd
+mkdir -p "$ANDROID_AVD_HOME/a.avd"
+# A stopped container can leave PID locks behind; nothing else runs in here.
+rm -rf "$ANDROID_AVD_HOME"/a.avd/*.lock "$HOME"/.android/avd/running 2>/dev/null || true
+cat > "$ANDROID_AVD_HOME/a.ini" <<INI
+path=$ANDROID_AVD_HOME/a.avd
+INI
+cat > "$ANDROID_AVD_HOME/a.avd/config.ini" <<INI
+AvdId=a
+PlayStore.enabled=false
+abi.type=x86_64
+hw.cpu.arch=x86_64
+hw.cpu.ncore=${CORES:-2}
+hw.ramSize=${RAM_MB:-2048}
+hw.lcd.width=${SCREEN_WIDTH:-1080}
+hw.lcd.height=${SCREEN_HEIGHT:-1920}
+hw.lcd.density=${SCREEN_DPI:-420}
+hw.keyboard=yes
+hw.gpu.enabled=yes
+hw.gpu.mode=swiftshader_indirect
+disk.dataPartition.size=2G
+image.sysdir.1=system-images/android-33/default/x86_64/
+tag.id=default
+INI
+socat TCP-LISTEN:5555,fork,reuseaddr TCP:127.0.0.1:5561 &
+exec /opt/sdk/emulator/emulator -avd a -ports 5560,5561 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on -no-metrics

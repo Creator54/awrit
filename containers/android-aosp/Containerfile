@@ -1,15 +1,24 @@
-# AOSP guest for development without Google services. Built locally, never published.
-# The SDK and emulator come from the same pinned image used by managed devices.
-# Inherited layers remain on disk; headless mode reduces running services only.
-FROM docker.io/budtmo/docker-android@sha256:ad9a868bcdd8e004f2212b777efc3ae9e0a8d87e0636d10f8e05e70df85762bc
-
+# Minimal headless AOSP guest for testing apps. Built locally, never published.
+# Only the emulator, platform-tools and one AOSP system image are kept; the SDK comes from
+# the same pinned image used by managed devices (no Appium, noVNC, supervisor or JDK).
+# Build: podman build -t localhost/awrit-android-aosp:latest containers/android-aosp
+FROM docker.io/budtmo/docker-android@sha256:ad9a868bcdd8e004f2212b777efc3ae9e0a8d87e0636d10f8e05e70df85762bc AS sdk
 USER root
 # Use existing SDK licenses. Fail if this package requires additional acceptance.
-# SDK package revisions can change upstream; record the installed package.xml.
 RUN sdkmanager "system-images;android-33;default;x86_64" </dev/null
 
-USER androidusr
-ENV EMULATOR_IMG_TYPE=default \
-    EMULATOR_SYS_IMG=x86_64 \
-    EMULATOR_HEADLESS=true \
-    EMULATOR_ADDITIONAL_ARGS=-no-window
+FROM docker.io/library/debian@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends socat ca-certificates libpulse0 libnss3 libgl1 \
+    libx11-6 libxcb1 libxkbcommon0 libdbus-1-3 libxcomposite1 libxdamage1 libxfixes3 libxext6 \
+    libxrandr2 libasound2 libxkbfile1 \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd -m -u 1000 android
+COPY --from=sdk /opt/android/emulator /opt/sdk/emulator
+COPY --from=sdk /opt/android/platform-tools /opt/sdk/platform-tools
+COPY --from=sdk /opt/android/system-images/android-33/default/x86_64 /opt/sdk/system-images/android-33/default/x86_64
+COPY run.sh /run.sh
+RUN chmod +x /run.sh
+USER android
+EXPOSE 5555
+CMD ["/run.sh"]

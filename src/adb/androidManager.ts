@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
   accessSync,
@@ -47,7 +47,7 @@ export const DEFAULT_IMAGE =
 export const LOCAL_AOSP_IMAGE = 'localhost/awrit-android-aosp:latest';
 
 function isDockerAndroidImage(image: string): boolean {
-  return image === LOCAL_AOSP_IMAGE || /^docker\.io\/budtmo\/docker-android[:@]/.test(image);
+  return /^docker\.io\/budtmo\/docker-android[:@]/.test(image);
 }
 
 // This image assumes rootful Docker and chowns /dev/kvm unconditionally.
@@ -68,6 +68,18 @@ if [ "$?" -ne 0 ]; then exit 1; fi
 chown androidusr:androidusr /home/androidusr
 chown -R androidusr:androidusr /home/androidusr/logs /home/androidusr/.android /home/androidusr/.config
 exec setpriv --reuid=androidusr --regid=androidusr --init-groups env HOME=/home/androidusr /home/androidusr/docker-android/mixins/scripts/run.sh`;
+
+// adb answers long before Android's system services exist; `am`/`pm` fail until this is "1".
+async function bootCompleted(adbBin: string, serial: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    execFile(
+      adbBin,
+      ['-s', serial, 'shell', 'getprop', 'sys.boot_completed'],
+      { timeout: 5000 },
+      (error, stdout) => resolve(!error && stdout.trim() === '1'),
+    );
+  });
+}
 
 export async function waitForAdb(
   adbBin: string,
@@ -94,7 +106,13 @@ export async function waitForAdb(
         resolve(true);
       });
     });
-    if (connected && (await listConnectedAdbDevices(adbBin)).includes(serial)) return true;
+    if (
+      connected &&
+      (await listConnectedAdbDevices(adbBin)).includes(serial) &&
+      (await bootCompleted(adbBin, serial))
+    ) {
+      return true;
+    }
     if (Date.now() < deadline)
       await new Promise((resolve) => setTimeout(resolve, Math.min(2000, deadline - Date.now())));
   }
@@ -496,7 +514,7 @@ export async function updateRegistry<T>(update: (registry: AndroidRegistry) => T
   }
 }
 
-// Managed images bundle x86_64 system images (containers/android-aosp/Containerfile).
+// Managed images bundle x86_64 system images (containers/android-aosp/Containerfile is the minimal local one).
 export const EMULATOR_IMAGE_ARCH = 'x86_64';
 
 const KVM_DEVICE = '/dev/kvm';
@@ -908,13 +926,30 @@ export async function captureDeviceLogcat(
 
 export const LOCAL_IMAGE = 'localhost/awrit-android:latest';
 
-function findContainerfile(): string | null {
+function findContainerfile(dir = 'android-emulator'): string | null {
   const candidates = [
-    process.env.AWRIT_CONTAINERFILE,
-    path.join(__dirname, '../containers/android-emulator/Containerfile'),
-    path.join(__dirname, '../../containers/android-emulator/Containerfile'),
+    dir === 'android-emulator' ? process.env.AWRIT_CONTAINERFILE : undefined,
+    path.join(__dirname, `../containers/${dir}/Containerfile`),
+    path.join(__dirname, `../../containers/${dir}/Containerfile`),
   ];
   return candidates.find((c): c is string => !!c && existsSync(c)) ?? null;
+}
+
+/** Builds the minimal AOSP image on first use; later starts reuse it. */
+async function ensureLocalAospImage(): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    await podmanExec(['image', 'exists', LOCAL_AOSP_IMAGE], 10000);
+    return { ok: true };
+  } catch {}
+  const containerfile = findContainerfile('android-aosp');
+  if (!containerfile) return { ok: false, message: 'containers/android-aosp/Containerfile not found.' };
+  process.stderr.write(`Building ${LOCAL_AOSP_IMAGE} (first use only, a few minutes)…\n`);
+  try {
+    const code = await buildImage(['-t', LOCAL_AOSP_IMAGE, path.dirname(containerfile)]);
+    return code === 0 ? { ok: true } : { ok: false, message: `podman build failed (exit ${code}).` };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 /**
@@ -1756,6 +1791,10 @@ export async function startDevice(
 
     const devModel = dev.deviceModel || process.env.AWRIT_ANDROID_DEVICE_MODEL;
     const image = dev.image || DEFAULT_IMAGE;
+    if (!containerExists && image === LOCAL_AOSP_IMAGE) {
+      const built = await ensureLocalAospImage();
+      if (!built.ok) return { ok: false, message: built.message };
+    }
     const dockerAndroid = isDockerAndroidImage(image);
 
     if (containerExists && dockerAndroid) {

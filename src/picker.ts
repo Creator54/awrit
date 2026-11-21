@@ -95,9 +95,9 @@ function adbPath(): string {
 function createArgs(): string[] | null {
   const name = select('New VM name', [], true);
   if (!name) return null;
-  const image = select('Image', ['Google APIs (default: 13)', 'AOSP 13 (local build)']);
+  const image = select('Image', ['Google APIs (default: 13)', 'AOSP 13 (minimal, built on first start)']);
   if (!image) return null;
-  if (image === 'AOSP 13 (local build)') {
+  if (image === 'AOSP 13 (minimal, built on first start)') {
     return ['device', 'create', name, `--image=${LOCAL_AOSP_IMAGE}`];
   }
   const version = select('Android version', ['Default: pinned Android 13'], true);

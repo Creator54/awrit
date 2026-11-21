@@ -206,7 +206,7 @@ describe('Android Manager', () => {
     );
     writeFileSync(
       path.join(bin, 'adb'),
-      '#!/bin/sh\nif [ "$1" = devices ]; then printf "127.0.0.1:5597\\tdevice\\n"; fi\nexit 0\n',
+      '#!/bin/sh\nif [ "$1" = devices ]; then printf "127.0.0.1:5597\\tdevice\\n"; fi\nif [ "$3" = shell ]; then echo 1; fi\nexit 0\n',
       { mode: 0o755 },
     );
     process.env.PATH = `${bin}${path.delimiter}${previousPath}`;
@@ -599,7 +599,7 @@ fi
     );
     writeFileSync(
       path.join(bin, 'adb'),
-      '#!/bin/sh\nif [ "$1" = devices ]; then printf "127.0.0.1:65491\\tdevice\\n"; fi\n',
+      '#!/bin/sh\nif [ "$1" = devices ]; then printf "127.0.0.1:65491\\tdevice\\n"; fi\nif [ "$3" = shell ]; then echo 1; fi\n',
       { mode: 0o700 },
     );
     process.env.PATH = `${bin}${path.delimiter}${previousPath}`;
@@ -610,7 +610,7 @@ fi
         LOCAL_AOSP_IMAGE,
         'local/custom-android',
       ]) {
-        const managed = image !== 'local/custom-android';
+        const managed = image !== 'local/custom-android' && image !== LOCAL_AOSP_IMAGE;
         const name = image.includes('budtmo')
           ? image === DEFAULT_IMAGE
             ? 'headless-default'
@@ -720,7 +720,7 @@ esac
     );
     writeFileSync(
       path.join(bin, 'adb'),
-      '#!/bin/sh\nif [ "$1" = devices ]; then printf "127.0.0.1:65493\\tdevice\\n"; fi\n',
+      '#!/bin/sh\nif [ "$1" = devices ]; then printf "127.0.0.1:65493\\tdevice\\n"; fi\nif [ "$3" = shell ]; then echo 1; fi\n',
       { mode: 0o700 },
     );
     process.env.PATH = `${bin}${path.delimiter}${previousPath}`;
@@ -749,7 +749,7 @@ esac
           (
             await executeDeviceAction('create', name, {
               port: 65493,
-              image: scenario === 'stopped' ? LOCAL_AOSP_IMAGE : DEFAULT_IMAGE,
+              image: DEFAULT_IMAGE,
             })
           ).ok,
         ).toBe(true);
@@ -791,7 +791,7 @@ esac
           (
             await executeDeviceAction('create', name, {
               port: 65493,
-              image: scenario === 'stale-stop' ? LOCAL_AOSP_IMAGE : DEFAULT_IMAGE,
+              image: DEFAULT_IMAGE,
             })
           ).ok,
         ).toBe(true);
@@ -839,10 +839,17 @@ esac
 
   test('ADB readiness checks device state instead of trusting connect exit status', async () => {
     const adb = path.join(tempDir, 'fake-adb');
-    writeFileSync(adb, '#!/bin/sh\nif [ "$1" = devices ]; then printf "serial\\tdevice\\n"; fi\n', {
+    writeFileSync(adb, '#!/bin/sh\nif [ "$1" = devices ]; then printf "serial\\tdevice\\n"; fi\nif [ "$3" = shell ]; then echo 1; fi\n', {
       mode: 0o755,
     });
     expect(await waitForAdb(adb, 'serial', 1000)).toBe(true);
+    // Listed by adb but Android has not finished booting.
+    writeFileSync(
+      adb,
+      '#!/bin/sh\nif [ "$1" = devices ]; then printf "serial\\tdevice\\n"; fi\nif [ "$3" = shell ]; then echo; fi\n',
+      { mode: 0o755 },
+    );
+    expect(await waitForAdb(adb, 'serial', 50)).toBe(false);
     writeFileSync(adb, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
     expect(await waitForAdb(adb, 'serial', 50)).toBe(false);
     expect(await waitForAdb('/nonexistent/adb', 'serial', 50)).toBe(false);
