@@ -26,4 +26,4 @@ image.sysdir.1=system-images/android-33/default/x86_64/
 tag.id=default
 INI
 socat TCP-LISTEN:5555,fork,reuseaddr TCP:127.0.0.1:5561 &
-exec /opt/sdk/emulator/emulator -avd a -ports 5560,5561 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on -no-metrics
+exec /opt/sdk/emulator/emulator -avd a -ports 5560,5561 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -accel on -no-metrics
