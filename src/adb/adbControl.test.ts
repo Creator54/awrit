@@ -1231,6 +1231,43 @@ describe('ADB Control', () => {
     }
   });
 
+  test('hover cursor follows tappable and editable elements in the screen tree', () => {
+    const element = {
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 1, height: 1 }),
+      addEventListener() {},
+      style: {},
+    };
+    const context: any = vm.createContext({
+      document: {
+        getElementById: () => element,
+        querySelectorAll: () => [],
+        addEventListener() {},
+        visibilityState: 'visible',
+      },
+      window: { addEventListener() {} },
+      fetch: async () => ({ ok: false }),
+      Date,
+      setTimeout,
+      clearTimeout,
+      setInterval: () => 0,
+      clearInterval,
+    });
+    vm.runInContext(getAdbHtml(1080, 2400).split('<script>')[1].split('</script>')[0], context);
+    const xml = [
+      '<node class="android.widget.FrameLayout" clickable="false" bounds="[0,0][1080,2400]"/>',
+      '<node class="android.widget.Button" clickable="true" enabled="true" bounds="[0,100][500,200]"/>',
+      '<node class="android.widget.Button" clickable="true" enabled="false" bounds="[0,300][500,400]"/>',
+      '<node class="android.widget.EditText" clickable="true" enabled="true" bounds="[0,500][500,600]"/>',
+    ].join('');
+    const targets = vm.runInContext('parseHoverTargets', context)(xml);
+    vm.runInContext(`hoverTargets = ${JSON.stringify(targets)}`, context);
+    const cursor = vm.runInContext('hoverCursor', context);
+    expect(cursor({ x: 10, y: 150 })).toBe('pointer');
+    expect(cursor({ x: 10, y: 350 })).toBe('default');
+    expect(cursor({ x: 10, y: 550 })).toBe('text');
+    expect(cursor({ x: 900, y: 1500 })).toBe('default');
+  });
+
   /** The real template in a vm, with an endpoint that answers each request after a delay. */
   function delayedGestureHarness(ackMs = 100) {
     const handlers: Record<string, (event: any) => void> = {};

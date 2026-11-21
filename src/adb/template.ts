@@ -144,7 +144,7 @@ button svg {
     width: 100%;
     height: 100%;
     object-fit: contain;
-    cursor: pointer;
+    cursor: default;
     touch-action: none;
 }
 .fps-pill {
@@ -1096,6 +1096,73 @@ img.addEventListener('touchstart', onTouchStart, { passive: false });
 window.addEventListener('touchmove', onTouchMove, { passive: false });
 window.addEventListener('touchend', onTouchEnd);
 window.addEventListener('touchcancel', () => endGestures());
+
+// Cursor feedback: pointer over tappable elements, text over fields, from the screen's
+// accessibility tree. The tree is read at most once per HOVER_REFRESH_MS and only while the
+// mouse rests, so hovering costs no device work on every move.
+const HOVER_IDLE_MS = 120;
+const HOVER_REFRESH_MS = 700;
+let hoverTargets = [];
+let hoverAt = 0;
+let hoverLoading = false;
+let hoverTimer = null;
+let hoverEvent = null;
+function parseHoverTargets(xml) {
+    const targets = [];
+    for (const tag of xml.matchAll(/<node\\b([^>]*)>/g)) {
+        const attrs = {};
+        for (const attr of tag[1].matchAll(/([\\w-]+)="([^"]*)"/g)) attrs[attr[1]] = attr[2];
+        if (attrs.enabled === 'false') continue;
+        const kind = (attrs.class || '').includes('EditText')
+            ? 'text'
+            : (attrs.clickable === 'true' || attrs['long-clickable'] === 'true' || attrs.checkable === 'true')
+                ? 'pointer'
+                : null;
+        const box = (attrs.bounds || '').match(/-?\\d+/g);
+        if (kind && box && box.length === 4) targets.push({ kind, l: +box[0], t: +box[1], r: +box[2], b: +box[3] });
+    }
+    return targets;
+}
+function hoverCursor(pt) {
+    let kind = 'default';
+    for (const t of hoverTargets) {
+        if (pt.x < t.l || pt.x >= t.r || pt.y < t.t || pt.y >= t.b) continue;
+        if (t.kind === 'text') return 'text';
+        kind = 'pointer';
+    }
+    return kind;
+}
+async function refreshHover() {
+    if (hoverLoading) return;
+    hoverLoading = true;
+    try {
+        const res = await fetch('/ui');
+        if (res.ok) {
+            hoverTargets = parseHoverTargets(await res.text());
+            hoverAt = Date.now();
+        }
+    } catch (e) {
+        hoverTargets = [];
+    } finally {
+        hoverLoading = false;
+    }
+    if (hoverEvent) applyHover(hoverEvent);
+}
+function applyHover(e) {
+    const pt = getDeviceCoords(e);
+    img.style.cursor = pt ? hoverCursor(pt) : 'default';
+}
+img.addEventListener('pointermove', (e) => {
+    if (e.pointerType && e.pointerType !== 'mouse') return;
+    hoverEvent = { clientX: e.clientX, clientY: e.clientY };
+    if (isDown) return;
+    applyHover(hoverEvent);
+    if (hoverTimer) clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(() => {
+        hoverTimer = null;
+        if (Date.now() - hoverAt >= HOVER_REFRESH_MS) refreshHover();
+    }, HOVER_IDLE_MS);
+});
 
 // Immediate & Periodic status check for HUD
 async function updateStatus() {
