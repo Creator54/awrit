@@ -1,7 +1,8 @@
 # Minimal headless AOSP guest for testing apps. Built locally, never published.
 # Only the emulator, platform-tools and one AOSP system image are kept; the SDK comes from
 # the same pinned image used by managed devices (no Appium, noVNC, supervisor or JDK).
-# Build: podman build -t localhost/awrit-android-aosp:latest containers/android-aosp
+# Built automatically on first `awrit device start`; to build by hand:
+#   podman build -t localhost/awrit-android-aosp:latest containers/android-aosp
 FROM docker.io/budtmo/docker-android@sha256:ad9a868bcdd8e004f2212b777efc3ae9e0a8d87e0636d10f8e05e70df85762bc AS sdk
 USER root
 # Use existing SDK licenses. Fail if this package requires additional acceptance.

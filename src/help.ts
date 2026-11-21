@@ -74,10 +74,10 @@ export function showHelp(opts: ParsedOptions = options): void {
     }
     if (command === 'build')
       footer =
-        'Builds an SDK-only base image. It cannot run Android. For AOSP 13: podman build -f containers/android-aosp/Containerfile -t localhost/awrit-android-aosp:latest containers/android-aosp\n';
+        'Builds an SDK-only base image. It cannot run Android. The minimal AOSP 13 image builds itself on first start: awrit device create NAME --image=localhost/awrit-android-aosp:latest\n';
     if (command === 'create')
       footer =
-        'Default: pinned Google APIs Android 13.\nAOSP 13: --image=localhost/awrit-android-aosp:latest (build locally first; see `awrit device build --help`).\n';
+        'Default: pinned Google APIs Android 13.\nMinimal AOSP 13: --image=localhost/awrit-android-aosp:latest (built locally on first start, about 5.7 GB).\n';
   } else if (opts.dev) {
     groups.push([
       'Development',

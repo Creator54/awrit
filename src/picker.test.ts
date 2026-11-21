@@ -70,7 +70,7 @@ exit 2
     expect(await pickArgs()).toEqual(['device', 'create', 'testvm']);
     process.env.AWRIT_TEST_INPUT = 'custom';
     expect(await pickArgs()).toEqual(['device', 'create', 'testvm', '--api=14.0']);
-    process.env.AWRIT_TEST_IMAGE = 'AOSP 13 (local build)';
+    process.env.AWRIT_TEST_IMAGE = 'AOSP 13 (minimal, built on first start)';
     expect(await pickArgs()).toEqual([
       'device',
       'create',
