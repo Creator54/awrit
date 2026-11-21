@@ -943,7 +943,16 @@ async function ensureLocalAospImage(): Promise<{ ok: true } | { ok: false; messa
   } catch {}
   const containerfile = findContainerfile('android-aosp');
   if (!containerfile) return { ok: false, message: 'containers/android-aosp/Containerfile not found.' };
-  process.stderr.write(`Building ${LOCAL_AOSP_IMAGE} (first use only, a few minutes)…\n`);
+  process.stderr.write(
+    [
+      'First start: building the minimal Android image (one time, a few minutes).',
+      '  Downloads the pinned budtmo/docker-android SDK image (about 12 GB) from Docker Hub, which',
+      '  includes the Google Android SDK emulator and system image under their own licenses.',
+      '  Keeps about 5.7 GB; the download is a build step and can be removed afterwards.',
+      `  Image: ${LOCAL_AOSP_IMAGE} (stays on this machine, never uploaded)`,
+      '',
+    ].join('\n'),
+  );
   try {
     const code = await buildImage(['-t', LOCAL_AOSP_IMAGE, path.dirname(containerfile)]);
     return code === 0 ? { ok: true } : { ok: false, message: `podman build failed (exit ${code}).` };
