@@ -27,6 +27,7 @@ import {
   LOCAL_AOSP_IMAGE,
   listConnectedAdbDevices,
   mergeManagedDevices,
+  parseRam,
   parseResolution,
   reverseDevicePort,
   startDevice,
@@ -192,6 +193,19 @@ describe('Android Manager', () => {
     }
   });
 
+  test('guest RAM is validated and stored on the profile', async () => {
+    expect(parseRam(1536)).toBe(1536);
+    expect(parseRam('2048')).toBe(2048);
+    for (const bad of [1023, 8193, 1536.5, '1.5G', '', '-1', '0x800', NaN, undefined]) {
+      expect(parseRam(bad)).toBeUndefined();
+      expect((await createDevice('bad-ram', { ramMb: bad as any })).ok).toBe(bad === undefined);
+      await executeDeviceAction('delete', 'bad-ram', { force: true });
+    }
+    const ok = await createDevice('ram-ok', { port: 5594, ramMb: 1536 });
+    expect(ok.profile?.ramMb).toBe(1536);
+    await executeDeviceAction('delete', 'ram-ok', { force: true });
+  });
+
   test('a profile without a resolution still starts', async () => {
     const bin = mkdtempSync(path.join(tmpdir(), 'awrit-start-'));
     const runLog = path.join(bin, 'runs.log');
@@ -218,7 +232,15 @@ describe('Android Manager', () => {
       const runs = readFileSync(runLog, 'utf8');
       expect(runs.split(' ')).toContain('run');
       expect(runs).not.toContain('SCREEN_WIDTH');
+      expect(runs).not.toContain('RAM_MB');
+      await executeDeviceAction('stop', 'no-resolution-start', {});
+      await executeDeviceAction('delete', 'no-resolution-start', { force: true });
+      writeFileSync(runLog, '');
+      expect((await createDevice('ram-start', { port: 5597, image: LOCAL_AOSP_IMAGE, ramMb: 1536 })).ok).toBe(true);
+      expect((await startDevice('ram-start', { force: true })).ok).toBe(true);
+      expect(readFileSync(runLog, 'utf8')).toContain('RAM_MB=1536');
     } finally {
+      await executeDeviceAction('delete', 'ram-start', { force: true });
       process.env.PATH = previousPath;
       delete process.env.AWRIT_TEST_RUN_LOG;
       await executeDeviceAction('delete', 'no-resolution-start', { force: true });

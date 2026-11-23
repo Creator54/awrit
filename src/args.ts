@@ -95,6 +95,12 @@ export const possibleOptions = {
     string: true,
     arg: 'WIDTHxHEIGHT[@DPI]',
   },
+  ram: {
+    short: undefined,
+    description: 'Guest RAM in MB for the minimal AOSP image (1024-8192, default 2048)',
+    string: true,
+    arg: 'MB',
+  },
   out: {
     short: undefined,
     description: 'Output file path (e.g. screenshot.png)',

@@ -1,6 +1,6 @@
 import type { Option, ParsedOptions } from '../args';
 import { possibleOptions } from '../args';
-import { executeDeviceAction, parseResolution, RESOLUTION_FORMAT } from './androidManager';
+import { executeDeviceAction, parseRam, parseResolution, RAM_FORMAT, RESOLUTION_FORMAT } from './androidManager';
 
 export const ANDROID_COMMANDS = [
   'doctor',
@@ -24,7 +24,7 @@ export const DEVICE_COMMAND_OPTIONS: Record<(typeof ANDROID_COMMANDS)[number], O
   list: [],
   show: [],
   prune: ['yes'],
-  create: ['api', 'image', 'device', 'resolution', 'port'],
+  create: ['api', 'image', 'device', 'resolution', 'ram', 'port'],
   start: ['force'],
   stop: [],
   delete: ['force', 'yes'],
@@ -167,6 +167,11 @@ export async function runAndroidCli(options: ParsedOptions): Promise<number | nu
       );
     }
     extraArgs.resolution = parsedResolution.resolution;
+  }
+  if (options.ram !== undefined) {
+    const ram = parseRam(options.ram);
+    if (ram === undefined) return usageError(`Invalid --ram '${String(options.ram)}'. Use ${RAM_FORMAT}.`);
+    extraArgs.ramMb = ram;
   }
   if (options.out) {
     extraArgs.out = String(options.out).trim();

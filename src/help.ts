@@ -41,6 +41,7 @@ export function showHelp(opts: ParsedOptions = options): void {
       'image',
       'device',
       'resolution',
+      'ram',
       'port',
       'force',
       'out',

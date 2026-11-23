@@ -129,6 +129,7 @@ export interface DeviceProfile {
   image?: string;
   deviceModel?: string;
   resolution?: DeviceResolution;
+  ramMb?: number;
   createdAt: number;
 }
 
@@ -202,6 +203,14 @@ const RESOLUTION_SIZE_MIN = 320;
 const RESOLUTION_SIZE_MAX = 8192;
 const RESOLUTION_DPI_MIN = 72;
 const RESOLUTION_DPI_MAX = 640;
+
+export const RAM_FORMAT = 'a whole number of MB from 1024 to 8192';
+
+/** Guest RAM in MB, or undefined when the input is not a whole number in range. */
+export function parseRam(input: unknown): number | undefined {
+  const n = typeof input === 'number' ? input : /^\d+$/.test(String(input).trim()) ? Number(String(input).trim()) : NaN;
+  return Number.isInteger(n) && n >= 1024 && n <= 8192 ? n : undefined;
+}
 
 /** Accepted resolution format, quoted in every rejection so callers know what to send. */
 export const RESOLUTION_FORMAT =
@@ -1642,6 +1651,7 @@ export async function createDevice(
     api?: string;
     deviceModel?: string;
     resolution?: DeviceResolution;
+    ramMb?: number;
   } = {},
 ): Promise<{ ok: boolean; message: string; profile?: DeviceProfile }> {
   // Validate device name (letters, numbers, underscores, dashes only)
@@ -1659,6 +1669,9 @@ export async function createDevice(
 
   const parsedResolution = parseResolution(options.resolution);
   if (!parsedResolution.ok) return { ok: false, message: parsedResolution.error };
+  if (options.ramMb !== undefined && parseRam(options.ramMb) === undefined) {
+    return { ok: false, message: `Invalid RAM. Use ${RAM_FORMAT}.` };
+  }
 
   return updateRegistry((registry) => {
     if (registry.devices[name]) {
@@ -1711,6 +1724,7 @@ export async function createDevice(
       image,
       deviceModel: options.deviceModel || process.env.AWRIT_ANDROID_DEVICE_MODEL,
       resolution: parsedResolution.resolution,
+      ...(options.ramMb === undefined ? {} : { ramMb: options.ramMb }),
       createdAt: Date.now(),
     };
 
@@ -1873,6 +1887,7 @@ trap - EXIT
             ...(dev.resolution.density ? ['-e', `SCREEN_DPI=${dev.resolution.density}`] : []),
           ]
         : []),
+      ...(dev.ramMb ? ['-e', `RAM_MB=${dev.ramMb}`] : []),
       // Fall back to clean authfile if host ~/.docker/config.json has expired credentials
       '--authfile',
       ensureContainerAuthFile(),
