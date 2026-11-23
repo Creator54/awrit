@@ -5,6 +5,7 @@
 #   podman build -t localhost/awrit-android-aosp:latest containers/android-aosp
 FROM docker.io/budtmo/docker-android@sha256:ad9a868bcdd8e004f2212b777efc3ae9e0a8d87e0636d10f8e05e70df85762bc AS sdk
 USER root
+LABEL awrit.build=android-aosp
 # Use existing SDK licenses. Fail if this package requires additional acceptance.
 RUN sdkmanager "system-images;android-33;default;x86_64" </dev/null
 

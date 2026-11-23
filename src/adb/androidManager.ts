@@ -964,7 +964,12 @@ async function ensureLocalAospImage(): Promise<{ ok: true } | { ok: false; messa
   );
   try {
     const code = await buildImage(['-t', LOCAL_AOSP_IMAGE, path.dirname(containerfile)]);
-    return code === 0 ? { ok: true } : { ok: false, message: `podman build failed (exit ${code}).` };
+    if (code !== 0) return { ok: false, message: `podman build failed (exit ${code}).` };
+    // The SDK build stage keeps a second 4 GB copy of the system image; drop it (the label marks only that stage).
+    await podmanExec(['image', 'prune', '-f', '--filter', 'label=awrit.build=android-aosp'], 120000).catch((error) =>
+      process.stderr.write(`Could not remove the build stage image: ${error instanceof Error ? error.message : error}\n`),
+    );
+    return { ok: true };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : String(error) };
   }
