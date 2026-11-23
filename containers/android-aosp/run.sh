@@ -25,7 +25,8 @@ disk.dataPartition.size=6442450944
 image.sysdir.1=system-images/android-33/default/x86_64/
 tag.id=default
 INI
-# Disable stock apps Awrit never needs (~220 MB less guest RAM). The state lives in /data, so once per device; DEBLOAT=0 skips it.
+# First boot only (state lives in /data): disable stock apps Awrit never needs (~220 MB less guest RAM) and turn off
+# window animations (app launch 165 ms -> 38 ms, and screenshots settle sooner). DEBLOAT=0 skips both.
 debloat() {
   adb=/opt/sdk/platform-tools/adb; dev=emulator-5560
   [ -e "$ANDROID_AVD_HOME/a.avd/.debloated" ] || [ "${DEBLOAT:-1}" = 0 ] && return 0
@@ -49,6 +50,9 @@ debloat() {
     com.android.onetimeinitializer com.android.emulator.multidisplay com.android.statementservice \
     org.chromium.webview_shell com.android.remoteprovisioner com.android.dynsystem; do
     "$adb" -s $dev shell pm disable-user --user 0 "$p" >/dev/null 2>&1 || true
+  done
+  for k in window_animation_scale transition_animation_scale animator_duration_scale; do
+    "$adb" -s $dev shell settings put global $k 0 || true
   done
   touch "$ANDROID_AVD_HOME/a.avd/.debloated"
 }
