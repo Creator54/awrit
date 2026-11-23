@@ -21,7 +21,7 @@ hw.lcd.density=${SCREEN_DPI:-420}
 hw.keyboard=yes
 hw.gpu.enabled=yes
 hw.gpu.mode=swiftshader_indirect
-disk.dataPartition.size=2G
+disk.dataPartition.size=6442450944
 image.sysdir.1=system-images/android-33/default/x86_64/
 tag.id=default
 INI
