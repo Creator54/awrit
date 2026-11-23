@@ -193,6 +193,12 @@ describe('Android Manager', () => {
     }
   });
 
+  test('--image=aosp selects the minimal local image', async () => {
+    const created = await createDevice('short-aosp', { port: 5596, image: 'aosp' });
+    expect(created.profile?.image).toBe(LOCAL_AOSP_IMAGE);
+    await executeDeviceAction('delete', 'short-aosp', { force: true });
+  });
+
   test('guest RAM is validated and stored on the profile', async () => {
     expect(parseRam(1536)).toBe(1536);
     expect(parseRam('2048')).toBe(2048);

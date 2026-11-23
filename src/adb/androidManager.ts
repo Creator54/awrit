@@ -1717,7 +1717,7 @@ export async function createDevice(
       }
     }
 
-    let image = options.image;
+    let image = options.image === 'aosp' ? LOCAL_AOSP_IMAGE : options.image;
     if (!image) {
       if (options.api) {
         const cleanApi = options.api.replace(/^android-?/i, '');
