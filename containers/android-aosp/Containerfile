@@ -8,6 +8,9 @@ USER root
 LABEL awrit.build=android-aosp
 # Use existing SDK licenses. Fail if this package requires additional acceptance.
 RUN sdkmanager "system-images;android-33;default;x86_64" </dev/null
+# Drop the emulator's desktop window toolkit (Qt, 282 MB): -no-window never loads it. netsimd, nimble_bridge and webrtc
+# must stay (without them boot takes 51 s, or qemu will not start).
+RUN rm -rf /opt/android/emulator/lib64/qt
 
 FROM docker.io/library/debian@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251
 RUN apt-get update \
