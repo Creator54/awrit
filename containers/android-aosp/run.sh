@@ -48,7 +48,7 @@ debloat() {
     com.android.hotspot2.osulogin com.android.simappdialog com.android.ons com.android.mtp \
     com.android.storagemanager com.android.emergency com.android.managedprovisioning com.android.provision \
     com.android.onetimeinitializer com.android.emulator.multidisplay com.android.statementservice \
-    org.chromium.webview_shell com.android.remoteprovisioner com.android.dynsystem; do
+    com.android.remoteprovisioner com.android.dynsystem; do
     "$adb" -s $dev shell pm disable-user --user 0 "$p" >/dev/null 2>&1 || true
   done
   for k in window_animation_scale transition_animation_scale animator_duration_scale; do
