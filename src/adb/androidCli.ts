@@ -1,6 +1,12 @@
 import type { Option, ParsedOptions } from '../args';
 import { possibleOptions } from '../args';
-import { executeDeviceAction, parseRam, parseResolution, RAM_FORMAT, RESOLUTION_FORMAT } from './androidManager';
+import {
+  executeDeviceAction,
+  parseRam,
+  parseResolution,
+  RAM_FORMAT,
+  RESOLUTION_FORMAT,
+} from './androidManager';
 
 export const ANDROID_COMMANDS = [
   'doctor',
