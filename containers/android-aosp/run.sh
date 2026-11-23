@@ -58,8 +58,39 @@ debloat() {
 }
 debloat &
 socat TCP-LISTEN:5555,fork,reuseaddr TCP:127.0.0.1:5561 &
-# The emulator raises hw.ramSize and -memory to 4096 MB; -m after -qemu is the only way to keep 2 GB.
-# swangle (ANGLE on Vulkan software) uses ~0.6 GB less host RAM than swiftshader_indirect and boots ~2 s sooner, at ~10% fewer
-# frames while the screen animates. GPU=swiftshader_indirect restores the old renderer.
-exec /opt/sdk/emulator/emulator -avd a -ports 5560,5561 -no-window -no-audio -no-boot-anim -gpu "${GPU:-swangle_indirect}" -accel on -no-metrics \
-  -qemu -m "${RAM_MB:-2048}"
+# A damaged snapshot (disk full, killed mid-save) crashes the emulator while it loads. Mark the load attempt and clear the
+# mark once Android has booted; if the emulator dies (or the container was killed) before that, drop the snapshot and
+# cold-boot instead of crashing again on every start.
+AVD="$ANDROID_AVD_HOME/a.avd"
+if [ -e "$AVD/.loading" ]; then
+  echo "run.sh: previous start died while loading the snapshot; discarding it" >&2
+  rm -rf "$AVD/snapshots" "$AVD/.loading"
+fi
+stopping=0
+while :; do
+  [ -d "$AVD/snapshots" ] && touch "$AVD/.loading"
+  (
+    /opt/sdk/platform-tools/adb -s emulator-5560 wait-for-device
+    until [ "$(/opt/sdk/platform-tools/adb -s emulator-5560 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 1; done
+    rm -f "$AVD/.loading"
+  ) &
+  watcher=$!
+  # The emulator raises hw.ramSize and -memory to 4096 MB; -m after -qemu is the only way to keep 2 GB.
+  # swangle (ANGLE on Vulkan software) uses ~0.6 GB less host RAM than swiftshader_indirect and boots ~2 s sooner, at ~10% fewer
+  # frames while the screen animates. GPU=swiftshader_indirect restores the old renderer.
+  /opt/sdk/emulator/emulator -avd a -ports 5560,5561 -no-window -no-audio -no-boot-anim -gpu "${GPU:-swangle_indirect}" -accel on -no-metrics \
+    -qemu -m "${RAM_MB:-2048}" &
+  emu=$!
+  # podman stop signals this shell; pass it on so the emulator still saves its snapshot.
+  trap 'stopping=1; kill -TERM $emu 2>/dev/null' TERM INT
+  rc=0
+  wait $emu || rc=$?
+  while kill -0 $emu 2>/dev/null; do wait $emu || rc=$?; done
+  kill $watcher 2>/dev/null || true
+  if [ $stopping = 0 ] && [ $rc -ne 0 ] && [ -e "$AVD/.loading" ]; then
+    echo "run.sh: emulator exited ($rc) while loading the snapshot; discarding it and cold-booting" >&2
+    rm -rf "$AVD/snapshots" "$AVD/.loading"
+    continue
+  fi
+  exit $rc
+done
