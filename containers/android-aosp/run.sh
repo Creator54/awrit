@@ -25,6 +25,34 @@ disk.dataPartition.size=2G
 image.sysdir.1=system-images/android-33/default/x86_64/
 tag.id=default
 INI
+# Disable stock apps Awrit never needs (~220 MB less guest RAM). The state lives in /data, so once per device; DEBLOAT=0 skips it.
+debloat() {
+  adb=/opt/sdk/platform-tools/adb; dev=emulator-5560
+  [ -e "$ANDROID_AVD_HOME/a.avd/.debloated" ] || [ "${DEBLOAT:-1}" = 0 ] && return 0
+  "$adb" -s $dev wait-for-device
+  until [ "$("$adb" -s $dev shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 2; done
+  for p in com.android.calendar com.android.providers.calendar com.android.contacts com.android.dialer \
+    com.android.messaging com.android.mms.service com.android.camera2 com.android.cameraextensions \
+    com.android.gallery3d com.android.deskclock com.android.music com.android.musicfx com.android.egg \
+    com.android.printspooler com.android.bips com.android.printservice.recommendation \
+    com.android.quicksearchbox com.android.wallpaper.livepicker com.android.wallpapercropper \
+    com.android.wallpaperpicker com.android.wallpaperbackup com.android.stk \
+    com.android.cellbroadcastreceiver com.android.cellbroadcastreceiver.module com.android.cellbroadcastservice \
+    com.android.carrierdefaultapp com.android.imsserviceentitlement com.android.traceur \
+    com.android.ondevicepersonalization.services com.android.adservices.api com.android.nfc com.android.se \
+    com.android.bluetoothmidiservice com.android.bluetooth com.android.dreams.basic com.android.dreams.phototable \
+    com.android.htmlviewer com.android.soundpicker com.android.apps.tag com.android.companiondevicemanager \
+    com.android.localtransport com.android.backupconfirm com.android.sharedstoragebackup \
+    com.android.calllogbackup com.android.providers.partnerbookmarks com.android.bookmarkprovider \
+    com.android.hotspot2.osulogin com.android.simappdialog com.android.ons com.android.mtp \
+    com.android.storagemanager com.android.emergency com.android.managedprovisioning com.android.provision \
+    com.android.onetimeinitializer com.android.emulator.multidisplay com.android.statementservice \
+    org.chromium.webview_shell com.android.remoteprovisioner com.android.dynsystem; do
+    "$adb" -s $dev shell pm disable-user --user 0 "$p" >/dev/null 2>&1 || true
+  done
+  touch "$ANDROID_AVD_HOME/a.avd/.debloated"
+}
+debloat &
 socat TCP-LISTEN:5555,fork,reuseaddr TCP:127.0.0.1:5561 &
 # The emulator raises hw.ramSize and -memory to 4096 MB; -m after -qemu is the only way to keep 2 GB.
 exec /opt/sdk/emulator/emulator -avd a -ports 5560,5561 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -accel on -no-metrics \
