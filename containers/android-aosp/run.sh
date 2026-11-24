@@ -80,7 +80,7 @@ while :; do
   # The emulator raises hw.ramSize and -memory to 4096 MB; -m after -qemu is the only way to keep 2 GB.
   # swangle (ANGLE on Vulkan software) uses ~0.6 GB less host RAM than swiftshader_indirect and boots ~2 s sooner, at ~10% fewer
   # frames while the screen animates. GPU=swiftshader_indirect restores the old renderer.
-  /opt/sdk/emulator/emulator -avd a -ports 5560,5561 -no-window -no-audio -no-boot-anim -gpu "${GPU:-swangle_indirect}" -accel on -no-metrics \
+  /opt/sdk/emulator/emulator -avd a -ports 5560,5561 -no-window -no-audio -no-boot-anim -gpu "${GPU:-swangle_indirect}" -accel on -no-metrics ${COLD:+-no-snapshot} \
     -qemu -m "${RAM_MB:-2048}" &
   emu=$!
   # podman stop signals this shell; pass it on so the emulator still saves its snapshot.

@@ -30,7 +30,7 @@ export const DEVICE_COMMAND_OPTIONS: Record<(typeof ANDROID_COMMANDS)[number], O
   list: [],
   show: [],
   prune: ['yes'],
-  create: ['api', 'image', 'device', 'resolution', 'ram', 'port'],
+  create: ['api', 'image', 'device', 'resolution', 'ram', 'cold', 'port'],
   start: ['force'],
   stop: [],
   delete: ['force', 'yes'],
@@ -179,6 +179,7 @@ export async function runAndroidCli(options: ParsedOptions): Promise<number | nu
     if (ram === undefined) return usageError(`Invalid --ram '${String(options.ram)}'. Use ${RAM_FORMAT}.`);
     extraArgs.ramMb = ram;
   }
+  if (options.cold) extraArgs.cold = true;
   if (options.out) {
     extraArgs.out = String(options.out).trim();
   }

@@ -239,12 +239,14 @@ describe('Android Manager', () => {
       expect(runs.split(' ')).toContain('run');
       expect(runs).not.toContain('SCREEN_WIDTH');
       expect(runs).not.toContain('RAM_MB');
+      expect(runs).not.toContain('COLD');
       await executeDeviceAction('stop', 'no-resolution-start', {});
       await executeDeviceAction('delete', 'no-resolution-start', { force: true });
       writeFileSync(runLog, '');
-      expect((await createDevice('ram-start', { port: 5597, image: LOCAL_AOSP_IMAGE, ramMb: 1536 })).ok).toBe(true);
+      expect((await createDevice('ram-start', { port: 5597, image: LOCAL_AOSP_IMAGE, ramMb: 1536, cold: true })).ok).toBe(true);
       expect((await startDevice('ram-start', { force: true })).ok).toBe(true);
       expect(readFileSync(runLog, 'utf8')).toContain('RAM_MB=1536');
+      expect(readFileSync(runLog, 'utf8')).toContain('COLD=1');
     } finally {
       await executeDeviceAction('delete', 'ram-start', { force: true });
       process.env.PATH = previousPath;

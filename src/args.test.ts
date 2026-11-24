@@ -112,6 +112,10 @@ describe('parseArgs', () => {
     expect(parseArgs(['device', 'create', 'dev1', '--ram=1536']).ram).toBe('1536');
   });
 
+  test('parses device cold flag', () => {
+    expect(parseArgs(['device', 'create', 'dev1', '--cold']).cold).toBe(true);
+  });
+
   test('parses device resolution flag', () => {
     const opts = parseArgs(['device', 'create', 'dev1', '--resolution=1080x1920@420']);
     expect(opts.resolution).toBe('1080x1920@420');

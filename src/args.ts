@@ -101,6 +101,10 @@ export const possibleOptions = {
     string: true,
     arg: 'MB',
   },
+  cold: {
+    short: undefined,
+    description: 'Minimal AOSP image: no quickboot snapshot (saves about 1.9 GB per stopped device; restarts take about 18 s instead of 7 s)',
+  },
   out: {
     short: undefined,
     description: 'Output file path (e.g. screenshot.png)',

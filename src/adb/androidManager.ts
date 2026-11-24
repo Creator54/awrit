@@ -130,6 +130,7 @@ export interface DeviceProfile {
   deviceModel?: string;
   resolution?: DeviceResolution;
   ramMb?: number;
+  cold?: boolean;
   createdAt: number;
 }
 
@@ -1665,6 +1666,7 @@ export async function createDevice(
     deviceModel?: string;
     resolution?: DeviceResolution;
     ramMb?: number;
+    cold?: boolean;
   } = {},
 ): Promise<{ ok: boolean; message: string; profile?: DeviceProfile }> {
   // Validate device name (letters, numbers, underscores, dashes only)
@@ -1738,6 +1740,7 @@ export async function createDevice(
       deviceModel: options.deviceModel || process.env.AWRIT_ANDROID_DEVICE_MODEL,
       resolution: parsedResolution.resolution,
       ...(options.ramMb === undefined ? {} : { ramMb: options.ramMb }),
+      ...(options.cold ? { cold: true } : {}),
       createdAt: Date.now(),
     };
 
@@ -1901,6 +1904,7 @@ trap - EXIT
           ]
         : []),
       ...(dev.ramMb ? ['-e', `RAM_MB=${dev.ramMb}`] : []),
+      ...(dev.cold ? ['-e', 'COLD=1'] : []),
       // Fall back to clean authfile if host ~/.docker/config.json has expired credentials
       '--authfile',
       ensureContainerAuthFile(),
