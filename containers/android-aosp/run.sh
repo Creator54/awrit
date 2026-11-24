@@ -69,7 +69,12 @@ if [ -e "$AVD/.loading" ]; then
   rm -rf "$AVD/snapshots" "$AVD/.loading"
 fi
 stopping=0
+retried=0
+emu=
+# Installed before anything slow: PID 1 ignores a signal with no handler, so a late trap would lose `podman stop`.
+trap 'stopping=1; [ -n "$emu" ] && kill -TERM $emu 2>/dev/null' TERM INT
 while :; do
+  emu=
   [ -d "$AVD/snapshots" ] && touch "$AVD/.loading"
   (
     /opt/sdk/platform-tools/adb -s emulator-5560 wait-for-device
@@ -83,13 +88,14 @@ while :; do
   /opt/sdk/emulator/emulator -avd a -ports 5560,5561 -no-window -no-audio -no-boot-anim -gpu "${GPU:-swangle_indirect}" -accel on -no-metrics ${COLD:+-no-snapshot} \
     -qemu -m "${RAM_MB:-2048}" &
   emu=$!
-  # podman stop signals this shell; pass it on so the emulator still saves its snapshot.
-  trap 'stopping=1; kill -TERM $emu 2>/dev/null' TERM INT
+  [ $stopping = 1 ] && kill -TERM $emu 2>/dev/null
   rc=0
   wait $emu || rc=$?
   while kill -0 $emu 2>/dev/null; do wait $emu || rc=$?; done
   kill $watcher 2>/dev/null || true
-  if [ $stopping = 0 ] && [ $rc -ne 0 ] && [ -e "$AVD/.loading" ]; then
+  # Retry once only: a failure that is not the snapshot (no KVM, bad GPU) must not loop forever.
+  if [ $stopping = 0 ] && [ $retried = 0 ] && [ $rc -ne 0 ] && [ -e "$AVD/.loading" ]; then
+    retried=1
     echo "run.sh: emulator exited ($rc) while loading the snapshot; discarding it and cold-booting" >&2
     rm -rf "$AVD/snapshots" "$AVD/.loading"
     continue
