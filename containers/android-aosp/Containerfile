@@ -14,6 +14,8 @@ RUN sdkmanager "system-images;android-33;default;x86_64" </dev/null \
 # Drop the emulator's desktop window toolkit (Qt, 282 MB): -no-window never loads it. netsimd, nimble_bridge and webrtc
 # must stay (without them boot takes 51 s, or qemu will not start).
 RUN rm -rf /opt/android/emulator/lib64/qt
+# swangle and swiftshader_indirect only need vk_swiftshader; the lavapipe/llvmpipe renderers (127 MB) are never selected.
+RUN cd /opt/android/emulator/lib64 && rm -rf vulkan/libLLVM.so vulkan/libvulkan_lvp.so vulkan/lvp_icd* vulkan/glslangValidator gles_llvmpipe
 # Only qemu-system-x86_64-headless runs (-no-window, x86_64 guest); the other architectures and the windowed binary are ~190 MB.
 RUN cd /opt/android/emulator/qemu/linux-x86_64 && rm -rf qemu-system-aarch64* qemu-system-armel* qemu-system-i386* qemu-system-x86_64
 
