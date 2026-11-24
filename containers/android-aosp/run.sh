@@ -1,6 +1,9 @@
 #!/bin/sh
 # Boots one headless AOSP emulator and relays its adb port to 0.0.0.0:5555.
 set -eu
+# First thing, so an early `podman stop` is not lost: PID 1 ignores a signal that has no handler.
+stopping=0 retried=0 emu=
+trap 'stopping=1; [ -n "$emu" ] && kill -TERM $emu 2>/dev/null' TERM INT
 export ANDROID_SDK_ROOT=/opt/sdk HOME=/home/android ANDROID_AVD_HOME=/home/android/avd
 mkdir -p "$ANDROID_AVD_HOME/a.avd"
 # A stopped container can leave PID locks behind; nothing else runs in here.
@@ -68,13 +71,9 @@ if [ -e "$AVD/.loading" ]; then
   echo "run.sh: previous start died while loading the snapshot; discarding it" >&2
   rm -rf "$AVD/snapshots" "$AVD/.loading"
 fi
-stopping=0
-retried=0
-emu=
-# Installed before anything slow: PID 1 ignores a signal with no handler, so a late trap would lose `podman stop`.
-trap 'stopping=1; [ -n "$emu" ] && kill -TERM $emu 2>/dev/null' TERM INT
 while :; do
   emu=
+  [ $stopping = 1 ] && exit 143
   [ -d "$AVD/snapshots" ] && touch "$AVD/.loading"
   (
     /opt/sdk/platform-tools/adb -s emulator-5560 wait-for-device
