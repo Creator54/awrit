@@ -56,6 +56,8 @@ debloat() {
   done
   touch "$ANDROID_AVD_HOME/a.avd/.debloated"
 }
+# Start the adb server once here: the debloat and snapshot-watcher jobs would otherwise race to start it and one fails.
+/opt/sdk/platform-tools/adb start-server >/dev/null 2>&1 || true
 debloat &
 socat TCP-LISTEN:5555,fork,reuseaddr TCP:127.0.0.1:5561 &
 # A damaged snapshot (disk full, killed mid-save) crashes the emulator while it loads. Mark the load attempt and clear the
