@@ -78,7 +78,7 @@ export function showHelp(opts: ParsedOptions = options): void {
         'Builds an SDK-only base image. It cannot run Android. The minimal AOSP 13 image builds itself on first start: awrit device create NAME --image=localhost/awrit-android-aosp:latest\n';
     if (command === 'create')
       footer =
-        'Default: pinned Google APIs Android 13.\nMinimal AOSP 13: --image=aosp (same as localhost/awrit-android-aosp:latest; built locally on first start, about 5.7 GB).\n';
+        'Default: pinned Google APIs Android 13.\nMinimal AOSP 13: --image=aosp (same as localhost/awrit-android-aosp:latest; built locally on first start, about 2.5 GB).\n';
   } else if (opts.dev) {
     groups.push([
       'Development',

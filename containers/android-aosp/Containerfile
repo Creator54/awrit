@@ -7,7 +7,10 @@ FROM docker.io/budtmo/docker-android@sha256:ad9a868bcdd8e004f2212b777efc3ae9e0a8
 USER root
 LABEL awrit.build=android-aosp
 # Use existing SDK licenses. Fail if this package requires additional acceptance.
-RUN sdkmanager "system-images;android-33;default;x86_64" </dev/null
+COPY shrink-system-img.py /tmp/shrink-system-img.py
+# The stock system.img is a 4.3 GB disk with 1.4 GB of data; the script cuts the empty tail (same RUN, so no 4.3 GB layer).
+RUN sdkmanager "system-images;android-33;default;x86_64" </dev/null \
+ && python3 /tmp/shrink-system-img.py /opt/android/system-images/android-33/default/x86_64/system.img
 # Drop the emulator's desktop window toolkit (Qt, 282 MB): -no-window never loads it. netsimd, nimble_bridge and webrtc
 # must stay (without them boot takes 51 s, or qemu will not start).
 RUN rm -rf /opt/android/emulator/lib64/qt

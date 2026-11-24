@@ -957,7 +957,7 @@ async function ensureLocalAospImage(): Promise<{ ok: true } | { ok: false; messa
       'First start: building the minimal Android image (one time, a few minutes).',
       '  Downloads the pinned budtmo/docker-android SDK image (about 12 GB) from Docker Hub, which',
       '  includes the Google Android SDK emulator and system image under their own licenses.',
-      '  Keeps about 5.7 GB; the 12 GB download is removed again when the build finishes.',
+      '  Keeps about 2.5 GB; the 12 GB download is removed again when the build finishes.',
       `  Image: ${LOCAL_AOSP_IMAGE} (stays on this machine, never uploaded)`,
       '',
     ].join('\n'),
