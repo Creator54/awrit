@@ -1,21 +1,29 @@
 # Minimal headless AOSP guest for testing apps. Built locally, never published.
-# Only the emulator, platform-tools and one AOSP system image are kept; the SDK comes from
-# the same pinned image used by managed devices (no Appium, noVNC, supervisor or JDK).
+# Only the emulator, platform-tools and one AOSP system image are kept (no Appium, noVNC, supervisor or JDK).
+# The three packages (about 1 GB) come straight from dl.google.com, each checked against Google's published
+# SHA-1 from the SDK repository XML. Downloading them means the Android SDK License applies:
+# https://developer.android.com/studio/terms
 # Built automatically on first `awrit device start`; to build by hand:
 #   podman build -t localhost/awrit-android-aosp:latest containers/android-aosp
-FROM docker.io/budtmo/docker-android@sha256:ad9a868bcdd8e004f2212b777efc3ae9e0a8d87e0636d10f8e05e70df85762bc AS sdk
-USER root
+FROM docker.io/library/debian@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251 AS sdk
 LABEL awrit.build=android-aosp
-# Use existing SDK licenses. Fail if this package requires additional acceptance.
+ARG REPO=https://dl.google.com/android/repository
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates unzip python3-minimal \
+ && rm -rf /var/lib/apt/lists/*
 COPY shrink-system-img.py /tmp/shrink-system-img.py
-# The stock system.img is a 4.3 GB disk with 1.4 GB of data; the script cuts the empty tail (same RUN, so no 4.3 GB layer).
-RUN sdkmanager "system-images;android-33;default;x86_64" </dev/null \
+# Download, verify and unpack in one RUN so no zip stays in a layer. The stock system.img is a 4.3 GB disk with
+# 1.4 GB of data; the script cuts the empty tail (same RUN, so no 4.3 GB layer).
+RUN set -eu; mkdir -p /opt/android/system-images/android-33/default; cd /tmp \
+ && get() { curl -fsSL --retry 3 "$REPO/$1" -o "$2.zip" && echo "$3  $2.zip" | sha1sum -c - >/dev/null; } \
+ && get emulator-linux_x64-16982698.zip emulator 68cef99afee0bdc875acb671082cb75a46a4ab79 \
+ && get platform-tools_r37.0.3-linux.zip platform-tools e1579b288a7ae4e9bc28dedec6a154d78b3c04ed \
+ && get sys-img/android/x86_64-33_r02.zip image d4698590184a21fe1e8754284130ad3006b5fc79 \
+ && unzip -q emulator.zip -d /opt/android && unzip -q platform-tools.zip -d /opt/android \
+ && unzip -q image.zip -d /opt/android/system-images/android-33/default && rm -f *.zip \
  && python3 /tmp/shrink-system-img.py /opt/android/system-images/android-33/default/x86_64/system.img
 # Drop the emulator's desktop window toolkit (Qt, 282 MB): -no-window never loads it. netsimd, nimble_bridge and webrtc
 # must stay (without them boot takes 51 s, or qemu will not start).
 RUN rm -rf /opt/android/emulator/lib64/qt
-# swangle and swiftshader_indirect only need vk_swiftshader; the lavapipe/llvmpipe renderers (127 MB) are never selected.
-RUN cd /opt/android/emulator/lib64 && rm -rf vulkan/libLLVM.so vulkan/libvulkan_lvp.so vulkan/lvp_icd* vulkan/glslangValidator gles_llvmpipe
 # Only qemu-system-x86_64-headless runs (-no-window, x86_64 guest); the other architectures and the windowed binary are ~190 MB.
 RUN cd /opt/android/emulator/qemu/linux-x86_64 && rm -rf qemu-system-aarch64* qemu-system-armel* qemu-system-i386* qemu-system-x86_64
 

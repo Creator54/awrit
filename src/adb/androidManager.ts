@@ -956,28 +956,22 @@ async function ensureLocalAospImage(): Promise<{ ok: true } | { ok: false; messa
   process.stderr.write(
     [
       'First start: building the minimal Android image (one time, a few minutes).',
-      '  Downloads the pinned budtmo/docker-android SDK image (about 12 GB) from Docker Hub, which',
-      '  includes the Google Android SDK emulator and system image under their own licenses.',
-      '  Keeps about 2 GB; the 12 GB download is removed again when the build finishes.',
+      '  Downloads the Android emulator, platform-tools and an Android 13 system image (about 1 GB)',
+      '  from dl.google.com, checked against Google\'s published SHA-1. Using them means you accept the',
+      '  Android SDK License: https://developer.android.com/studio/terms',
+      '  Keeps about 2 GB.',
       `  Image: ${LOCAL_AOSP_IMAGE} (stays on this machine, never uploaded)`,
       '',
     ].join('\n'),
-  );
-  // Only remove the SDK base afterwards if this build pulled it; never one the user already had.
-  const hadBase = await podmanExec(['image', 'exists', DEFAULT_IMAGE], 10000).then(
-    () => true,
-    () => false,
   );
   try {
     // Same clean authfile as `podman run`: expired Docker Hub credentials in ~/.docker fail public pulls.
     const code = await buildImage(['--authfile', ensureContainerAuthFile(), '-t', LOCAL_AOSP_IMAGE, path.dirname(containerfile)]);
     if (code !== 0) return { ok: false, message: `podman build failed (exit ${code}).` };
-    // The SDK build stage keeps a second 4 GB copy of the system image; drop it (the label marks only that stage).
+    // The SDK build stage keeps a second copy of the system image; drop it (the label marks only that stage).
     await podmanExec(['image', 'prune', '-f', '--filter', 'label=awrit.build=android-aosp'], 120000).catch((error) =>
       process.stderr.write(`Could not remove the build stage image: ${error instanceof Error ? error.message : error}\n`),
     );
-    // No -f: podman refuses while a device container still uses the image, which is the right outcome.
-    if (!hadBase) await podmanExec(['rmi', DEFAULT_IMAGE], 120000).catch(() => undefined);
     return { ok: true };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : String(error) };
