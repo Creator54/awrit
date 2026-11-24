@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pickArgs } from './picker';
+import { DEFAULT_IMAGE } from './adb/androidManager';
 
 test('picker routes selections and cancellation without executing actions', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'awrit-picker-'));
@@ -65,9 +66,9 @@ exit 2
     expect(await pickArgs()).toBeNull();
     process.env.AWRIT_TEST_CHOICE = 'Android';
     process.env.AWRIT_TEST_DEVICE = 'New device';
-    process.env.AWRIT_TEST_IMAGE = 'Google APIs (default: 13)';
+    process.env.AWRIT_TEST_IMAGE = 'Google APIs (13, with Play Services)';
     delete process.env.AWRIT_TEST_INPUT;
-    expect(await pickArgs()).toEqual(['device', 'create', 'testvm']);
+    expect(await pickArgs()).toEqual(['device', 'create', 'testvm', `--image=${DEFAULT_IMAGE}`]);
     process.env.AWRIT_TEST_INPUT = 'custom';
     expect(await pickArgs()).toEqual(['device', 'create', 'testvm', '--api=14.0']);
     process.env.AWRIT_TEST_IMAGE = 'AOSP 13 (minimal, built on first start)';

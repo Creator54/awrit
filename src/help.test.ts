@@ -56,7 +56,7 @@ test('help stays concise and exits before picking or running a device action', (
     const create = help('device', 'create', 'phone');
     expect(create).toContain('device create NAME [options]');
     expect(create).toContain('--api=');
-    expect(create).toContain('AOSP 13:');
+    expect(create).toContain('minimal AOSP 13');
     const view = help('device', 'view', 'phone');
     expect(view).toContain('device view NAME|SERIAL [options]');
     expect(view).toContain('--max-size=');

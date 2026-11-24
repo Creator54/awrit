@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { findBinary } from './adb/adbControl';
-import { LOCAL_AOSP_IMAGE, listConnectedAdbDevices, loadRegistry } from './adb/androidManager';
+import { DEFAULT_IMAGE, LOCAL_AOSP_IMAGE, listConnectedAdbDevices, loadRegistry } from './adb/androidManager';
 
 export interface SelectManyOptions {
   /** Start with every row selected (install flows only; never for destructive choices). */
@@ -95,7 +95,7 @@ function adbPath(): string {
 function createArgs(): string[] | null {
   const name = select('New VM name', [], true);
   if (!name) return null;
-  const image = select('Image', ['Google APIs (default: 13)', 'AOSP 13 (minimal, built on first start)']);
+  const image = select('Image', ['AOSP 13 (minimal, built on first start)', 'Google APIs (13, with Play Services)']);
   if (!image) return null;
   if (image === 'AOSP 13 (minimal, built on first start)') {
     return ['device', 'create', name, `--image=${LOCAL_AOSP_IMAGE}`];
@@ -106,7 +106,7 @@ function createArgs(): string[] | null {
     'device',
     'create',
     name,
-    ...(version.startsWith('Default:') ? [] : [`--api=${version}`]),
+    ...(version.startsWith('Default:') ? [`--image=${DEFAULT_IMAGE}`] : [`--api=${version}`]),
   ];
 }
 

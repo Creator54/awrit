@@ -972,11 +972,11 @@ esac
     expect(Date.now() - t0).toBeLessThan(4000);
   });
 
-  test('default image is pinned by digest only (podman rejects tag+digest)', async () => {
+  test('Google APIs image is pinned by digest only (podman rejects tag+digest); a plain create uses the minimal image', async () => {
     expect(DEFAULT_IMAGE).toMatch(/^docker\.io\/[\w./-]+@sha256:[0-9a-f]{64}$/);
     const res = await executeDeviceAction('create', 'pinned-default', { json: true, port: 65494 });
     expect(res.ok).toBe(true);
-    expect(JSON.parse(res.message).image).toBe(DEFAULT_IMAGE);
+    expect(JSON.parse(res.message).image).toBe(LOCAL_AOSP_IMAGE);
     await executeDeviceAction('delete', 'pinned-default', { force: true });
   });
 

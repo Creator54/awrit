@@ -59,7 +59,7 @@ export const possibleOptions = {
   },
   api: {
     short: undefined,
-    description: 'Android version for a new VM; default: pinned 13',
+    description: 'Google APIs Android version for a new VM (12 GB image with Play Services)',
     string: true,
     arg: 'API',
   },

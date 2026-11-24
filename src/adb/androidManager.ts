@@ -1726,7 +1726,7 @@ export async function createDevice(
         const version = cleanApi.includes('.') ? cleanApi : `${cleanApi}.0`;
         image = `docker.io/budtmo/docker-android:emulator_${version}`;
       } else {
-        image = DEFAULT_IMAGE;
+        image = LOCAL_AOSP_IMAGE;
       }
     }
 
