@@ -26,15 +26,36 @@ RUN set -eu; mkdir -p /opt/android/system-images/android-33/default; cd /tmp \
 RUN rm -rf /opt/android/emulator/lib64/qt
 # Only qemu-system-x86_64-headless runs (-no-window, x86_64 guest); the other architectures and the windowed binary are ~190 MB.
 RUN cd /opt/android/emulator/qemu/linux-x86_64 && rm -rf qemu-system-aarch64* qemu-system-armel* qemu-system-i386* qemu-system-x86_64
+# Drop unused lavapipe/llvmpipe renderers (~123 MB) and unused debug layers, skins and CLI/build tools (~83 MB).
+RUN rm -rf /opt/android/emulator/lib64/gles_llvmpipe \
+           /opt/android/emulator/lib64/vulkan/libLLVM.so \
+           /opt/android/emulator/lib64/vulkan/libvulkan_lvp.so \
+           /opt/android/emulator/lib64/vulkan/glslangValidator \
+           /opt/android/emulator/lib64/vulkan/lvp_icd.json \
+           /opt/android/emulator/lib64/vulkan/libxml2.so.2 \
+           /opt/android/emulator/lib64/vulkan/libxcb-aemu.so \
+           /opt/android/emulator/lib64/vulkan/libncurses.so.6 \
+           /opt/android/emulator/lib64/vulkan/libedit.so.0 \
+           /opt/android/emulator/lib64/vulkan/layers \
+           /opt/android/emulator/resources \
+           /opt/android/emulator/lib/libflatbuffers.a \
+           /opt/android/emulator/lib/cmake \
+           /opt/android/emulator/lib/pkgconfig \
+           /opt/android/emulator/include \
+           /opt/android/emulator/netsim \
+           /opt/android/emulator/qsn \
+           /opt/android/platform-tools/sqlite3 \
+           /opt/android/platform-tools/fastboot \
+           /opt/android/platform-tools/mke2fs \
+           /opt/android/platform-tools/etc1tool \
+           /opt/android/platform-tools/make_f2fs \
+           /opt/android/platform-tools/make_f2fs_casefold \
+           /opt/android/platform-tools/lib64
 
 FROM docker.io/library/debian@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251
 RUN apt-get update \
- && apt-get install -y --no-install-recommends socat ca-certificates libpulse0 libnss3 libgl1 \
-    libx11-6 libxcb1 libxkbcommon0 libdbus-1-3 libxcomposite1 libxdamage1 libxfixes3 libxext6 \
-    libxrandr2 libasound2 libxkbfile1 \
+ && apt-get install -y --no-install-recommends socat ca-certificates libx11-6 libxext6 libxcb1 \
  && rm -rf /var/lib/apt/lists/* \
- # The emulator renders with its own swangle, so Mesa's GL drivers and the LLVM/z3 they pull in (157 MB) are never used.
- && rm -rf /usr/lib/x86_64-linux-gnu/libLLVM-15.so.1 /usr/lib/x86_64-linux-gnu/libz3.so.4* /usr/lib/x86_64-linux-gnu/dri \
  && useradd -m -u 1000 android
 COPY --from=sdk /opt/android/emulator /opt/sdk/emulator
 COPY --from=sdk /opt/android/platform-tools /opt/sdk/platform-tools
