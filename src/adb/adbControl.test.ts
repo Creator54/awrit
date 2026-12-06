@@ -185,6 +185,7 @@ describe('ADB Control', () => {
     const servers: Array<{ closed: boolean }> = [];
     const timers = new Set<() => void>();
     const children: Array<{ args: string[]; killed: boolean }> = [];
+    const execCalls: Array<{ bin: string; args: string[] }> = [];
     const context = vm.createContext({
       Buffer,
       AbortController,
@@ -236,6 +237,10 @@ describe('ADB Control', () => {
         return handler;
       },
       clearTimeout: (handler: () => void) => timers.delete(handler),
+      execFile(bin: string, args: string[], _opts: unknown, cb?: () => void) {
+        execCalls.push({ bin, args });
+        cb?.();
+      },
     });
     vm.runInContext(new Bun.Transpiler({ loader: 'ts' }).transformSync(functions), context);
     expect(vm.runInContext('typeof createAdbControl', context)).toBe('function');
@@ -247,6 +252,10 @@ describe('ADB Control', () => {
     expect(first.port).not.toBe(second.port);
     first.resize({ width: 400, height: 500 });
     first.stop();
+    expect(execCalls).toContainEqual({
+      bin: 'adb',
+      args: ['-s', 'first', 'shell', 'pkill', '-INT', 'screenrecord'],
+    });
     expect(servers.map((server) => server.closed)).toEqual([true, false]);
     expect(
       children.filter((child) => child.args.includes('second')).every((child) => !child.killed),
@@ -309,6 +318,10 @@ describe('ADB Control', () => {
         return handler;
       },
       clearTimeout: (handler: () => void) => timers.delete(handler),
+      execFile(bin: string, args: string[], _opts: unknown, cb?: () => void) {
+        execCalls.push({ bin, args });
+        cb?.();
+      },
     });
     vm.runInContext(new Bun.Transpiler({ loader: 'ts' }).transformSync(functions), context);
     await expect(vm.runInContext('startAdbControl()', context)).rejects.toThrow('listen denied');
@@ -2702,7 +2715,9 @@ printf '\\377\\331'
         server.resize({ width: 900, height: 1600 });
         server.stop();
         await new Promise((resolve) => setTimeout(resolve, 350));
-        expect(readFileSync(log, 'utf8')).toBe(beforeStop);
+        expect(readFileSync(log, 'utf8')).toBe(
+          `${beforeStop}-s serial-1 shell pkill -INT screenrecord\n`,
+        );
       }
     } finally {
       server?.stop();
@@ -2808,5 +2823,19 @@ printf '\\377\\331'
 
     expect(() => createRawFrameReader(0, 1, () => {})).toThrow();
     expect(() => createRawFrameReader(5000, 1, () => {})).toThrow();
+  });
+
+  test('createRawFrameReader accumulates many small chunks into one frame and carries over remainder', () => {
+    const frames: Buffer[] = [];
+    const push = createRawFrameReader(2, 2, (data) => frames.push(data)); // frameBytes = 16
+    for (let i = 0; i < 6; i++) {
+      push(Buffer.from([i * 3, i * 3 + 1, i * 3 + 2])); // 6 * 3 = 18 bytes -> 1 frame + 2 byte remainder
+    }
+    expect(frames.length).toBe(1);
+    expect([...frames[0]]).toEqual(Array.from({ length: 16 }, (_, i) => i));
+
+    push(Buffer.from(Array.from({ length: 14 }, (_, i) => 18 + i))); // 2 + 14 = 16 bytes -> 2nd frame
+    expect(frames.length).toBe(2);
+    expect([...frames[1]]).toEqual(Array.from({ length: 16 }, (_, i) => 16 + i));
   });
 });

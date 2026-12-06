@@ -243,17 +243,25 @@ export function createRawFrameReader(
     throw new Error('Invalid raw frame size');
   }
   const frameBytes = width * height * 4;
-  let pending: Buffer = Buffer.alloc(0);
+  let chunks: Buffer[] = [];
+  let buffered = 0;
   return (chunk: Buffer) => {
     if (!chunk.length) return;
-    const all = pending.length ? Buffer.concat([pending, chunk]) : chunk;
+    chunks.push(chunk);
+    buffered += chunk.length;
+    if (buffered < frameBytes) return;
+    const all = chunks.length === 1 ? chunks[0] : Buffer.concat(chunks, buffered);
     const complete = Math.floor(all.length / frameBytes);
-    if (complete > 0) {
-      const start = (complete - 1) * frameBytes;
-      receive(Buffer.from(all.subarray(start, start + frameBytes)), width, height);
-    }
+    const start = (complete - 1) * frameBytes;
+    receive(Buffer.from(all.subarray(start, start + frameBytes)), width, height);
     const rest = all.length - complete * frameBytes;
-    pending = rest ? Buffer.from(all.subarray(all.length - rest)) : Buffer.alloc(0);
+    if (rest > 0) {
+      chunks = [Buffer.from(all.subarray(all.length - rest))];
+      buffered = rest;
+    } else {
+      chunks = [];
+      buffered = 0;
+    }
   };
 }
 
@@ -420,48 +428,56 @@ export async function createAdbControl(
     let buffer: Buffer = Buffer.alloc(0);
     const FRAME_START = Buffer.from([0xff, 0xd8]);
     const FRAME_END = Buffer.from([0xff, 0xd9]);
+    const MAX_MJPEG_BUFFER = 8 * 1024 * 1024;
 
-    encoder.stdout?.on('data', (chunk: Buffer) => {
-      // Raw mode has its own parser; this byte scan only serves MJPEG clients.
-      if (typeof streamOpts !== 'undefined' && streamOpts.onFrame) return;
-      buffer = buffer.length ? Buffer.concat([buffer, chunk]) : chunk;
-      let parsedFrame = false;
-      while (true) {
-        const start = buffer.indexOf(FRAME_START);
-        if (start === -1) {
-          if (buffer.length > 4) {
-            buffer = buffer.subarray(buffer.length - 4);
+    if (typeof streamOpts === 'undefined' || !streamOpts.onFrame) {
+      encoder.stdout?.on('data', (chunk: Buffer) => {
+        buffer = buffer.length ? Buffer.concat([buffer, chunk]) : chunk;
+        let parsedFrame = false;
+        while (true) {
+          const start = buffer.indexOf(FRAME_START);
+          if (start === -1) {
+            if (buffer.length > 4) {
+              buffer = Buffer.from(buffer.subarray(buffer.length - 4));
+            }
+            break;
           }
-          break;
-        }
 
-        const end = buffer.indexOf(FRAME_END, start);
-        if (end === -1) {
-          buffer = buffer.subarray(start);
-          break;
-        }
+          const end = buffer.indexOf(FRAME_END, start);
+          if (end === -1) {
+            if (buffer.length - start > MAX_MJPEG_BUFFER) {
+              buffer = Buffer.alloc(0);
+            } else if (start > 0) {
+              buffer = Buffer.from(buffer.subarray(start));
+            }
+            break;
+          }
 
-        const frame = buffer.subarray(start, end + 2);
-        buffer = buffer.subarray(end + 2);
+          const frame = Buffer.from(buffer.subarray(start, end + 2));
+          buffer =
+            end + 2 < buffer.length
+              ? Buffer.from(buffer.subarray(end + 2))
+              : Buffer.alloc(0);
 
-        if (connected && frame.length > 1000) {
-          latestFrame = frame;
-          parsedFrame = true;
-        }
-      }
-      const now = Date.now();
-      if (parsedFrame && latestFrame && now - lastFrameSent >= 16) {
-        lastFrameSent = now;
-        fpsCount++;
-        let packet: Buffer | undefined;
-        for (const client of activeClients) {
-          if (!client.writableNeedDrain) {
-            packet ??= Buffer.concat([latestFrame, frameTail]);
-            client.write(packet);
+          if (connected && frame.length > 1000) {
+            latestFrame = frame;
+            parsedFrame = true;
           }
         }
-      }
-    });
+        const now = Date.now();
+        if (parsedFrame && latestFrame && now - lastFrameSent >= 16) {
+          lastFrameSent = now;
+          fpsCount++;
+          let packet: Buffer | undefined;
+          for (const client of activeClients) {
+            if (!client.writableNeedDrain) {
+              packet ??= Buffer.concat([latestFrame, frameTail]);
+              client.write(packet);
+            }
+          }
+        }
+      });
+    }
 
     let finished = false;
     const cleanupSubprocesses = () => {
@@ -1141,12 +1157,25 @@ export async function createAdbControl(
         } catch {}
       }
       activeClients.clear();
+      const hadRecorder = pRec !== null;
       try {
         pFfmpeg?.kill('SIGKILL');
       } catch {}
       try {
         pRec?.kill('SIGKILL');
       } catch {}
+      pFfmpeg = null;
+      pRec = null;
+      if (hadRecorder && typeof execFile === 'function') {
+        try {
+          execFile(
+            adbBin,
+            ['-s', device, 'shell', 'pkill', '-INT', 'screenrecord'],
+            { timeout: 2000 },
+            () => {},
+          );
+        } catch {}
+      }
       try {
         server.close();
       } catch {}
