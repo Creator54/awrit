@@ -83,7 +83,7 @@ export const possibleOptions = {
   },
   force: {
     short: undefined,
-    description: 'Start with less than 2 GB of free memory, or delete a running device',
+    description: 'Start even when free memory is below the device RAM requirement, or delete a running device',
   },
   yes: {
     short: undefined,
@@ -91,19 +91,19 @@ export const possibleOptions = {
   },
   resolution: {
     short: undefined,
-    description: 'Screen size and optional density',
+    description: 'Screen size and optional density (default 720x1280@320 for minimal AOSP)',
     string: true,
     arg: 'WIDTHxHEIGHT[@DPI]',
   },
   ram: {
     short: undefined,
-    description: 'Guest RAM in MB for the minimal AOSP image (1024-8192, default 2048)',
+    description: 'Guest RAM in MB for the minimal AOSP image (1024-8192, default 1536)',
     string: true,
     arg: 'MB',
   },
   cold: {
     short: undefined,
-    description: 'Minimal AOSP image: no quickboot snapshot (saves about 1.9 GB per stopped device; restarts take about 18 s instead of 7 s)',
+    description: 'Minimal AOSP image: no quickboot snapshot (saves quickboot RAM image on disk; restarts take about 18 s instead of 7 s)',
   },
   out: {
     short: undefined,
