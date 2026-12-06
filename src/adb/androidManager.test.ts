@@ -14,6 +14,7 @@ import path from 'node:path';
 import {
   captureDeviceLogcat,
   createDevice,
+  DEFAULT_AOSP_RAM_MB,
   DEFAULT_IMAGE,
   type DeviceProfile,
   type DoctorEnvironment,
@@ -29,6 +30,7 @@ import {
   mergeManagedDevices,
   parseRam,
   parseResolution,
+  requiredFreeMemMb,
   reverseDevicePort,
   startDevice,
   runDoctor,
@@ -851,7 +853,7 @@ esac
         if (scenario === 'shutdown-timeout') {
           expect(stopped.message).toContain('Shutdown command exceeded the 15-second limit.');
           expect(stopped.data).toEqual(JSON.parse(stopped.message));
-          expect(readFileSync(commands, 'utf8')).toContain(`stop awrit-android-${name}`);
+          expect(readFileSync(commands, 'utf8')).toContain(`stop -t 30 awrit-android-${name}`);
         }
         if (scenario === 'stale-stop') {
           expect(readFileSync(commands, 'utf8')).toContain(
@@ -991,5 +993,55 @@ esac
     expect(jsonLogcatErr.ok).toBe(false);
     const parsed = JSON.parse(jsonLogcatErr.message);
     expect(parsed.error).toBeDefined();
+  });
+
+  test('requiredFreeMemMb scales with minimal AOSP RAM and keeps 2048 MB for other images', () => {
+    expect(DEFAULT_AOSP_RAM_MB).toBe(1536);
+    expect(requiredFreeMemMb({ image: LOCAL_AOSP_IMAGE })).toBe(1536);
+    expect(requiredFreeMemMb({ image: LOCAL_AOSP_IMAGE, ramMb: 1024 })).toBe(1024);
+    expect(requiredFreeMemMb({ image: LOCAL_AOSP_IMAGE, ramMb: 4096 })).toBe(4096);
+    expect(requiredFreeMemMb({ image: DEFAULT_IMAGE })).toBe(2048);
+    expect(requiredFreeMemMb({ image: DEFAULT_IMAGE, ramMb: 1024 })).toBe(2048);
+    expect(requiredFreeMemMb({ image: undefined, ramMb: 1024 })).toBe(2048);
+    expect(requiredFreeMemMb({ image: 'local/custom-android', ramMb: 1024 })).toBe(2048);
+  });
+
+  test('minimal AOSP run.sh passes sh -n and applies low-RAM defaults cleanly', () => {
+    const runShPath = path.join(import.meta.dir, '../../containers/android-aosp/run.sh');
+    const syntax = Bun.spawnSync(['sh', '-n', runShPath], { stderr: 'pipe' });
+    expect(syntax.exitCode).toBe(0);
+
+    const script = readFileSync(runShPath, 'utf8');
+    expect(script).toMatch(/RAM_MB:-1536/);
+    expect(script).toMatch(/SCREEN_WIDTH:-720/);
+    expect(script).toContain('disk.cachePartition=no');
+    expect(script).toContain('disk.dataPartition.size=6442450944');
+    expect(script).toContain('hw.gsmModem=no');
+    expect(script).toContain('-lowram');
+    expect(script).toContain(
+      '-feature -VirtioSndCard,-VirtualScene,-MultiDisplay,-Uwb,-NetsimWebUi,-NetsimCliUi,-ScreenRecording',
+    );
+    expect(script).toContain('max_cached=4');
+    expect(script).toMatch(/then\n\s+touch /);
+    expect(script).toContain('persist.traced.enable 0');
+    expect(script).toContain('perf.drop_caches 3');
+    expect(script).toContain('use_compaction true');
+    expect(script).not.toContain('am kill-all');
+    expect(script).not.toContain('vm.heapSize=');
+  });
+
+  test('executeDeviceAction show includes formatted resolution when configured', async () => {
+    const created = await createDevice('show-res-device', {
+      port: 65489,
+      resolution: { width: 720, height: 1280, density: 320 },
+    });
+    expect(created.ok).toBe(true);
+    try {
+      const shown = await executeDeviceAction('show', 'show-res-device');
+      expect(shown.ok).toBe(true);
+      expect(shown.message).toContain('resolution: 720x1280@320');
+    } finally {
+      await executeDeviceAction('delete', 'show-res-device', { force: true });
+    }
   });
 });

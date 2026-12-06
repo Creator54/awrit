@@ -81,6 +81,17 @@ async function bootCompleted(adbBin: string, serial: string): Promise<boolean> {
   });
 }
 
+async function disconnectAdbSerial(adbBin: string, serial?: string): Promise<void> {
+  if (!serial) return;
+  await new Promise<void>((resolve) => {
+    try {
+      execFile(adbBin, ['disconnect', serial], { timeout: 2000 }, () => resolve());
+    } catch {
+      resolve();
+    }
+  });
+}
+
 export async function waitForAdb(
   adbBin: string,
   serial: string,
@@ -206,6 +217,15 @@ const RESOLUTION_DPI_MIN = 72;
 const RESOLUTION_DPI_MAX = 640;
 
 export const RAM_FORMAT = 'a whole number of MB from 1024 to 8192';
+export const DEFAULT_AOSP_RAM_MB = 1536;
+const DEFAULT_MIN_FREE_MEM_MB = 2048;
+
+/** Minimum host MemAvailable required before starting a managed device without --force. */
+export function requiredFreeMemMb(dev: Pick<DeviceProfile, 'image' | 'ramMb'>): number {
+  return (dev.image || DEFAULT_IMAGE) === LOCAL_AOSP_IMAGE
+    ? (dev.ramMb ?? DEFAULT_AOSP_RAM_MB)
+    : DEFAULT_MIN_FREE_MEM_MB;
+}
 
 /** Guest RAM in MB, or undefined when the input is not a whole number in range. */
 export function parseRam(input: unknown): number | undefined {
@@ -452,9 +472,11 @@ function readFreeMemMb(): number {
 /** Possible boot delays; registry status is a hint, not a live container check. */
 export function slowBootHint(name: string): string {
   const hints: string[] = [];
+  const devices = loadRegistry().devices;
   const freeMb = readFreeMemMb();
-  if (freeMb > 0 && freeMb < 3072) hints.push(`Only ${freeMb} MB memory is free.`);
-  const others = Object.entries(loadRegistry().devices)
+  const lowMemThreshold = (devices[name] ? requiredFreeMemMb(devices[name]) : DEFAULT_MIN_FREE_MEM_MB) + 1024;
+  if (freeMb > 0 && freeMb < lowMemThreshold) hints.push(`Only ${freeMb} MB memory is free.`);
+  const others = Object.entries(devices)
     .filter(([n, d]) => n !== name && d.status === 'running')
     .map(([n]) => n);
   if (others.length) hints.push(`'${others[0]}' is marked running (awrit device stop ${others[0]}).`);
@@ -1111,9 +1133,14 @@ export async function executeDeviceAction(
     const device = (listed.data.managed as Array<Record<string, unknown>>).find((d) => d.name === name);
     if (!device) return showError(`No device named '${name}'. Run: awrit device list`);
     if (extraArgs.json) return { ok: true, message: JSON.stringify(device), data: device };
-    const lines = Object.entries(device)
-      .filter(([, value]) => value !== undefined && value !== null && typeof value !== 'object')
-      .map(([key, value]) => `${key}: ${value}`);
+    const lines = Object.entries(device).flatMap(([key, value]) => {
+      if (value === undefined || value === null) return [];
+      if (key === 'resolution' && typeof value === 'object') {
+        const r = value as DeviceResolution;
+        return [`resolution: ${r.width}x${r.height}${r.density ? `@${r.density}` : ''}`];
+      }
+      return typeof value === 'object' ? [] : [`${key}: ${value}`];
+    });
     return { ok: true, message: lines.join('\n'), data: device };
   }
 
@@ -1375,13 +1402,7 @@ export async function executeDeviceAction(
       });
 
       // Disconnect ADB serial when stopping
-      if (dev.serial) {
-        try {
-          const cp = spawn(adbBin, ['disconnect', dev.serial]);
-          cp.on('close', () => {});
-          cp.on('error', () => {});
-        } catch (_e) {}
-      }
+      await disconnectAdbSerial(adbBin, dev.serial);
 
       // Clean up lockfile if left behind by dead process
       cleanStaleDeviceLock(name);
@@ -1441,13 +1462,7 @@ export async function executeDeviceAction(
     if (dev.type === 'podman') {
       await removeContainer(targetContainer);
       // Disconnect ADB serial when deleting
-      if (dev.serial) {
-        try {
-          const cp = spawn(adbBin, ['disconnect', dev.serial]);
-          cp.on('close', () => {});
-          cp.on('error', () => {});
-        } catch (_e) {}
-      }
+      await disconnectAdbSerial(adbBin, dev.serial);
 
       // Clean up lockfile if left behind by dead process
       cleanStaleDeviceLock(name);
@@ -1814,11 +1829,12 @@ export async function startDevice(
       };
     }
 
-    const doc = await runDoctor();
-    if (doc.freeMemMb < 2048 && !options.force && process.env.AWRIT_FORCE_START !== '1') {
+    const freeMemMb = readFreeMemMb();
+    const minFreeMemMb = requiredFreeMemMb(dev);
+    if (freeMemMb < minFreeMemMb && !options.force && process.env.AWRIT_FORCE_START !== '1') {
       return {
         ok: false,
-        message: `Insufficient memory to start Android device (${doc.freeMemMb} MB free, minimum 2048 MB required). Use --force or free up memory.`,
+        message: `Insufficient memory to start Android device (${freeMemMb} MB free, minimum ${minFreeMemMb} MB required). Use --force or free up memory.`,
       };
     }
 
@@ -1907,6 +1923,9 @@ trap - EXIT
     ];
 
     const logFile = getDeviceLogPath(name);
+    try {
+      writeFileSync(logFile, '', 'utf8');
+    } catch (_e) {}
 
     if (options.terminalProgress) {
       process.stderr.write(

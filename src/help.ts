@@ -8,7 +8,7 @@ const DEVICE_GROUPS: [string, string, string][] = [
   ['Devices', 'start NAME', 'Start a device'],
   ['Devices', 'stop NAME', 'Stop a device'],
   ['Devices', 'delete NAME', 'Delete a device'],
-  ['Devices', 'prune', 'Remove stopped devices'],
+  ['Devices', 'prune', 'Remove orphan containers and stale locks'],
   ['Look', 'view NAME|SERIAL', 'Open the live device screen'],
   ['Look', 'screenshot NAME --out FILE', 'Save a device screenshot'],
   ['Apps', 'install NAME APK', 'Install an APK'],

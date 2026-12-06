@@ -198,7 +198,8 @@ export async function podmanExec(args: string[], timeoutMs: number): Promise<str
 export async function stopContainer(name: string): Promise<boolean> {
   if (!podmanAvailable()) return false;
   return new Promise((resolve) => {
-    const proc = spawn(podmanBinary(), ['stop', name]);
+    // Allow 30s so QEMU quickboot snapshot save finishes instead of SIGKILL at 10s.
+    const proc = spawn(podmanBinary(), ['stop', '-t', '30', name]);
     proc.on('close', (code) => resolve(code === 0));
     proc.on('error', () => resolve(false));
   });
