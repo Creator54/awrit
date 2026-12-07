@@ -189,18 +189,25 @@ export function correlateWindowIdFromLs(
     }
   }
 
-  // 3. Fallback: Find focused window
-  for (const osWin of osWindows) {
-    if (!Array.isArray(osWin?.tabs)) continue;
-    for (const tab of osWin.tabs) {
-      if (!Array.isArray(tab?.windows)) continue;
-      for (const win of tab.windows) {
-        if (win?.is_focused || (osWin.is_focused && tab.is_focused && win.is_active)) {
-          return win.id;
+  // 3. Fallback: prefer focused/active OS window and focused tab before unfocused-tab windows
+  const findFocused = (requireFocusedOs: boolean, requireFocusedTab: boolean): number | null => {
+    for (const osWin of osWindows) {
+      if (requireFocusedOs && osWin?.is_focused === false) continue;
+      if (!requireFocusedOs && osWin?.is_active === false) continue;
+      if (!Array.isArray(osWin?.tabs)) continue;
+      for (const tab of osWin.tabs) {
+        if (requireFocusedTab && tab?.is_focused === false) continue;
+        if (!Array.isArray(tab?.windows)) continue;
+        for (const win of tab.windows) {
+          if (win?.is_focused || (requireFocusedTab && win?.is_active)) return win.id;
         }
       }
     }
-  }
+    return null;
+  };
+  const focused =
+    findFocused(true, true) ?? findFocused(false, true) ?? findFocused(false, false);
+  if (focused !== null) return focused;
 
   // 4. Last resort: Return first available window
   const firstWin = osWindows[0]?.tabs?.[0]?.windows?.[0];

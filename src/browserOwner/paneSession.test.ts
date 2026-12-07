@@ -27,7 +27,7 @@ function fakePage(events: string[], destroy = () => events.push('page.destroy'))
   } as unknown as WindowView;
 }
 
-function harness(events: string[], options: { extra?: Record<string, unknown>; destroy?: () => void; createWindow?: PaneSessionDeps['createWindow']; createAdbControl?: PaneSessionDeps['createAdbControl'] } = {}) {
+function harness(events: string[], options: { extra?: Record<string, unknown>; destroy?: () => void; createWindow?: PaneSessionDeps['createWindow']; createAdbControl?: PaneSessionDeps['createAdbControl']; resizeKittyWindow?: PaneSessionDeps['resizeKittyWindow']; identity?: { kittyWindowId?: string } } = {}) {
   const request = decodeAttach({ ...attach, ...options.extra }, 'test-build');
   const agentPanes: PaneSessionDeps['agentPanes'] = new Map();
   // The profile session is opaque here; only its presence matters before the window opens.
@@ -38,11 +38,13 @@ function harness(events: string[], options: { extra?: Record<string, unknown>; d
     url: 'http://127.0.0.1:1/stream',
     port: 1,
     device: 'phone',
+    resolution: () => ({ width: 720, height: 1280 }),
     resize: () => {},
     stop: () => events.push('stream.stop'),
   } as unknown as AdbServerInstance;
   const terminal = {
     id: 'pane',
+    identity: options.identity ?? {},
     size: request.size,
     acknowledgeGraphics: () => {},
     dispose: () => events.push('terminal.dispose'),
@@ -69,6 +71,7 @@ function harness(events: string[], options: { extra?: Record<string, unknown>; d
       filePath: '/tmp/awrit-companion/index.html',
       cleanup: () => events.push('companion.cleanup'),
     }),
+    resizeKittyWindow: options.resizeKittyWindow,
   };
   return { session: createPaneSession(deps), agentPanes };
 }
@@ -149,4 +152,33 @@ test('a throwing teardown step still runs the rest and rethrows', async () => {
   expect(() => session.close()).toThrow('destroy failed');
   expect(events).toEqual(['handle.dispose', 'stream.stop', 'terminal.dispose']);
   expect(() => session.close()).not.toThrow();
+});
+
+test('Android split fits pane width to phone aspect ratio and skips overlays', async () => {
+  const resizes: Array<{ id: string; increment: number }> = [];
+  harness([], {
+    extra: { android: { maxSize: 720 }, size: { width: 800, height: 1000, cols: 80, rows: 50 } },
+    identity: { kittyWindowId: '42' },
+    resizeKittyWindow: async (id, increment) => {
+      resizes.push({ id, increment });
+      return true;
+    },
+  });
+  await settle();
+  expect(resizes).toEqual([{ id: '42', increment: -25 }]);
+
+  harness([], {
+    extra: {
+      android: { maxSize: 720 },
+      size: { width: 800, height: 1000, cols: 80, rows: 50 },
+      settings: { ...attach.settings, overlay: true },
+    },
+    identity: { kittyWindowId: '43' },
+    resizeKittyWindow: async (id, increment) => {
+      resizes.push({ id, increment });
+      return true;
+    },
+  });
+  await settle();
+  expect(resizes).toHaveLength(1);
 });

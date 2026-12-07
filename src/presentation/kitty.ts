@@ -21,6 +21,7 @@ export interface KittyLaunchOptions {
   endpoint?: string;
   password?: string;
   splitBias?: number;
+  aspectRatio?: number;
   minSplitColumns?: number;
   env?: NodeJS.ProcessEnv;
   kittenBinary?: string | null;
@@ -220,6 +221,98 @@ export async function focusKittyWindow(
   }
 }
 
+/**
+ * Estimates initial Kitty vsplit `--bias` (%) so a portrait viewer fills the pane height cleanly.
+ */
+export function computeAspectSplitBias(
+  sourceColumns: number,
+  sourceLines: number,
+  aspectRatio: number,
+  cellAspect = 2.0,
+  reservedLines = 2,
+): number {
+  if (
+    !Number.isFinite(sourceColumns) ||
+    !Number.isFinite(sourceLines) ||
+    !Number.isFinite(aspectRatio) ||
+    !Number.isFinite(cellAspect) ||
+    !Number.isFinite(reservedLines) ||
+    sourceColumns <= 0 ||
+    sourceLines <= 0 ||
+    aspectRatio <= 0 ||
+    cellAspect <= 0 ||
+    reservedLines < 0
+  ) {
+    return 40;
+  }
+  const idealCols = Math.ceil(Math.max(1, sourceLines - reservedLines) * cellAspect * aspectRatio) + 1;
+  return Math.max(15, Math.min(50, Math.round((idealCols / sourceColumns) * 100)));
+}
+
+/**
+ * Computes horizontal column delta (`resize-window --increment`) to fit content height without pillarbox waste.
+ */
+export function computeHorizontalFitDelta(
+  size: { cols: number; rows: number; width: number; height: number },
+  content: { width: number; height: number },
+  reservedPx = 32,
+): number {
+  if (
+    !Number.isFinite(size.cols) ||
+    !Number.isFinite(size.width) ||
+    !Number.isFinite(size.height) ||
+    !Number.isFinite(content.width) ||
+    !Number.isFinite(content.height) ||
+    !Number.isFinite(reservedPx) ||
+    size.cols <= 0 ||
+    size.width <= 0 ||
+    size.height <= 0 ||
+    content.width <= 0 ||
+    content.height <= 0 ||
+    reservedPx < 0
+  ) {
+    return 0;
+  }
+  const cellW = size.width / size.cols;
+  const availH = Math.max(1, size.height - reservedPx);
+  const idealCols = Math.max(16, Math.ceil((availH * (content.width / content.height)) / cellW));
+  const delta = idealCols - size.cols;
+  if (Math.abs(delta) < 2) return 0;
+  return delta > 0 ? Math.min(delta, 20) : delta;
+}
+
+export async function resizeKittyWindowHorizontal(
+  windowId: number | string,
+  increment: number,
+  options: KittyControlOptions = {},
+): Promise<boolean> {
+  const numId = typeof windowId === 'number' ? windowId : parsePositiveInt(String(windowId));
+  if (numId === null || !Number.isSafeInteger(numId) || numId <= 0) return false;
+  if (!Number.isInteger(increment) || increment === 0) return false;
+
+  const args = [
+    'resize-window',
+    `--match=id:${numId}`,
+    '--axis=horizontal',
+    `--increment=${increment}`,
+  ];
+  try {
+    await runKittyRemote(args, options);
+    return true;
+  } catch {
+    if (options.endpoint) return false;
+    try {
+      const { resolveKittyContext } = await import('./kittyDiscovery');
+      const ctx = await resolveKittyContext({ env: options.env, timeoutMs: 40 });
+      if (!ctx?.endpoint) return false;
+      await runKittyRemote(args, { ...options, endpoint: ctx.endpoint });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
 
 export async function launchKitty(options: KittyLaunchOptions): Promise<KittyLaunchReceipt> {
   const env = options.env ?? process.env;
@@ -325,6 +418,12 @@ export async function launchKitty(options: KittyLaunchOptions): Promise<KittyLau
     typeof matchedWindow?.columns === 'number' && Number.isFinite(matchedWindow.columns)
       ? matchedWindow.columns
       : null;
+  const sourceLines =
+    typeof matchedWindow?.lines === 'number' &&
+    Number.isFinite(matchedWindow.lines) &&
+    matchedWindow.lines > 0
+      ? matchedWindow.lines
+      : null;
   const minSplitColumns = options.minSplitColumns ?? 80;
   const hasInsufficientGeometry = sourceColumns !== null && sourceColumns < minSplitColumns;
 
@@ -333,14 +432,35 @@ export async function launchKitty(options: KittyLaunchOptions): Promise<KittyLau
     throw new Error('Inline mode cannot be launched as a Kitty window');
   }
 
+  const cwd = path.resolve(options.cwd ?? process.cwd());
+
   let actualMode: 'split' | 'tab' | 'overlay' | 'window';
   let fallbackReason: string | undefined;
 
   if (requestedMode === 'split') {
     if (!isSplitsLayout) {
-      throw new Error(
-        `Cannot create split: tab layout is "${matchedTab.layout || 'unknown'}", not "splits"`,
-      );
+      const canSwitchToSplits =
+        Array.isArray(matchedTab.enabled_layouts) &&
+        matchedTab.enabled_layouts.includes('splits') &&
+        Array.isArray(matchedTab.windows) &&
+        matchedTab.windows.length === 1;
+      if (canSwitchToSplits) {
+        await runKittenCommand(
+          kittenBinary,
+          [...controlArgs, 'goto-layout', `--match=window_id:${sourceId}`, 'splits'],
+          {
+            timeout: options.timeoutMs,
+            maxBuffer: options.maxBuffer,
+            env: childEnv,
+            cwd,
+          },
+          options.execFileFn,
+        );
+      } else {
+        throw new Error(
+          `Cannot create split: tab layout is "${matchedTab.layout || 'unknown'}", not "splits"`,
+        );
+      }
     }
     actualMode = 'split';
   } else if (requestedMode === 'auto') {
@@ -363,7 +483,6 @@ export async function launchKitty(options: KittyLaunchOptions): Promise<KittyLau
     throw new Error(`Unsupported presentation mode: ${requestedMode}`);
   }
 
-  const cwd = path.resolve(options.cwd ?? process.cwd());
   const spec =
     options.launchSpec ??
     buildKittyLaunchSpec({
@@ -396,7 +515,11 @@ export async function launchKitty(options: KittyLaunchOptions): Promise<KittyLau
   }
 
   const shouldKeepFocus = options.keepFocus ?? actualMode !== 'overlay';
-  const bias = options.splitBias ?? 40;
+  const bias =
+    options.splitBias ??
+    (options.aspectRatio !== undefined && sourceColumns !== null && sourceLines !== null
+      ? computeAspectSplitBias(sourceColumns, sourceLines, options.aspectRatio)
+      : 40);
 
   // Remote launches otherwise inherit Kitty's original environment, causing a
   // checkout launcher to evaluate Nix again even when its caller is in the shell.

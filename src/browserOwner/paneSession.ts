@@ -4,6 +4,7 @@ import type { AdbServerInstance, createAdbControl } from '../adb/adbControl';
 import { getAdbSerialForDevice } from '../adb/androidManager';
 import { type AndroidTools, createAndroidHttpTools } from '../remote/androidTools';
 import type { createCompanionHtmlFile } from '../presentation/companion';
+import { computeHorizontalFitDelta, resizeKittyWindowHorizontal } from '../presentation/kitty';
 import { resolvePresentationTarget } from '../presentation/target';
 import type { getProfileSession } from '../session';
 import { createSyntheticInputGuard } from '../syntheticInput';
@@ -50,6 +51,7 @@ export interface PaneSessionDeps {
   getProfileSession: typeof getProfileSession;
   createAdbControl: typeof createAdbControl;
   createCompanionFile: typeof createCompanionHtmlFile;
+  resizeKittyWindow?: (windowId: string, increment: number) => Promise<boolean>;
 }
 
 /** One viewer connection: its pages, Android streams, terminal and input handler. */
@@ -93,6 +95,13 @@ export function createPaneSession(deps: PaneSessionDeps) {
       }
       androidStreams.add(stream);
       url = stream.url;
+      if (terminal.identity.kittyWindowId && !request.settings.overlay && !request.companion) {
+        const delta = computeHorizontalFitDelta(terminal.size, stream.resolution());
+        if (delta !== 0) {
+          const resizeWindow = deps.resizeKittyWindow ?? resizeKittyWindowHorizontal;
+          void resizeWindow(terminal.identity.kittyWindowId, delta).catch(() => {});
+        }
+      }
     } else if (request.companion) {
       try {
         const target = resolvePresentationTarget(url);

@@ -40,15 +40,57 @@ async function main(retried = false) {
     // An agent shell has no terminal: open the viewer beside the caller's own Kitty window,
     // not whichever window has focus.
     const launcher = process.env.AWRIT_LAUNCHER;
-    if (launcher && process.env.KITTY_WINDOW_ID && process.env.KITTY_LISTEN_ON) {
-      const { launchKitty } = await import('../presentation/kitty');
-      const receipt = await launchKitty({
-        sourceWindowId: process.env.KITTY_WINDOW_ID,
-        mode: 'split',
-        launchSpec: { binary: launcher, argv: process.argv.slice(2) },
-      });
-      process.stdout.write(`${JSON.stringify(receipt)}\n`);
-      return;
+    if (launcher) {
+      let sourceWindowId: number | string | undefined = process.env.KITTY_WINDOW_ID;
+      let endpoint: string | undefined = process.env.KITTY_LISTEN_ON;
+      if (!sourceWindowId || !endpoint) {
+        const { resolveKittyContext, correlateWindowIdFromLs, getProcessAncestors } = await import(
+          '../presentation/kittyDiscovery'
+        );
+        const ctx = await resolveKittyContext({ timeoutMs: 40 });
+        endpoint ??= ctx?.endpoint;
+        sourceWindowId ??= ctx?.sourceWindowId;
+        if (endpoint && !sourceWindowId) {
+          const { queryKittyWindows } = await import('../presentation/kitty');
+          const osWindows = await queryKittyWindows({ endpoint }).catch(() => []);
+          sourceWindowId =
+            correlateWindowIdFromLs(osWindows, getProcessAncestors(), undefined) ?? undefined;
+        }
+      }
+      if (sourceWindowId && endpoint) {
+        const pendingLaunch = normalizePaneLaunch(
+          process.argv.slice(2),
+          process.env.AWRIT_CALLER_CWD ?? process.cwd(),
+        );
+        let aspectRatio: number | undefined;
+        if (pendingLaunch.android) {
+          aspectRatio = 720 / 1280;
+          try {
+            const { loadRegistry } = await import('../adb/androidManager');
+            const target = pendingLaunch.android.target;
+            const devices = loadRegistry().devices;
+            const profile = target
+              ? (devices[target] ??
+                Object.values(devices).find(
+                  (dev) => dev.serial === target || dev.name === target,
+                ))
+              : undefined;
+            if (profile?.resolution && profile.resolution.width > 0 && profile.resolution.height > 0) {
+              aspectRatio = profile.resolution.width / profile.resolution.height;
+            }
+          } catch {}
+        }
+        const { launchKitty } = await import('../presentation/kitty');
+        const receipt = await launchKitty({
+          sourceWindowId,
+          endpoint,
+          mode: 'split',
+          ...(aspectRatio !== undefined ? { aspectRatio } : {}),
+          launchSpec: { binary: launcher, argv: process.argv.slice(2) },
+        });
+        process.stdout.write(`${JSON.stringify(receipt)}\n`);
+        return;
+      }
     }
     console.error('Awrit browser panes require an interactive terminal.');
     process.exitCode = 1;

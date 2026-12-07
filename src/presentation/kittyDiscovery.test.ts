@@ -110,4 +110,28 @@ describe('kittyDiscovery', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('correlateWindowIdFromLs prefers focused tab over background tab windows marked is_focused', () => {
+    const fakeLs = [
+      {
+        id: 1,
+        is_focused: true,
+        tabs: [
+          {
+            id: 1,
+            is_focused: false,
+            windows: [{ id: 1, is_focused: true, is_active: true, pid: 100 }],
+          },
+          {
+            id: 10,
+            is_focused: true,
+            windows: [{ id: 13, is_focused: true, is_active: true, pid: 200 }],
+          },
+        ],
+      },
+    ];
+    expect(correlateWindowIdFromLs(fakeLs, [999])).toBe(13);
+    fakeLs[0].is_focused = false;
+    expect(correlateWindowIdFromLs(fakeLs, [999])).toBe(13);
+  });
 });

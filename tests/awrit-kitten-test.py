@@ -133,6 +133,12 @@ class T(unittest.TestCase):
     def test_device(self):
         a = self.run_h(['tab', 'device', 'view', 'emulator-5554'], Win(env=self.env)).calls[0][1]
         self.assertEqual(a[-3:], ('device', 'view', 'emulator-5554'))
+        split_default = self.run_h(['split', 'device', 'view', 'emulator-5554'], Win(env=self.env)).calls[0][1]
+        self.assertIn('--bias=30', split_default)
+        w = Win(env=self.env)
+        w.screen = types.SimpleNamespace(columns=164, lines=68)
+        split_fit = self.run_h(['split', 'device', 'view', 'emulator-5554'], w).calls[0][1]
+        self.assertIn('--bias=46', split_fit)
 
     def test_rejects(self):
         for args in (['split', 'javascript:alert(1)'], ['split', 'ftp://x/y'], ['split', '/nonexistent'],

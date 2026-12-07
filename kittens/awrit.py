@@ -5,6 +5,7 @@ Usage in kitty.conf (not installed by this repo):
     map ctrl+shift+a kitten awrit.py tab device view SERIAL
 """
 import json
+import math
 import os
 import re
 import shutil
@@ -84,7 +85,18 @@ def build_launch(source, mode, target, launcher):
     if mode != 'overlay':  # overlays are interactive: they take focus
         cmd += ['--keep-focus', '--spacing=padding=0', '--spacing=margin=0']
     if mode == 'split':
-        cmd += ['--location=vsplit', '--bias=40']
+        if target[:2] == ['device', 'view']:
+            screen = getattr(source, 'screen', None)
+            cols = getattr(screen, 'columns', None)
+            lines = getattr(screen, 'lines', None)
+            if isinstance(cols, int) and cols > 0 and isinstance(lines, int) and lines > 0:
+                ideal = math.ceil(max(1, lines - 2) * 2.0 * (9 / 16)) + 1
+                bias = max(15, min(50, round((ideal / cols) * 100)))
+            else:
+                bias = 30
+        else:
+            bias = 40
+        cmd += ['--location=vsplit', f'--bias={bias}']
     if source.cwd_of_child:
         cmd += ['--cwd', source.cwd_of_child]
     overlay_flags = ['--overlay'] if mode == 'overlay' else []

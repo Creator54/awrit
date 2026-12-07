@@ -1,11 +1,20 @@
 import { describe, expect, test } from 'bun:test';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { buildKittyLaunchSpec, type ExecFileFn, launchKitty } from './kitty';
+import {
+  buildKittyLaunchSpec,
+  computeAspectSplitBias,
+  computeHorizontalFitDelta,
+  type ExecFileFn,
+  launchKitty,
+  resizeKittyWindowHorizontal,
+} from './kitty';
 
 function createMockExec(handlers: {
   ls?: (args: string[]) => { stdout?: string; stderr?: string; error?: Error };
   launch?: (args: string[]) => { stdout?: string; stderr?: string; error?: Error };
+  gotoLayout?: (args: string[]) => { stdout?: string; stderr?: string; error?: Error };
+  resizeWindow?: (args: string[]) => { stdout?: string; stderr?: string; error?: Error };
 }): { execFn: ExecFileFn; recordedCalls: { file: string; args: string[] }[] } {
   const recordedCalls: { file: string; args: string[] }[] = [];
 
@@ -18,12 +27,20 @@ function createMockExec(handlers: {
     recordedCalls.push({ file, args });
     const isLs = args.includes('ls');
     const isLaunch = args.includes('launch');
+    const isGotoLayout = args.includes('goto-layout');
+    const isResizeWindow = args.includes('resize-window');
 
     if (isLs && handlers.ls) {
       const res = handlers.ls(args);
       callback(res.error ?? null, res.stdout ?? '', res.stderr ?? '');
     } else if (isLaunch && handlers.launch) {
       const res = handlers.launch(args);
+      callback(res.error ?? null, res.stdout ?? '', res.stderr ?? '');
+    } else if (isGotoLayout && handlers.gotoLayout) {
+      const res = handlers.gotoLayout(args);
+      callback(res.error ?? null, res.stdout ?? '', res.stderr ?? '');
+    } else if (isResizeWindow && handlers.resizeWindow) {
+      const res = handlers.resizeWindow(args);
       callback(res.error ?? null, res.stdout ?? '', res.stderr ?? '');
     } else {
       callback(new Error(`Unhandled mock command: ${args.join(' ')}`), '', '');
@@ -616,4 +633,134 @@ test('overlay launch only lists and launches, never changes spacing or targets r
   const launchArgs = recordedCalls[1].args;
   expect(launchArgs).toContain('--match=window_id:1');
   expect(launchArgs).toContain('--next-to=id:1');
+});
+
+describe('portrait split sizing and layout switching', () => {
+  test('computeAspectSplitBias scales with vertical height and clamps to 15..50', () => {
+    expect(computeAspectSplitBias(164, 68, 720 / 1280)).toBe(46);
+    expect(computeAspectSplitBias(300, 50, 720 / 1280)).toBe(18);
+    expect(computeAspectSplitBias(500, 30, 720 / 1280)).toBe(15);
+    expect(computeAspectSplitBias(80, 100, 720 / 1280)).toBe(50);
+    expect(computeAspectSplitBias(0, 68, 0.56)).toBe(40);
+  });
+
+  test('computeHorizontalFitDelta shrinks excess width and caps expansion', () => {
+    expect(
+      computeHorizontalFitDelta(
+        { cols: 80, rows: 50, width: 800, height: 1000 },
+        { width: 720, height: 1280 },
+      ),
+    ).toBe(-25);
+    expect(
+      computeHorizontalFitDelta(
+        { cols: 20, rows: 50, width: 200, height: 1000 },
+        { width: 720, height: 1280 },
+      ),
+    ).toBe(20);
+    expect(
+      computeHorizontalFitDelta(
+        { cols: 55, rows: 50, width: 550, height: 1000 },
+        { width: 720, height: 1280 },
+      ),
+    ).toBe(0);
+    expect(computeHorizontalFitDelta({ cols: 0, rows: 50, width: 550, height: 1000 }, { width: 720, height: 1280 })).toBe(0);
+  });
+
+  test('launchKitty auto-switches single-window fat tab to splits and applies portrait bias', async () => {
+    const { execFn, recordedCalls } = createMockExec({
+      ls: () => ({
+        stdout: JSON.stringify([
+          {
+            id: 1,
+            tabs: [
+              {
+                id: 6,
+                layout: 'fat',
+                enabled_layouts: ['fat', 'splits'],
+                windows: [{ id: 12, columns: 164, lines: 68 }],
+              },
+            ],
+          },
+        ]),
+      }),
+      gotoLayout: () => ({ stdout: '' }),
+      launch: () => ({ stdout: '88\n' }),
+    });
+
+    const receipt = await launchKitty({
+      sourceWindowId: 12,
+      mode: 'split',
+      aspectRatio: 720 / 1280,
+      endpoint: 'unix:/tmp/test',
+      kittenBinary: '/bin/kitten',
+      execFileFn: execFn,
+      launchSpec: { binary: '/bin/awrit', argv: ['device', 'view', 'phone'] },
+    });
+
+    expect(receipt).toEqual({ id: 88, source: 12, mode: 'split', readiness: 'launched' });
+    const gotoCall = recordedCalls.find((c) => c.args.includes('goto-layout'));
+    expect(gotoCall?.args).toContain('--match=window_id:12');
+    expect(gotoCall?.args).toContain('splits');
+    const launchCall = recordedCalls.find((c) => c.args.includes('launch'));
+    expect(launchCall?.args).toContain('--location=vsplit');
+    expect(launchCall?.args).toContain('--bias=46');
+  });
+
+  test('launchKitty still rejects explicit split in multi-window non-splits tabs', async () => {
+    const { execFn, recordedCalls } = createMockExec({
+      ls: () => ({
+        stdout: JSON.stringify([
+          {
+            id: 1,
+            tabs: [
+              {
+                id: 6,
+                layout: 'fat',
+                enabled_layouts: ['fat', 'splits'],
+                windows: [{ id: 12, columns: 164, lines: 68 }, { id: 13 }],
+              },
+            ],
+          },
+        ]),
+      }),
+    });
+
+    await expect(
+      launchKitty({
+        sourceWindowId: 12,
+        mode: 'split',
+        endpoint: 'unix:/tmp/test',
+        kittenBinary: '/bin/kitten',
+        execFileFn: execFn,
+      }),
+    ).rejects.toThrow('Cannot create split: tab layout is "fat", not "splits"');
+    expect(recordedCalls.some((c) => c.args.includes('goto-layout'))).toBe(false);
+  });
+
+  test('resizeKittyWindowHorizontal forwards horizontal resize increment with equals syntax', async () => {
+    const { execFn, recordedCalls } = createMockExec({
+      resizeWindow: () => ({ stdout: '' }),
+    });
+    const ok = await resizeKittyWindowHorizontal(12, -14, {
+      endpoint: 'unix:/tmp/test',
+      kittenBinary: '/bin/kitten',
+      execFileFn: execFn,
+    });
+    expect(ok).toBe(true);
+    expect(recordedCalls[0]?.args).toEqual([
+      '@',
+      '--to=unix:/tmp/test',
+      'resize-window',
+      '--match=id:12',
+      '--axis=horizontal',
+      '--increment=-14',
+    ]);
+    expect(
+      await resizeKittyWindowHorizontal(12, 0, {
+        endpoint: 'unix:/tmp/test',
+        kittenBinary: '/bin/kitten',
+        execFileFn: execFn,
+      }),
+    ).toBe(false);
+  });
 });
