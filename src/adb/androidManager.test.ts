@@ -1014,6 +1014,8 @@ esac
     const script = readFileSync(runShPath, 'utf8');
     expect(script).toMatch(/RAM_MB:-1536/);
     expect(script).toMatch(/SCREEN_WIDTH:-720/);
+    expect(script).toContain('hw.cpu.ncore=$CORES');
+    expect(script).toContain('cpus=$(nproc 2>/dev/null || echo 2)');
     expect(script).toContain('disk.cachePartition=no');
     expect(script).toContain('disk.dataPartition.size=6442450944');
     expect(script).toContain('hw.gsmModem=no');

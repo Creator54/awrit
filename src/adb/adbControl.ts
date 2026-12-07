@@ -313,10 +313,11 @@ export async function createAdbControl(
   // Chromium waits for the following part's headers before displaying a JPEG.
   const frameTail = Buffer.concat([Buffer.from('\r\n'), frameHeader]);
   let latestFrame: Buffer | null = null;
+  let hasReceivedRawFrame = false;
+  const pendingDrain = new WeakSet<ServerResponse>();
   let fpsVal = 0.0;
   let fpsCount = 0;
   let fpsT0 = Date.now();
-  let lastFrameSent = 0;
 
   let pRec: ChildProcess | null = null;
   let pFfmpeg: ChildProcess | null = null;
@@ -341,6 +342,7 @@ export async function createAdbControl(
     if (current) resolution = current;
     else {
       latestFrame = null;
+      hasReceivedRawFrame = false;
       fpsVal = 0;
     }
     const { streamWidth, streamHeight } = computeStreamDimensions(
@@ -353,9 +355,9 @@ export async function createAdbControl(
     if (nextSize !== streamSize) {
       // A new encoder size needs its own short recording to flush a static first frame.
       latestFrame = null;
+      hasReceivedRawFrame = false;
       fpsVal = 0;
       fpsCount = 0;
-      lastFrameSent = 0;
       streamSize = nextSize;
     }
     const bitRateArg =
@@ -374,7 +376,7 @@ export async function createAdbControl(
         `--size=${streamWidth}x${streamHeight}`,
         bitRateArg,
         // End the first recording promptly so a static screen's lone frame is flushed.
-        `--time-limit=${latestFrame ? 180 : 1}`,
+        `--time-limit=${latestFrame || hasReceivedRawFrame ? 180 : 1}`,
         '-',
       ],
       { stdio: ['ignore', 'pipe', 'ignore'] },
@@ -397,11 +399,15 @@ export async function createAdbControl(
         '-flags',
         'low_delay',
         '-fflags',
-        'discardcorrupt',
+        '+nobuffer+discardcorrupt',
         '-threads',
         '1',
         '-i',
         '-',
+        '-fps_mode',
+        'passthrough',
+        '-flush_packets',
+        '1',
         '-threads',
         String(encoderThreads),
         ...(streamOpts.onFrame
@@ -414,10 +420,14 @@ export async function createAdbControl(
     pRec = recorder;
     pFfmpeg = encoder;
     if (streamOpts.onFrame) {
+      const onFrame = streamOpts.onFrame;
       // A remote owner takes decoded BGRA frames; the loopback HTTP clients keep MJPEG.
       encoder.stdout?.on(
         'data',
-        createRawFrameReader(streamWidth, streamHeight, streamOpts.onFrame),
+        createRawFrameReader(streamWidth, streamHeight, (data, width, height) => {
+          hasReceivedRawFrame = true;
+          onFrame(data, width, height);
+        }),
       );
     }
     if (recorder.stdout && encoder.stdin) {
@@ -464,15 +474,16 @@ export async function createAdbControl(
             parsedFrame = true;
           }
         }
-        const now = Date.now();
-        if (parsedFrame && latestFrame && now - lastFrameSent >= 16) {
-          lastFrameSent = now;
+        if (parsedFrame && latestFrame) {
           fpsCount++;
           let packet: Buffer | undefined;
           for (const client of activeClients) {
             if (!client.writableNeedDrain) {
+              if (typeof pendingDrain !== 'undefined') pendingDrain.delete(client);
               packet ??= Buffer.concat([latestFrame, frameTail]);
               client.write(packet);
+            } else if (typeof pendingDrain !== 'undefined') {
+              pendingDrain.add(client);
             }
           }
         }
@@ -480,7 +491,7 @@ export async function createAdbControl(
     }
 
     let finished = false;
-    const cleanupSubprocesses = () => {
+    const cleanupSubprocesses = (code?: number | null) => {
       if (finished) return;
       finished = true;
       try {
@@ -491,18 +502,19 @@ export async function createAdbControl(
       } catch {}
       if (isRunning) {
         if (restartTimeout) clearTimeout(restartTimeout);
+        const delayMs = code === 0 && connected ? 50 : 500;
         restartTimeout = setTimeout(() => {
           restartTimeout = null;
           launchPipeline();
-        }, 500);
+        }, delayMs);
       }
     };
 
     // The pipe ends with the recorder. Let FFmpeg decode its final buffered frame
     // before its own close handler restarts the pipeline.
-    encoder.on('close', cleanupSubprocesses);
-    recorder.on('error', cleanupSubprocesses);
-    encoder.on('error', cleanupSubprocesses);
+    encoder.on('close', (code) => cleanupSubprocesses(code));
+    recorder.on('error', () => cleanupSubprocesses(1));
+    encoder.on('error', () => cleanupSubprocesses(1));
   }
 
   const html = getAdbHtml(
@@ -754,7 +766,15 @@ export async function createAdbControl(
         res.write(Buffer.concat([latestFrame, frameTail]));
       }
       activeClients.add(res);
-      res.on('close', () => activeClients.delete(res));
+      res.on('drain', () => {
+        if (pendingDrain.delete(res) && latestFrame && !res.writableEnded && !res.destroyed) {
+          res.write(Buffer.concat([latestFrame, frameTail]));
+        }
+      });
+      res.on('close', () => {
+        pendingDrain.delete(res);
+        activeClients.delete(res);
+      });
       return;
     }
 
@@ -1098,6 +1118,7 @@ export async function createAdbControl(
     connected = current !== null;
     if (!connected) {
       latestFrame = null;
+      hasReceivedRawFrame = false;
       fpsVal = 0;
     }
     if (current && (current.width !== resolution.width || current.height !== resolution.height)) {

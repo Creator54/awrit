@@ -67,15 +67,8 @@ describe('ADB Control', () => {
     ]) {
       const handlers = new Map<string, (chunk: Buffer) => void>();
       const packets: Buffer[] = [];
-      let now = 0;
       const context = vm.createContext({
         Buffer,
-        Date: {
-          now: () => {
-            now += 20;
-            return now;
-          },
-        },
         encoder: {
           stdout: {
             on: (event: string, handler: (chunk: Buffer) => void) => handlers.set(event, handler),
@@ -83,7 +76,6 @@ describe('ADB Control', () => {
         },
         connected: true,
         latestFrame: null,
-        lastFrameSent: 0,
         fpsCount: 0,
         frameTail,
         activeClients: [
@@ -123,7 +115,6 @@ describe('ADB Control', () => {
             return Buffer.concat(parts);
           },
         },
-        Date: { now: () => 20 },
         encoder: {
           stdout: {
             on: (_event: string, handler: (chunk: Buffer) => void) => {
@@ -133,7 +124,6 @@ describe('ADB Control', () => {
         },
         connected: true,
         latestFrame: null,
-        lastFrameSent: 0,
         fpsCount: 0,
         frameTail,
         activeClients: blocked.map((writableNeedDrain) => ({
@@ -153,7 +143,6 @@ describe('ADB Control', () => {
       }
       expect(context.latestFrame).toEqual(frame);
       expect(context.fpsCount).toBe(1);
-      expect(context.lastFrameSent).toBe(20);
     }
   });
 
@@ -2837,5 +2826,110 @@ printf '\\377\\331'
     push(Buffer.from(Array.from({ length: 14 }, (_, i) => 18 + i))); // 2 + 14 = 16 bytes -> 2nd frame
     expect(frames.length).toBe(2);
     expect([...frames[1]]).toEqual(Array.from({ length: 16 }, (_, i) => 16 + i));
+  });
+
+  test('MJPEG stream emits consecutive frames under 16ms without dropping', () => {
+    const source = readFileSync(new URL('./adbControl.ts', import.meta.url), 'utf8');
+    const start = source.indexOf('    let buffer');
+    const parser = new Bun.Transpiler({ loader: 'ts' }).transformSync(
+      source.slice(start, source.indexOf('    let finished = false;', start)),
+    );
+    const frameA = Buffer.concat([
+      Buffer.from([0xff, 0xd8]),
+      Buffer.alloc(1024, 3),
+      Buffer.from([0xff, 0xd9]),
+    ]);
+    const frameB = Buffer.concat([
+      Buffer.from([0xff, 0xd8]),
+      Buffer.alloc(1024, 4),
+      Buffer.from([0xff, 0xd9]),
+    ]);
+    const frameTail = Buffer.from('\r\n--frame\r\nContent-Type: image/jpeg\r\n\r\n');
+    const handlers = new Map<string, (chunk: Buffer) => void>();
+    const packets: Buffer[] = [];
+    const context = vm.createContext({
+      Buffer,
+      encoder: {
+        stdout: {
+          on: (event: string, handler: (chunk: Buffer) => void) => handlers.set(event, handler),
+        },
+      },
+      connected: true,
+      latestFrame: null,
+      fpsCount: 0,
+      frameTail,
+      activeClients: [
+        { writableNeedDrain: false, write: (packet: Buffer) => packets.push(packet) },
+      ],
+    });
+    vm.runInContext(parser, context);
+    const consume = handlers.get('data');
+    if (!consume) throw new Error('Stream listener was not registered');
+    consume(frameA);
+    consume(frameB);
+    expect(packets).toEqual([
+      Buffer.concat([frameA, frameTail]),
+      Buffer.concat([frameB, frameTail]),
+    ]);
+    expect(context.fpsCount).toBe(2);
+  });
+
+  test('ffmpeg uses low-latency passthrough flags and onFrame transitions time-limit to 180', async () => {
+    const originalPath = process.env.PATH ?? '';
+    const dir = mkdtempSync(path.join(tmpdir(), 'awrit-adb-onframe-'));
+    const log = path.join(dir, 'adb.log');
+    const encoderLog = path.join(dir, 'ffmpeg.log');
+    writeFileSync(log, '');
+    writeFileSync(encoderLog, '');
+    writeFileSync(
+      path.join(dir, 'adb'),
+      `#!/bin/sh
+if [ "$1" = devices ]; then printf 'serial-1\\tdevice\\n'
+elif [ "$4" = wm ]; then printf 'Physical size: 128x128\\n'
+else
+  printf '%s\\n' "$*" >> '${log}'
+  printf 'video'
+  case "$*" in *--time-limit=180*) exec sleep 60;; esac
+fi
+`,
+      { mode: 0o700 },
+    );
+    writeFileSync(
+      path.join(dir, 'ffmpeg'),
+      `#!/bin/sh
+printf '%s\\n' "$@" > '${encoderLog}'
+cat >/dev/null
+dd if=/dev/zero bs=65536 count=1 2>/dev/null
+`,
+      { mode: 0o700 },
+    );
+    process.env.PATH = `${dir}${path.delimiter}${originalPath}`;
+    let server: Awaited<ReturnType<typeof startAdbControl>> | null = null;
+    const rawFrames: number[] = [];
+    try {
+      server = await startAdbControl(undefined, {
+        onFrame: (data) => {
+          rawFrames.push(data.length);
+        },
+      });
+      const deadline = Date.now() + 3000;
+      while (!readFileSync(log, 'utf8').includes('--time-limit=180') && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      expect(rawFrames.length).toBeGreaterThanOrEqual(1);
+      expect(readFileSync(log, 'utf8')).toContain('--time-limit=180');
+      const encoderArgs = readFileSync(encoderLog, 'utf8').trim().split('\n');
+      expect(encoderArgs).toContain('+nobuffer+discardcorrupt');
+      const fpsModeIndex = encoderArgs.indexOf('-fps_mode');
+      expect(fpsModeIndex).toBeGreaterThan(-1);
+      expect(encoderArgs[fpsModeIndex + 1]).toBe('passthrough');
+      const flushIndex = encoderArgs.indexOf('-flush_packets');
+      expect(flushIndex).toBeGreaterThan(-1);
+      expect(encoderArgs[flushIndex + 1]).toBe('1');
+    } finally {
+      server?.stop();
+      process.env.PATH = originalPath;
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

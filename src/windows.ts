@@ -611,7 +611,7 @@ export async function createWindowWithToolbar(
         );
         // Blend before Kitty dims inactive splits; separate placements become translucent independently.
         const cRef = registerPaintedContent(contentFrame, content, contentNode, terminal, isActive,
-          undefined, { window: toolbar, layout: toolbarNode });
+          undefined, { window: toolbar, layout: toolbarNode }, !windowOptions.adbMode);
 
         destructors.push(cRef.destroy, contentFrame.free);
         refreshers.push(cRef.refresh);
@@ -635,7 +635,7 @@ export async function createWindowWithToolbar(
           },
           terminal,
           isActive,
-          true,
+          !windowOptions.adbMode,
         );
         destructors.push(tRef.destroy, cRef.destroy);
         refreshers.push(tRef.refresh, cRef.refresh);
@@ -679,8 +679,9 @@ export async function createWindowWithToolbar(
     content.webContents.invalidate();
 
     // Limit offscreen rendering frame rate to reduce CPU usage.
-    // Terminals can't display faster than ~60fps anyway.
-    content.webContents.setFrameRate(60);
+    const rawFps = Number(process.env.AWRIT_FPS);
+    const frameRate = Number.isInteger(rawFps) && rawFps >= 15 && rawFps <= 120 ? rawFps : 60;
+    content.webContents.setFrameRate(frameRate);
     // Toolbar motion paints through this surface; it still paints only on change.
     toolbar.webContents.setFrameRate(60);
 

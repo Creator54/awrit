@@ -84,6 +84,7 @@ export function registerPaintedContent(
   isActive: () => boolean = () => true,
   sink?: FrameSink,
   overlay?: { window: BrowserWindow; layout: LayoutNode },
+  cacheThumbnail = true,
 ): PaintedContent {
   const { setModes, startBatch, endBatch } = terminal?.output ?? defaultOutput;
   const contents = w.webContents;
@@ -273,7 +274,7 @@ export function registerPaintedContent(
     const imageSize = image.getSize();
     if (imageSize.width === 0 || imageSize.height === 0) return;
 
-    rememberTabThumbnail(contents, image);
+    if (cacheThumbnail) rememberTabThumbnail(contents, image);
 
     // Content Detection logic for Zero-Latency Swap
     // We count frames even while suppressing so we know when the site is ready.
@@ -482,8 +483,8 @@ export function registerPaintedContentFallback(
 
       // Flash Killer for Fallback mode
       if ((w as any).paintCount < 60) {
+        (w as any).paintCount = ((w as any).paintCount || 0) + 1;
         if (isMostlyWhite(bitmap, imageSize.width, imageSize.height)) {
-          (w as any).paintCount++;
           return;
         }
       }

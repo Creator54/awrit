@@ -11,12 +11,16 @@ rm -rf "$ANDROID_AVD_HOME"/a.avd/*.lock "$HOME"/.android/avd/running 2>/dev/null
 cat > "$ANDROID_AVD_HOME/a.ini" <<INI
 path=$ANDROID_AVD_HOME/a.avd
 INI
+if [ -z "${CORES:-}" ]; then
+  cpus=$(nproc 2>/dev/null || echo 2)
+  if [ "$cpus" -ge 4 ]; then CORES=4; else CORES=2; fi
+fi
 cat > "$ANDROID_AVD_HOME/a.avd/config.ini" <<INI
 AvdId=a
 PlayStore.enabled=false
 abi.type=x86_64
 hw.cpu.arch=x86_64
-hw.cpu.ncore=${CORES:-2}
+hw.cpu.ncore=$CORES
 hw.ramSize=${RAM_MB:-1536}
 hw.lcd.width=${SCREEN_WIDTH:-720}
 hw.lcd.height=${SCREEN_HEIGHT:-1280}

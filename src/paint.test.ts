@@ -328,3 +328,36 @@ test('toolbar repaint composites without waiting for a page paint after resize',
   expect(fixture.handlers.has('paint')).toBe(true);
 });
 
+test('thumbnail caching can be disabled and fallback flash killer retires on dark frames', async () => {
+  const animated = paintFixture(false);
+  let thumbnails = 0;
+  animated.context.rememberTabThumbnail = () => {
+    thumbnails++;
+  };
+  vm.runInContext(
+    'registerPaintedContent(container, window, layout, undefined, undefined, undefined, undefined, false);',
+    animated.context,
+  );
+  await animated.handlers.get('paint')?.({}, {}, animated.image);
+  expect(thumbnails).toBe(0);
+
+  const fallback = paintFixture(false);
+  let whiteChecks = 0;
+  fallback.context.window.paintCount = 5;
+  fallback.context.isMostlyWhite = () => {
+    whiteChecks++;
+    return false;
+  };
+  vm.runInContext(
+    'registerPaintedContentFallback(window, layout, undefined, {replacePlacement:true}, undefined, undefined, false);',
+    fallback.context,
+  );
+  const paint = fallback.handlers.get('paint');
+  if (!paint) throw new Error('Paint listener was not registered');
+  for (let i = 0; i < 65; i++) {
+    await paint({}, {}, fallback.image);
+  }
+  expect(whiteChecks).toBe(55);
+  expect(fallback.context.window.paintCount).toBe(60);
+});
+
