@@ -1026,6 +1026,8 @@ esac
     expect(script).toContain('max_cached=4');
     expect(script).toMatch(/then\n\s+touch /);
     expect(script).toContain('persist.traced.enable 0');
+    expect(script).toContain('svc power stayon true');
+    expect(script).toContain('screen_off_timeout 2147483647');
     expect(script).toContain('perf.drop_caches 3');
     expect(script).toContain('use_compaction true');
     expect(script).not.toContain('am kill-all');

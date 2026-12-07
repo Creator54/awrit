@@ -125,6 +125,8 @@ settings put secure screensaver_activate_on_dock 0 || true
 settings put secure doze_enabled 0 || true
 locksettings set-disabled true || true
 wm dismiss-keyguard || true
+svc power stayon true || true
+settings put system screen_off_timeout 2147483647 || true
 logcat -G 256K || true
 pm trim-caches 999999999999 || true
 setprop perf.drop_caches 3 || true
