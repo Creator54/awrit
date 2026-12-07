@@ -295,6 +295,184 @@ export async function startAdbControl(
   return legacyInstance;
 }
 
+/** Access unit parsed from raw Annex-B H.264 stream. */
+export interface H264AccessUnit {
+  data: Buffer;
+  isKey: boolean;
+}
+
+const ANNEXB_START_3 = Buffer.from([0x00, 0x00, 0x01]);
+const ANNEXB_START_4 = Buffer.from([0x00, 0x00, 0x00, 0x01]);
+const MAX_H264_BUFFER = 8 * 1024 * 1024;
+
+function findAnnexBStartCode(
+  buf: Buffer,
+  from: number,
+): { start: number; bodyOffset: number } | null {
+  const idx = buf.indexOf(ANNEXB_START_3, from);
+  if (idx === -1) return null;
+  const isFourByte = idx > from && buf[idx - 1] === 0x00;
+  return {
+    start: isFourByte ? idx - 1 : idx,
+    bodyOffset: idx + 3,
+  };
+}
+
+function normalizeAnnexBNal(nal: Buffer, startCodeLen: number): Buffer {
+  if (startCodeLen === 4) return Buffer.from(nal);
+  return Buffer.concat([ANNEXB_START_4, nal.subarray(startCodeLen)]);
+}
+
+/**
+ * Splits a streaming H.264 Annex-B byte stream into self-contained Access Units
+ * (normalizing start codes to 4 bytes and prepending cached SPS/PPS on keyframes).
+ */
+export function createH264AuFramer(
+  onAu: (au: H264AccessUnit) => void,
+  flushMs = 4,
+): { push: (chunk: Buffer) => void; flush: () => void; reset: () => void } {
+  let buf: Buffer = Buffer.alloc(0);
+  let cachedSps: Buffer | null = null;
+  let cachedPps: Buffer | null = null;
+  let pendingNals: Buffer[] = [];
+  let pendingHasVcl = false;
+  let pendingIsKey = false;
+  let pendingHasSps = false;
+  let pendingHasPps = false;
+  let flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const cancelTimer = () => {
+    if (flushTimer !== null) {
+      clearTimeout(flushTimer);
+      flushTimer = null;
+    }
+  };
+
+  const emitPending = () => {
+    if (!pendingHasVcl) return;
+    const parts: Buffer[] = [];
+    if (pendingIsKey) {
+      if (!pendingHasSps && cachedSps) parts.push(cachedSps);
+      if (!pendingHasPps && cachedPps) parts.push(cachedPps);
+    }
+    for (const nal of pendingNals) parts.push(nal);
+    const isKey = pendingIsKey;
+    pendingNals = [];
+    pendingHasVcl = false;
+    pendingIsKey = false;
+    pendingHasSps = false;
+    pendingHasPps = false;
+    onAu({ data: parts.length === 1 ? parts[0] : Buffer.concat(parts), isKey });
+  };
+
+  const acceptNal = (rawNal: Buffer, startCodeLen: number) => {
+    if (rawNal.length <= startCodeLen) return;
+    const nalType = rawNal[startCodeLen] & 0x1f;
+    const nal = normalizeAnnexBNal(rawNal, startCodeLen);
+    if (nalType === 7) {
+      if (pendingHasVcl) emitPending();
+      cachedSps = nal;
+      pendingHasSps = true;
+      pendingNals.push(nal);
+    } else if (nalType === 8) {
+      if (pendingHasVcl) emitPending();
+      cachedPps = nal;
+      pendingHasPps = true;
+      pendingNals.push(nal);
+    } else if (nalType === 6 || nalType === 9) {
+      if (pendingHasVcl) emitPending();
+      pendingNals.push(nal);
+    } else if (nalType === 5) {
+      const firstMbZero =
+        rawNal.length > startCodeLen + 1 && (rawNal[startCodeLen + 1] & 0x80) !== 0;
+      if (pendingHasVcl && (!pendingIsKey || firstMbZero)) emitPending();
+      pendingHasVcl = true;
+      pendingIsKey = true;
+      pendingNals.push(nal);
+    } else if (nalType === 1) {
+      // H.264 slice header: leading bit 1 (0x80) signals first_mb_in_slice == 0 (new frame).
+      const firstMbZero =
+        rawNal.length > startCodeLen + 1 && (rawNal[startCodeLen + 1] & 0x80) !== 0;
+      if (pendingHasVcl && (pendingIsKey || firstMbZero)) emitPending();
+      pendingHasVcl = true;
+      pendingNals.push(nal);
+    } else {
+      pendingNals.push(nal);
+    }
+  };
+
+  const flush = () => {
+    cancelTimer();
+    const first = findAnnexBStartCode(buf, 0);
+    if (first && first.bodyOffset < buf.length) {
+      const startCodeLen = first.bodyOffset - first.start;
+      acceptNal(buf.subarray(first.start), startCodeLen);
+    }
+    buf = Buffer.alloc(0);
+    emitPending();
+  };
+
+  const push = (chunk: Buffer) => {
+    if (!chunk.length) return;
+    cancelTimer();
+    buf = buf.length ? Buffer.concat([buf, chunk]) : chunk;
+    if (buf.length > MAX_H264_BUFFER) {
+      buf = Buffer.alloc(0);
+      pendingNals = [];
+      pendingHasVcl = false;
+      pendingIsKey = false;
+      pendingHasSps = false;
+      pendingHasPps = false;
+      return;
+    }
+
+    let cursor = findAnnexBStartCode(buf, 0);
+    if (!cursor) {
+      if (buf.length > 4) buf = Buffer.from(buf.subarray(buf.length - 4));
+      return;
+    }
+
+    while (cursor) {
+      const next = findAnnexBStartCode(buf, cursor.bodyOffset);
+      if (!next) break;
+      const startCodeLen = cursor.bodyOffset - cursor.start;
+      acceptNal(buf.subarray(cursor.start, next.start), startCodeLen);
+      cursor = next;
+    }
+
+    buf = cursor.start > 0 ? Buffer.from(buf.subarray(cursor.start)) : Buffer.from(buf);
+    const tail = findAnnexBStartCode(buf, 0);
+    if (tail && tail.bodyOffset < buf.length) {
+      const tailType = buf[tail.bodyOffset] & 0x1f;
+      if (tailType === 5 || tailType === 1) {
+        flushTimer = setTimeout(() => {
+          flushTimer = null;
+          flush();
+        }, flushMs);
+      }
+    }
+  };
+
+  const reset = () => {
+    cancelTimer();
+    buf = Buffer.alloc(0);
+    pendingNals = [];
+    pendingHasVcl = false;
+    pendingIsKey = false;
+    pendingHasSps = false;
+    pendingHasPps = false;
+  };
+
+  return { push, flush, reset };
+}
+
+function encodeH264Packet(au: H264AccessUnit): Buffer {
+  const header = Buffer.allocUnsafe(5);
+  header.writeUInt32BE(au.data.length, 0);
+  header[4] = au.isKey ? 1 : 0;
+  return Buffer.concat([header, au.data]);
+}
+
 /** Independent stream lifetime for a terminal pane; no process-wide device selection. */
 export async function createAdbControl(
   targetDevice?: string,
@@ -309,12 +487,16 @@ export async function createAdbControl(
   let resolution = await getDeviceResolution(adbBin, device);
 
   const activeClients = new Set<ServerResponse>();
+  const activeH264Clients = new Set<ServerResponse>();
   const frameHeader = Buffer.from('--frame\r\nContent-Type: image/jpeg\r\n\r\n');
   // Chromium waits for the following part's headers before displaying a JPEG.
   const frameTail = Buffer.concat([Buffer.from('\r\n'), frameHeader]);
   let latestFrame: Buffer | null = null;
+  let latestH264KeyPacket: Buffer | null = null;
   let hasReceivedRawFrame = false;
+  let hasReceivedH264Frame = false;
   const pendingDrain = new WeakSet<ServerResponse>();
+  const h264NeedsKey = new WeakSet<ServerResponse>();
   let fpsVal = 0.0;
   let fpsCount = 0;
   let fpsT0 = Date.now();
@@ -342,7 +524,9 @@ export async function createAdbControl(
     if (current) resolution = current;
     else {
       latestFrame = null;
+      latestH264KeyPacket = null;
       hasReceivedRawFrame = false;
+      hasReceivedH264Frame = false;
       fpsVal = 0;
     }
     const { streamWidth, streamHeight } = computeStreamDimensions(
@@ -355,7 +539,9 @@ export async function createAdbControl(
     if (nextSize !== streamSize) {
       // A new encoder size needs its own short recording to flush a static first frame.
       latestFrame = null;
+      latestH264KeyPacket = null;
       hasReceivedRawFrame = false;
+      hasReceivedH264Frame = false;
       fpsVal = 0;
       fpsCount = 0;
       streamSize = nextSize;
@@ -376,50 +562,56 @@ export async function createAdbControl(
         `--size=${streamWidth}x${streamHeight}`,
         bitRateArg,
         // End the first recording promptly so a static screen's lone frame is flushed.
-        `--time-limit=${latestFrame || hasReceivedRawFrame ? 180 : 1}`,
+        `--time-limit=${latestFrame || hasReceivedRawFrame || hasReceivedH264Frame ? 180 : 1}`,
         '-',
       ],
       { stdio: ['ignore', 'pipe', 'ignore'] },
     );
 
+    // Launch #1 populates latestFrame before the page loads; later launches skip FFmpeg when only WebCodecs H.264 clients view.
+    const useFfmpeg =
+      Boolean(streamOpts.onFrame) || activeClients.size > 0 || activeH264Clients.size === 0;
     // ponytail: one MJPEG worker per 1080p of pixels; profile slower CPUs before tuning.
     const encoderThreads = Math.min(
       availableParallelism(),
       Math.ceil((streamWidth * streamHeight) / (1920 * 1080)),
     );
-    const encoder = spawn(
-      ffmpegBin,
-      [
-        '-probesize',
-        '32',
-        '-analyzeduration',
-        '0',
-        '-f',
-        'h264',
-        '-flags',
-        'low_delay',
-        '-fflags',
-        '+nobuffer+discardcorrupt',
-        '-threads',
-        '1',
-        '-i',
-        '-',
-        '-fps_mode',
-        'passthrough',
-        '-flush_packets',
-        '1',
-        '-threads',
-        String(encoderThreads),
-        ...(streamOpts.onFrame
-          ? ['-f', 'rawvideo', '-pix_fmt', 'bgra', '-']
-          : ['-f', 'mjpeg', '-q:v', '5', '-']),
-      ],
-      { stdio: ['pipe', 'pipe', 'ignore'] },
-    );
+    const encoder = useFfmpeg
+      ? spawn(
+          ffmpegBin,
+          [
+            '-probesize',
+            '32',
+            '-analyzeduration',
+            '0',
+            '-f',
+            'h264',
+            '-flags',
+            'low_delay',
+            '-fflags',
+            '+nobuffer+discardcorrupt',
+            '-threads',
+            '1',
+            '-i',
+            '-',
+            '-fps_mode',
+            'passthrough',
+            '-flush_packets',
+            '1',
+            '-threads',
+            String(encoderThreads),
+            ...(streamOpts.onFrame
+              ? ['-f', 'rawvideo', '-pix_fmt', 'bgra', '-']
+              : ['-f', 'mjpeg', '-q:v', '5', '-']),
+          ],
+          { stdio: ['pipe', 'pipe', 'ignore'] },
+        )
+      : null;
+    if (!useFfmpeg) latestFrame = null;
 
     pRec = recorder;
     pFfmpeg = encoder;
-    if (streamOpts.onFrame) {
+    if (streamOpts.onFrame && encoder) {
       const onFrame = streamOpts.onFrame;
       // A remote owner takes decoded BGRA frames; the loopback HTTP clients keep MJPEG.
       encoder.stdout?.on(
@@ -430,9 +622,36 @@ export async function createAdbControl(
         }),
       );
     }
-    if (recorder.stdout && encoder.stdin) {
+    if (recorder.stdout && encoder?.stdin) {
       recorder.stdout.pipe(encoder.stdin);
       encoder.stdin.on('error', () => {}); // The recorder may outlive a failed encoder.
+    }
+
+    const h264Framer = !streamOpts.onFrame
+      ? createH264AuFramer((au) => {
+          if (!connected) return;
+          hasReceivedH264Frame = true;
+          if (!useFfmpeg) fpsCount++;
+          const packet = encodeH264Packet(au);
+          if (au.isKey) latestH264KeyPacket = packet;
+          for (const client of activeH264Clients) {
+            if (client.writableNeedDrain) {
+              h264NeedsKey.add(client);
+              continue;
+            }
+            if (h264NeedsKey.has(client)) {
+              if (!au.isKey) continue;
+              h264NeedsKey.delete(client);
+            }
+            client.write(packet);
+          }
+        })
+      : null;
+    if (h264Framer && recorder.stdout) {
+      recorder.stdout.on('data', (chunk: Buffer) => {
+        if (connected) h264Framer.push(chunk);
+      });
+      recorder.stdout.on('end', () => h264Framer.flush());
     }
 
     let buffer: Buffer = Buffer.alloc(0);
@@ -440,8 +659,8 @@ export async function createAdbControl(
     const FRAME_END = Buffer.from([0xff, 0xd9]);
     const MAX_MJPEG_BUFFER = 8 * 1024 * 1024;
 
-    if (typeof streamOpts === 'undefined' || !streamOpts.onFrame) {
-      encoder.stdout?.on('data', (chunk: Buffer) => {
+    if (typeof streamOpts === 'undefined' || (!streamOpts.onFrame && encoder)) {
+      encoder?.stdout?.on('data', (chunk: Buffer) => {
         buffer = buffer.length ? Buffer.concat([buffer, chunk]) : chunk;
         let parsedFrame = false;
         while (true) {
@@ -494,8 +713,9 @@ export async function createAdbControl(
     const cleanupSubprocesses = (code?: number | null) => {
       if (finished) return;
       finished = true;
+      h264Framer?.reset();
       try {
-        encoder.kill('SIGKILL');
+        encoder?.kill('SIGKILL');
       } catch {}
       try {
         recorder.kill('SIGKILL');
@@ -512,9 +732,13 @@ export async function createAdbControl(
 
     // The pipe ends with the recorder. Let FFmpeg decode its final buffered frame
     // before its own close handler restarts the pipeline.
-    encoder.on('close', (code) => cleanupSubprocesses(code));
+    if (encoder) {
+      encoder.on('close', (code) => cleanupSubprocesses(code));
+      encoder.on('error', () => cleanupSubprocesses(1));
+    } else {
+      recorder.on('close', (code) => cleanupSubprocesses(code));
+    }
     recorder.on('error', () => cleanupSubprocesses(1));
-    encoder.on('error', () => cleanupSubprocesses(1));
   }
 
   const html = getAdbHtml(
@@ -766,6 +990,9 @@ export async function createAdbControl(
         res.write(Buffer.concat([latestFrame, frameTail]));
       }
       activeClients.add(res);
+      if (!pFfmpeg && pRec && !streamOpts.onFrame) {
+        pRec.kill('SIGTERM');
+      }
       res.on('drain', () => {
         if (pendingDrain.delete(res) && latestFrame && !res.writableEnded && !res.destroyed) {
           res.write(Buffer.concat([latestFrame, frameTail]));
@@ -774,6 +1001,26 @@ export async function createAdbControl(
       res.on('close', () => {
         pendingDrain.delete(res);
         activeClients.delete(res);
+      });
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/stream.h264') {
+      res.writeHead(200, {
+        'Content-Type': 'application/octet-stream',
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        Connection: 'close',
+        Pragma: 'no-cache',
+      });
+      if (latestH264KeyPacket && connected) {
+        res.write(latestH264KeyPacket);
+      } else {
+        h264NeedsKey.add(res);
+      }
+      activeH264Clients.add(res);
+      res.on('close', () => {
+        h264NeedsKey.delete(res);
+        activeH264Clients.delete(res);
       });
       return;
     }
@@ -792,7 +1039,7 @@ export async function createAdbControl(
       res.end(
         JSON.stringify({
           fps: fpsVal,
-          hasFrame: Boolean(latestFrame),
+          hasFrame: Boolean(latestFrame || hasReceivedH264Frame),
           w: resolution.width,
           h: resolution.height,
           connected,
@@ -850,6 +1097,29 @@ export async function createAdbControl(
           'Cache-Control': 'no-cache, no-store, must-revalidate',
         });
         res.end(latestFrame);
+      } else if (hasReceivedH264Frame && connected) {
+        executeFile(adbBin, ['-s', device, 'exec-out', 'screencap', '-p'], {
+          encoding: 'buffer',
+          killSignal: 'SIGKILL',
+          maxBuffer: 20 * 1024 * 1024,
+          timeout: 5000,
+          signal: controls.signal,
+        }).then(
+          ({ stdout }) => {
+            if (res.writableEnded || res.destroyed) return;
+            res.writeHead(200, {
+              'Content-Type': 'image/png',
+              'Content-Disposition': `attachment; filename="screenshot-${Date.now()}.png"`,
+              'Cache-Control': 'no-cache, no-store, must-revalidate',
+            });
+            res.end(stdout);
+          },
+          () => {
+            if (res.writableEnded || res.destroyed) return;
+            res.writeHead(503, { 'Content-Type': 'text/plain' });
+            res.end('No frame available');
+          },
+        );
       } else {
         res.writeHead(503, { 'Content-Type': 'text/plain' });
         res.end('No frame available');
@@ -1118,7 +1388,9 @@ export async function createAdbControl(
     connected = current !== null;
     if (!connected) {
       latestFrame = null;
+      latestH264KeyPacket = null;
       hasReceivedRawFrame = false;
+      hasReceivedH264Frame = false;
       fpsVal = 0;
     }
     if (current && (current.width !== resolution.width || current.height !== resolution.height)) {
@@ -1178,6 +1450,12 @@ export async function createAdbControl(
         } catch {}
       }
       activeClients.clear();
+      for (const client of activeH264Clients) {
+        try {
+          client.end();
+        } catch {}
+      }
+      activeH264Clients.clear();
       const hadRecorder = pRec !== null;
       try {
         pFfmpeg?.kill('SIGKILL');

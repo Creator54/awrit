@@ -9,6 +9,7 @@ import FakeTimers from '@sinonjs/fake-timers';
 import { DEFAULT_ANDROID_KEYS } from '../designKey';
 import {
   computeStreamDimensions,
+  createH264AuFramer,
   createRawFrameReader,
   detectAdbDevice,
   findBinary,
@@ -2931,5 +2932,309 @@ dd if=/dev/zero bs=65536 count=1 2>/dev/null
       process.env.PATH = originalPath;
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  test('createH264AuFramer frames split 3/4-byte Annex-B NALs, prepends SPS/PPS on IDR, and flushes tails', async () => {
+    const aus: Array<{ data: Buffer; isKey: boolean }> = [];
+    const framer = createH264AuFramer((au) => aus.push(au), 15);
+    const sps3 = Buffer.from([0x00, 0x00, 0x01, 0x67, 0x42, 0xe0, 0x1e]);
+    const pps3 = Buffer.from([0x00, 0x00, 0x01, 0x68, 0xce, 0x3c, 0x80]);
+    const idr1 = Buffer.from([0x00, 0x00, 0x00, 0x01, 0x65, 0x88, 0x84]); // leading bit 1 -> first_mb_in_slice == 0
+    const idr1Cont = Buffer.from([0x00, 0x00, 0x00, 0x01, 0x65, 0x02, 0xe8]); // leading bit 0 -> continuation slice
+    const p1 = Buffer.from([0x00, 0x00, 0x01, 0x41, 0x9a, 0x11]); // leading bit 1 (0x9a) -> new AU
+    const p1Cont = Buffer.from([0x00, 0x00, 0x01, 0x41, 0x22, 0x33]); // leading bit 0 (0x22) -> same AU
+    const idr2 = Buffer.from([0x00, 0x00, 0x00, 0x01, 0x65, 0xaa, 0xbb]);
+
+    const stream1 = Buffer.concat([sps3, pps3, idr1, idr1Cont, p1, p1Cont]);
+    for (let i = 0; i < stream1.length; i += 3) {
+      framer.push(stream1.subarray(i, i + 3));
+    }
+    expect(aus).toHaveLength(1);
+    expect(aus[0].isKey).toBe(true);
+    expect(aus[0].data).toEqual(
+      Buffer.concat([
+        Buffer.from([0x00, 0x00, 0x00, 0x01, 0x67, 0x42, 0xe0, 0x1e]),
+        Buffer.from([0x00, 0x00, 0x00, 0x01, 0x68, 0xce, 0x3c, 0x80]),
+        idr1,
+        idr1Cont,
+      ]),
+    );
+
+    // Waiting past flushMs flushes the multi-slice delta tail cleanly.
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(aus).toHaveLength(2);
+    expect(aus[1].isKey).toBe(false);
+    expect(aus[1].data).toEqual(
+      Buffer.concat([
+        Buffer.from([0x00, 0x00, 0x00, 0x01, 0x41, 0x9a, 0x11]),
+        Buffer.from([0x00, 0x00, 0x00, 0x01, 0x41, 0x22, 0x33]),
+      ]),
+    );
+
+    // Subsequent IDR without repeated SPS/PPS gets cached SPS+PPS prepended automatically.
+    framer.push(idr2);
+    framer.flush();
+    expect(aus).toHaveLength(3);
+    expect(aus[2].isKey).toBe(true);
+    expect(aus[2].data).toEqual(
+      Buffer.concat([
+        Buffer.from([0x00, 0x00, 0x00, 0x01, 0x67, 0x42, 0xe0, 0x1e]),
+        Buffer.from([0x00, 0x00, 0x00, 0x01, 0x68, 0xce, 0x3c, 0x80]),
+        idr2,
+      ]),
+    );
+  });
+
+  test('/stream.h264 serves length-prefixed AUs, skips steady FFmpeg, and falls back for /screenshot', async () => {
+    const originalPath = process.env.PATH ?? '';
+    const dir = mkdtempSync(path.join(tmpdir(), 'awrit-adb-h264-'));
+    const adbLog = path.join(dir, 'adb.log');
+    const ffmpegLog = path.join(dir, 'ffmpeg.log');
+    writeFileSync(adbLog, '');
+    writeFileSync(ffmpegLog, '');
+    writeFileSync(
+      path.join(dir, 'adb'),
+      `#!/bin/sh
+if [ "$1" = devices ]; then printf 'serial-1\\tdevice\\n'
+elif [ "$4" = wm ]; then printf 'Physical size: 720x1280\\n'
+elif [ "$4" = screencap ]; then printf '\\211PNG\\r\\n\\032\\nFAKEPNG'
+else
+  printf '%s\\n' "$*" >> '${adbLog}'
+  printf '\\000\\000\\000\\001\\147\\102\\340\\036'
+  printf '\\000\\000\\000\\001\\150\\316\\074\\200'
+  printf '\\000\\000\\000\\001\\145\\210\\204'
+  printf '\\000\\000\\000\\001\\101\\232\\021'
+  case "$*" in *--time-limit=180*) sleep 5;; *) sleep 0.25;; esac
+fi
+`,
+      { mode: 0o700 },
+    );
+    writeFileSync(
+      path.join(dir, 'ffmpeg'),
+      `#!/bin/sh
+printf 'spawn\\n' >> '${ffmpegLog}'
+cat >/dev/null
+`,
+      { mode: 0o700 },
+    );
+    process.env.PATH = `${dir}${path.delimiter}${originalPath}`;
+    let server: Awaited<ReturnType<typeof startAdbControl>> | null = null;
+    try {
+      server = await startAdbControl();
+      const streamRes = await fetch(`${server.url}stream.h264`);
+      expect(streamRes.status).toBe(200);
+      if (!streamRes.body) throw new Error('Missing /stream.h264 body');
+      const reader = streamRes.body.getReader();
+      let buf = Buffer.alloc(0);
+      const packets: Array<{ flags: number; payload: Buffer }> = [];
+      const deadline = Date.now() + 3000;
+      while (packets.length < 2 && Date.now() < deadline) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (value) buf = Buffer.concat([buf, Buffer.from(value)]);
+        while (buf.length >= 5) {
+          const len = buf.readUInt32BE(0);
+          if (buf.length < 5 + len) break;
+          packets.push({ flags: buf[4], payload: Buffer.from(buf.subarray(5, 5 + len)) });
+          buf = buf.subarray(5 + len);
+        }
+      }
+      await reader.cancel();
+      expect(packets[0].flags).toBe(1);
+      expect(packets[1].flags).toBe(0);
+
+      // Launch #2 should enter --time-limit=180 WITHOUT spawning FFmpeg a second time.
+      const limitDeadline = Date.now() + 3000;
+      while (!readFileSync(adbLog, 'utf8').includes('--time-limit=180') && Date.now() < limitDeadline) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      expect(readFileSync(adbLog, 'utf8')).toContain('--time-limit=180');
+      expect(readFileSync(ffmpegLog, 'utf8').trim().split('\n').filter(Boolean)).toHaveLength(1);
+      expect((await (await fetch(`${server.url}status`)).json()).hasFrame).toBe(true);
+
+      const shot = await fetch(`${server.url}screenshot`);
+      expect(shot.status).toBe(200);
+      expect(shot.headers.get('content-type')).toBe('image/png');
+    } finally {
+      server?.stop();
+      process.env.PATH = originalPath;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('viewer uses WebCodecs canvas when supported and falls back to /stream on error or absence', async () => {
+    const html = getAdbHtml(720, 1280, 'wc-test');
+    const scriptSource = html.split('<script>')[1].split('</script>')[0];
+
+    // 1. Without VideoDecoder: immediately sets MJPEG /stream src.
+    const noWcImg: Record<string, any> = {
+      style: {},
+      addEventListener() {},
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 360, height: 640 }),
+    };
+    const noWcEl: Record<string, any> = {
+      style: {},
+      textContent: '',
+      setAttribute() {},
+      querySelector: () => noWcEl,
+      focus() {},
+      addEventListener() {},
+    };
+    vm.runInContext(
+      scriptSource,
+      vm.createContext({
+        document: {
+          getElementById: (id: string) => (id === 'screen' ? noWcImg : noWcEl),
+          querySelectorAll: () => [],
+          addEventListener() {},
+        },
+        window: { addEventListener() {} },
+        fetch: async () => ({ ok: true, json: async () => ({ fps: 0, connected: true }) }),
+        setTimeout: () => 0,
+        setInterval: () => 0,
+        clearTimeout() {},
+      }),
+    );
+    expect(String(noWcImg.src)).toContain('/stream');
+
+    // 2. With VideoDecoder: decodes SPS codec + frames to canvas, updates img.naturalWidth, falls back on error.
+    const drawn: number[] = [];
+    const configured: Array<{ codec: string; optimizeForLatency?: boolean }> = [];
+    const decodedTypes: string[] = [];
+    let closedFrames = 0;
+    let decoderErrorCb: ((e: unknown) => void) | undefined;
+    const canvasEl: Record<string, any> = {
+      width: 0,
+      height: 0,
+      removed: false,
+      getContext: () => ({
+        drawImage: (_f: unknown, _x: number, _y: number, w: number) => drawn.push(w),
+      }),
+      remove() {
+        this.removed = true;
+      },
+    };
+    const wcImg: Record<string, any> = {
+      style: {},
+      src: '',
+      naturalWidth: 0,
+      naturalHeight: 0,
+      addEventListener() {},
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 360, height: 640 }),
+    };
+    const wcWrap: Record<string, any> = {
+      inserted: null as unknown,
+      insertBefore(node: unknown) {
+        this.inserted = node;
+      },
+    };
+    const keyPayload = Buffer.from([
+      0x00, 0x00, 0x00, 0x01, 0x67, 0x42, 0xe0, 0x1e,
+      0x00, 0x00, 0x00, 0x01, 0x65, 0x88, 0x84,
+    ]);
+    const keyPacket = Buffer.alloc(5 + keyPayload.length);
+    keyPacket.writeUInt32BE(keyPayload.length, 0);
+    keyPacket[4] = 1;
+    keyPayload.copy(keyPacket, 5);
+    let readStep = 0;
+    let resolveKeepOpen: ((r: { value?: Uint8Array; done: boolean }) => void) | undefined;
+
+    class MockEncodedVideoChunk {
+      type: string;
+      timestamp: number;
+      data: Uint8Array;
+      constructor(init: { type: string; timestamp: number; data: Uint8Array }) {
+        this.type = init.type;
+        this.timestamp = init.timestamp;
+        this.data = init.data;
+      }
+    }
+    class MockVideoDecoder {
+      decodeQueueSize = 0;
+      state = 'configured';
+      #output: (frame: any) => void;
+      static async isConfigSupported() {
+        return { supported: true };
+      }
+      constructor(init: { output: (frame: any) => void; error: (e: unknown) => void }) {
+        this.#output = init.output;
+        decoderErrorCb = init.error;
+      }
+      configure(cfg: { codec: string; optimizeForLatency?: boolean }) {
+        configured.push(cfg);
+      }
+      decode(chunk: MockEncodedVideoChunk) {
+        decodedTypes.push(chunk.type);
+        this.#output({
+          displayWidth: 576,
+          displayHeight: 1024,
+          close() {
+            closedFrames++;
+          },
+        });
+      }
+      close() {
+        this.state = 'closed';
+      }
+    }
+
+    vm.runInContext(
+      scriptSource,
+      vm.createContext({
+        Uint8Array,
+        VideoDecoder: MockVideoDecoder,
+        EncodedVideoChunk: MockEncodedVideoChunk,
+        document: {
+          getElementById: (id: string) =>
+            id === 'screen' ? wcImg : id === 'wrap' ? wcWrap : noWcEl,
+          createElement: () => canvasEl,
+          querySelectorAll: () => [],
+          addEventListener() {},
+        },
+        window: { addEventListener() {} },
+        fetch: async (route: string) => {
+          if (route === '/stream.h264') {
+            return {
+              ok: true,
+              body: {
+                getReader: () => ({
+                  read: () => {
+                    if (readStep++ === 0) return Promise.resolve({ value: keyPacket, done: false });
+                    return new Promise((resolve) => {
+                      resolveKeepOpen = resolve;
+                    });
+                  },
+                  cancel: async () => {
+                    resolveKeepOpen?.({ done: true });
+                  },
+                }),
+              },
+            };
+          }
+          return { ok: true, json: async () => ({ fps: 60, connected: true }) };
+        },
+        setTimeout: () => 0,
+        setInterval: () => 0,
+        clearTimeout() {},
+      }),
+    );
+
+    const deadline = Date.now() + 2000;
+    while (drawn.length === 0 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    expect(configured).toEqual([{ codec: 'avc1.42E01E', optimizeForLatency: true }]);
+    expect(decodedTypes).toEqual(['key']);
+    expect(drawn).toEqual([576]);
+    expect(closedFrames).toBe(1);
+    expect(wcImg.naturalWidth).toBe(576);
+    expect(wcImg.naturalHeight).toBe(1024);
+    expect(wcImg.style.opacity).toBe('0');
+
+    decoderErrorCb?.(new Error('decode error'));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(canvasEl.removed).toBe(true);
+    expect(wcImg.style.opacity).toBe('');
+    expect(String(wcImg.src)).toContain('/stream');
   });
 });

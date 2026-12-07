@@ -147,6 +147,14 @@ button svg {
     cursor: default;
     touch-action: none;
 }
+#screen-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+}
 .fps-pill {
     align-self: center;
     margin: var(--space-1) 0;
@@ -180,7 +188,7 @@ ${companion ? `<div class="companion-container">${renderCompanionText(companion)
     </div>
     <div class="control-tip" id="control-tip" hidden></div>
     <div class="viewport-area" id="wrap">
-        <img id="screen" src="/stream" alt="Phone Display" draggable="false" tabindex="-1">
+        <img id="screen" alt="Phone Display" draggable="false" tabindex="-1">
     </div>
     <div class="fps-pill" id="hud">Live</div>
 </div>
@@ -256,23 +264,32 @@ function rotateScreen() {
 
 function saveScreenshot() {
     hud.textContent = 'Saving screenshot...';
+    const triggerDownload = (blob, ext) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'screenshot-' + Date.now() + '.' + ext;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        // Let the browser consume the download URL before releasing its blob.
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        hud.textContent = 'Screenshot download started';
+    };
+    if (hasDecodedCanvasFrame && screenCanvas && screenCanvas.width > 0 && screenCanvas.height > 0 && typeof screenCanvas.toBlob === 'function') {
+        screenCanvas.toBlob((blob) => {
+            if (blob) triggerDownload(blob, 'jpg');
+            else hud.textContent = 'Screenshot failed';
+        }, 'image/jpeg', 0.92);
+        return;
+    }
     fetch('/screenshot?t=' + Date.now())
-        .then(response => {
+        .then(async response => {
             if (!response.ok) throw new Error('HTTP ' + response.status);
-            return response.blob();
+            const ext = (response.headers?.get?.('content-type') || '').includes('png') ? 'png' : 'jpg';
+            return { blob: await response.blob(), ext };
         })
-        .then(blob => {
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'screenshot-' + Date.now() + '.jpg';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            // Let the browser consume the download URL before releasing its blob.
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-            hud.textContent = 'Screenshot download started';
-        })
+        .then(({ blob, ext }) => triggerDownload(blob, ext))
         .catch(() => { hud.textContent = 'Screenshot failed'; });
 }
 
@@ -1022,7 +1039,7 @@ img.addEventListener('pointerleave', (e) => {
 });
 img.addEventListener('pointercancel', () => endGestures());
 window.addEventListener('blur', () => { endLeader(); endGestures(); });
-window.addEventListener('pagehide', () => { endLeader(); endGestures(true); });
+window.addEventListener('pagehide', () => { pageClosing = true; endLeader(); endGestures(true); cleanupWebCodecs(); });
 document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') { endLeader(); endGestures(); }
 });
@@ -1189,12 +1206,207 @@ async function updateStatus() {
 updateStatus();
 setInterval(updateStatus, 1000);
 
-// Auto-reconnect stream on error
-img.onerror = () => {
-    setTimeout(() => {
-        img.src = '/stream?t=' + Date.now();
-    }, 1000);
-};
+let screenCanvas = null;
+let hasDecodedCanvasFrame = false;
+let pageClosing = false;
+let h264Reader = null;
+let h264Decoder = null;
+let mjpegStarted = false;
+const origNatW = Object.getOwnPropertyDescriptor(img, 'naturalWidth');
+const origNatH = Object.getOwnPropertyDescriptor(img, 'naturalHeight');
+
+function restoreImgProps() {
+    try {
+        if (origNatW) Object.defineProperty(img, 'naturalWidth', origNatW);
+        else delete img.naturalWidth;
+        if (origNatH) Object.defineProperty(img, 'naturalHeight', origNatH);
+        else delete img.naturalHeight;
+    } catch (e) {}
+    if (img.style) img.style.opacity = '';
+}
+
+function cleanupWebCodecs() {
+    hasDecodedCanvasFrame = false;
+    if (h264Reader) {
+        try { h264Reader.cancel(); } catch (e) {}
+        h264Reader = null;
+    }
+    if (h264Decoder) {
+        try { if (h264Decoder.state !== 'closed') h264Decoder.close(); } catch (e) {}
+        h264Decoder = null;
+    }
+    if (screenCanvas) {
+        try { screenCanvas.remove?.(); } catch (e) {}
+        screenCanvas = null;
+    }
+    restoreImgProps();
+}
+
+function startMjpeg() {
+    cleanupWebCodecs();
+    if (!mjpegStarted) {
+        mjpegStarted = true;
+        img.onerror = () => {
+            setTimeout(() => {
+                img.src = '/stream?t=' + Date.now();
+            }, 1000);
+        };
+    }
+    img.src = '/stream?t=' + Date.now();
+}
+
+function findSpsCodec(data) {
+    for (let i = 0; i + 7 < data.length; i++) {
+        if (data[i] === 0 && data[i + 1] === 0 && data[i + 2] === 0 && data[i + 3] === 1 && (data[i + 4] & 0x1f) === 7) {
+            const hex = (n) => n.toString(16).toUpperCase().padStart(2, '0');
+            return 'avc1.' + hex(data[i + 5]) + hex(data[i + 6]) + hex(data[i + 7]);
+        }
+    }
+    return 'avc1.42E01E';
+}
+
+async function startWebCodecs() {
+    if (typeof VideoDecoder !== 'function' || typeof EncodedVideoChunk !== 'function' || typeof fetch !== 'function') {
+        startMjpeg();
+        return;
+    }
+    try {
+        const probe = await VideoDecoder.isConfigSupported({ codec: 'avc1.42E01E' });
+        if (!probe || !probe.supported) {
+            startMjpeg();
+            return;
+        }
+    } catch (e) {
+        startMjpeg();
+        return;
+    }
+    let fellBack = false;
+    const fallback = () => {
+        if (fellBack || pageClosing) return;
+        fellBack = true;
+        startMjpeg();
+    };
+    const wrap = typeof document !== 'undefined' ? document.getElementById('wrap') : null;
+    const canvas = typeof document !== 'undefined' && typeof document.createElement === 'function' ? document.createElement('canvas') : null;
+    if (!wrap || !canvas) {
+        fallback();
+        return;
+    }
+    canvas.id = 'screen-canvas';
+    canvas.width = curW;
+    canvas.height = curH;
+    const ctx = canvas.getContext('2d', { desynchronized: true }) || canvas.getContext('2d');
+    if (!ctx) {
+        fallback();
+        return;
+    }
+    if (typeof wrap.insertBefore === 'function') wrap.insertBefore(canvas, img);
+    else if (typeof wrap.appendChild === 'function') wrap.appendChild(canvas);
+    screenCanvas = canvas;
+    if (img.style) img.style.opacity = '0';
+
+    let videoW = curW;
+    let videoH = curH;
+    try {
+        Object.defineProperties(img, {
+            naturalWidth: { configurable: true, get: () => videoW || curW },
+            naturalHeight: { configurable: true, get: () => videoH || curH },
+        });
+    } catch (e) {}
+
+    let activeCodec = '';
+    let seenKey = false;
+    let timestamp = 0;
+    const decoder = new VideoDecoder({
+        output: (frame) => {
+            try {
+                const vw = frame.displayWidth || frame.codedWidth || curW;
+                const vh = frame.displayHeight || frame.codedHeight || curH;
+                if (vw > 0 && vh > 0 && (videoW !== vw || videoH !== vh)) {
+                    videoW = vw;
+                    videoH = vh;
+                    canvas.width = vw;
+                    canvas.height = vh;
+                }
+                if (canvas.width > 0 && canvas.height > 0) {
+                    ctx.drawImage(frame, 0, 0, canvas.width, canvas.height);
+                    hasDecodedCanvasFrame = true;
+                }
+            } finally {
+                frame.close();
+            }
+        },
+        error: () => fallback(),
+    });
+    h264Decoder = decoder;
+
+    try {
+        const res = await fetch('/stream.h264', { cache: 'no-store' });
+        if (!res.ok || !res.body) {
+            fallback();
+            return;
+        }
+        const reader = res.body.getReader();
+        h264Reader = reader;
+        let buf = new Uint8Array(0);
+        const append = (chunk) => {
+            if (!buf.length) { buf = chunk; return; }
+            const next = new Uint8Array(buf.length + chunk.length);
+            next.set(buf, 0);
+            next.set(chunk, buf.length);
+            buf = next;
+        };
+        while (!fellBack) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            if (!value || !value.length) continue;
+            append(value);
+            if (buf.length > 16 * 1024 * 1024) {
+                buf = new Uint8Array(0);
+                seenKey = false;
+                continue;
+            }
+            let offset = 0;
+            while (offset + 5 <= buf.length) {
+                const len = ((buf[offset] << 24) | (buf[offset + 1] << 16) | (buf[offset + 2] << 8) | buf[offset + 3]) >>> 0;
+                const flags = buf[offset + 4];
+                if (len === 0 || len > 16 * 1024 * 1024) {
+                    fallback();
+                    return;
+                }
+                if (offset + 5 + len > buf.length) break;
+                const data = buf.subarray(offset + 5, offset + 5 + len);
+                offset += 5 + len;
+                const isKey = (flags & 1) !== 0;
+                if (isKey) {
+                    const nextCodec = findSpsCodec(data);
+                    if (nextCodec !== activeCodec) {
+                        decoder.configure({ codec: nextCodec, optimizeForLatency: true });
+                        activeCodec = nextCodec;
+                    }
+                    seenKey = true;
+                }
+                if (!seenKey || !activeCodec) continue;
+                if (!isKey && decoder.decodeQueueSize > 3) {
+                    seenKey = false;
+                    continue;
+                }
+                decoder.decode(new EncodedVideoChunk({
+                    type: isKey ? 'key' : 'delta',
+                    timestamp,
+                    data,
+                }));
+                timestamp += 16667;
+            }
+            if (offset > 0) buf = buf.slice(offset);
+        }
+        if (!fellBack) fallback();
+    } catch (e) {
+        fallback();
+    }
+}
+
+startWebCodecs();
 </script>
 </body>
 </html>`;
