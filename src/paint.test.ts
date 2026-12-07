@@ -361,3 +361,106 @@ test('thumbnail caching can be disabled and fallback flash killer retires on dar
   expect(fallback.context.window.paintCount).toBe(60);
 });
 
+test('credit drop triggers catch-up invalidate on next ACK for animated, fallback, and overlay paths', async () => {
+  for (const animation of [true, false]) {
+    const fixture = paintFixture(false);
+    let canPaint = false;
+    let invalidates = 0;
+    let overlayInvalidates = 0;
+    let listener: (() => void) | undefined;
+    fixture.context.window.webContents.invalidate = () => {
+      invalidates++;
+    };
+    fixture.context.overlay.webContents.invalidate = () => {
+      overlayInvalidates++;
+    };
+    fixture.context.terminal = {
+      settings: {},
+      features: {},
+      size: { cols: 10, rows: 10, width: 10, height: 10 },
+      canPaint: () => canPaint,
+      onCredit: (fn: () => void) => {
+        listener = fn;
+        return () => {
+          if (listener === fn) listener = undefined;
+        };
+      },
+      output: { setModes() {}, startBatch() {}, endBatch() {} },
+      graphics: { paintImage: fixture.context.paintImage },
+    };
+    const painted = vm.runInContext(
+      animation
+        ? 'registerPaintedContent(container, window, layout, terminal, undefined, undefined, {window: overlay, layout})'
+        : 'registerPaintedContentFallback(window, layout, undefined, {}, terminal)',
+      fixture.context,
+    );
+    const paint = fixture.handlers.get('paint');
+    if (!paint) throw new Error('Paint listener was not registered');
+    await paint({}, {}, fixture.image);
+    if (animation) fixture.overlayHandlers.get('paint')?.({}, {}, fixture.image);
+    expect(fixture.counts.publications).toBe(0);
+    expect(invalidates).toBe(0);
+    expect(overlayInvalidates).toBe(0);
+
+    canPaint = true;
+    listener?.();
+    expect(invalidates).toBe(1);
+    expect(overlayInvalidates).toBe(animation ? 1 : 0);
+    listener?.();
+    expect(invalidates).toBe(1);
+    expect(overlayInvalidates).toBe(animation ? 1 : 0);
+
+    canPaint = false;
+    await paint({}, {}, fixture.image);
+    painted.destroy();
+    expect(listener).toBeUndefined();
+  }
+});
+
+test('dirty rects upload cropped SHM sub-buffers at 1x scale and fall back on HiDPI mismatch or overlay', async () => {
+  const fixture = paintFixture(false);
+  fixture.context.layout.deviceLayout = { x: 10, y: 20, width: 10, height: 10 };
+  const written: Array<{ len: number; width: number; firstByte: number }> = [];
+  const BaseShm = fixture.context.ShmGraphicBuffer;
+  fixture.context.ShmGraphicBuffer = class extends BaseShm {
+    write(buf: Buffer, width: number) {
+      written.push({ len: buf.length, width, firstByte: buf[0] ?? -1 });
+      super.write(buf, width);
+    }
+  };
+  vm.runInContext(
+    'registerPaintedContent(container, window, layout, undefined, undefined, undefined, {window: overlay, layout})',
+    fixture.context,
+  );
+  const paint = fixture.handlers.get('paint');
+  if (!paint) throw new Error('Paint listener was not registered');
+
+  const full = Buffer.alloc(400, 1);
+  // Row 3, Col 2 in 10px wide BGRA image starts at byte (3 * 10 + 2) * 4 = 128
+  full[128] = 77;
+  const img = {
+    getSize: () => ({ width: 10, height: 10 }),
+    toBitmap: () => full,
+  };
+
+  await paint({}, { x: 0, y: 0, width: 10, height: 10 }, img);
+  expect(written.at(-1)).toEqual({ len: 400, width: 10, firstByte: 1 });
+  expect(fixture.compositeRects.at(-1)).toEqual({ x: 10, y: 20, width: 10, height: 10 });
+
+  await paint({}, { x: 2, y: 3, width: 4, height: 2 }, img);
+  expect(fixture.transfers.sizes).toEqual([400, 32]);
+  expect(written.at(-1)).toEqual({ len: 32, width: 4, firstByte: 77 });
+  expect(fixture.compositeRects.at(-1)).toEqual({ x: 12, y: 23, width: 4, height: 2 });
+
+  fixture.context.window.getContentSize = () => [5, 5];
+  await paint({}, { x: 2, y: 3, width: 4, height: 2 }, img);
+  expect(written.at(-1)).toEqual({ len: 400, width: 10, firstByte: 1 });
+  expect(fixture.compositeRects.at(-1)).toEqual({ x: 10, y: 20, width: 10, height: 10 });
+
+  fixture.context.window.getContentSize = () => [10, 10];
+  fixture.overlayHandlers.get('paint')?.({}, {}, fixture.image);
+  await paint({}, { x: 2, y: 3, width: 4, height: 2 }, img);
+  expect(written.at(-1)).toEqual({ len: 400, width: 10, firstByte: 1 });
+  expect(fixture.compositeRects.at(-1)).toEqual({ x: 10, y: 20, width: 10, height: 10 });
+});
+

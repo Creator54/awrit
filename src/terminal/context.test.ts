@@ -50,3 +50,30 @@ test('disabled tracing preserves credit accounting and dispose clears pending tr
   expect(f.terminal.canPaint()).toBe(false);
   expect(f.samples).toEqual([]);
 });
+
+test('onCredit notifies once when pending graphics drops below limit and stops after dispose or unsubscribe', () => {
+  const f = fixture(false);
+  let calls = 0;
+  const unsubscribe = f.terminal.onCredit(() => {
+    calls++;
+  });
+  for (let i = 1; i <= 4; i++) f.retain(i);
+  expect(f.terminal.canPaint()).toBe(false);
+  f.terminal.acknowledgeGraphics('i=1');
+  expect(calls).toBe(1);
+  f.terminal.acknowledgeGraphics('i=2');
+  expect(calls).toBe(1);
+
+  for (let i = 5; i <= 6; i++) f.retain(i);
+  unsubscribe();
+  f.terminal.acknowledgeGraphics('i=3');
+  expect(calls).toBe(1);
+
+  let afterDispose = 0;
+  f.terminal.onCredit(() => {
+    afterDispose++;
+  });
+  f.terminal.dispose();
+  f.terminal.acknowledgeGraphics('i=4');
+  expect(afterDispose).toBe(0);
+});

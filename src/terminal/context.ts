@@ -16,6 +16,7 @@ export function createTerminalContext(
   const output = createTerminalOutput(sink);
   const pending = new Map<number, ShmGraphicBuffer[]>();
   const emittedAt = new Map<number, number[]>();
+  const creditListeners = new Set<() => void>();
   let pendingCount = 0;
   let disposed = false;
   return {
@@ -48,11 +49,19 @@ export function createTerminalContext(
       }
     }),
     canPaint: () => !disposed && pendingCount < 4,
+    onCredit(listener: () => void) {
+      if (disposed) return () => {};
+      creditListeners.add(listener);
+      return () => {
+        creditListeners.delete(listener);
+      };
+    },
     acknowledgeGraphics(control: string) {
       const match = /(?:^|,)i=(\d+)(?:,|$)/.exec(control);
       if (!match) return;
       const image = Number(match[1]);
       const queue = pending.get(image);
+      const wasFull = pendingCount >= 4;
       if (queue?.length) {
         queue.shift();
         pendingCount--;
@@ -64,9 +73,16 @@ export function createTerminalContext(
         }
       }
       if (!queue?.length) pending.delete(image);
+      if (!disposed && wasFull && pendingCount < 4) {
+        for (const listener of Array.from(creditListeners)) {
+          if (disposed) break;
+          if (creditListeners.has(listener)) listener();
+        }
+      }
     },
     dispose() {
       disposed = true;
+      creditListeners.clear();
       pending.clear();
       emittedAt.clear();
       pendingCount = 0;
