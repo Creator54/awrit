@@ -1,5 +1,54 @@
 # Changelog
 
+## [2.4.0](https://github.com/Creator54/awrit/compare/v2.3.0...v2.4.0) (2026-12-11)
+
+
+### Features
+
+* **android:** --cold on device create skips the quickboot snapshot (stopped device 2.7 GB -&gt; 0.5 GB) ([a9fe85f](https://github.com/Creator54/awrit/commit/a9fe85f672d5b8c549125e7cd97a10798a1d12ba))
+* **android:** --image=aosp as shorthand for the minimal local image ([cab1e2e](https://github.com/Creator54/awrit/commit/cab1e2ef71c34d6bef4daa43cf130a3b094af182))
+* **android:** --ram MB on device create sets guest RAM for the minimal image ([7d890c4](https://github.com/Creator54/awrit/commit/7d890c453668c48b53ff2a6ab37ef9cf101e6d7d))
+* **android:** auto-size vertical Kitty splits to phone height and fix focused-tab discovery ([60e67db](https://github.com/Creator54/awrit/commit/60e67dbeb8425bafae0aa786d713760107ced0bc))
+* **android:** build the minimal image from dl.google.com (SHA-1 checked) instead of the 12 GB budtmo pull; first start 268 s -&gt; 182 s ([bd505e3](https://github.com/Creator54/awrit/commit/bd505e3ebd06bfa04a05bca0dd8e47c3a15126f1))
+* **android:** device create defaults to the minimal AOSP image; Google APIs via --api ([8dd4eab](https://github.com/Creator54/awrit/commit/8dd4eabe16d1e3c88ac812f99bb3ba4feb136e19))
+* **android:** disable unused stock apps in the minimal image on first boot ([cc28db2](https://github.com/Creator54/awrit/commit/cc28db201073b86d0ce1e1726872b8c9872a8ce8))
+* **android:** explain the one-time image build on first start ([ddc3968](https://github.com/Creator54/awrit/commit/ddc3968f836cf8d4247406b2373d9638babca463))
+* **android:** minimal headless AOSP image, built on first start; wait for boot_completed ([e1b48ca](https://github.com/Creator54/awrit/commit/e1b48ca3368b3d49a5f3fc2e58fca2edfc1aa31e))
+* **android:** pointer and text cursor over tappable elements in the viewer ([7ca28f7](https://github.com/Creator54/awrit/commit/7ca28f769c909013de786d0d4adb5d4162dd3aaa))
+* **android:** turn off window animations in the minimal image on first boot ([5ccf932](https://github.com/Creator54/awrit/commit/5ccf932ac38fab8a5099372f8a4659e66402fe81))
+
+
+### Fixes
+
+* **android:** build with the clean authfile so stale Docker Hub credentials do not break the first-start build; keep the WebView shell enabled ([e98fdac](https://github.com/Creator54/awrit/commit/e98fdacebdc014349f0e87c46b709875e41ab452))
+* **android:** install run.sh's stop trap as its first line ([7da9eb2](https://github.com/Creator54/awrit/commit/7da9eb24756cfadd8031a2f7b19938bef994d360))
+* **android:** install run.sh's stop trap before startup and retry a failed snapshot load only once ([c74892d](https://github.com/Creator54/awrit/commit/c74892d69d1956536fb38c90bcc3915907081b73))
+* **android:** keep minimal AOSP guest display awake during agent runs ([a17d5dc](https://github.com/Creator54/awrit/commit/a17d5dc52f1b1a578247385248251becabab9cd9))
+* **android:** recover from a damaged quickboot snapshot in one start instead of crashing on every restart ([2e0f6a4](https://github.com/Creator54/awrit/commit/2e0f6a4d34f7f0aa99c049975bcef5117c33eff8))
+* **android:** remove the 12 GB SDK base after the first-start build when the build pulled it ([3d246aa](https://github.com/Creator54/awrit/commit/3d246aadc89a2521d069e1a8040f8f3784fdf5b0))
+* **android:** remove the build-stage image after the first-start build (-4 GB on disk) ([7a45cbb](https://github.com/Creator54/awrit/commit/7a45cbba7d45c1418e3f2fea89f7f66fe4488334))
+* **android:** scale RAM guard, extend quickboot stop timeout, and polish device lifecycle ([29db3e4](https://github.com/Creator54/awrit/commit/29db3e428fbbcea2136bb5e7b57eb79c82a73fc1))
+* **android:** start the adb server once in run.sh so first-boot debloat does not lose the race ([bd791d5](https://github.com/Creator54/awrit/commit/bd791d59fe928218c57c9d7c6c600387bc1f0999))
+* **android:** write the emulator's final data size so the first restart loads the snapshot (19s -&gt; 5.5s) ([a500f13](https://github.com/Creator54/awrit/commit/a500f134c8eca3ca04c51b0407f3a46fab09507a))
+
+
+### Performance
+
+* **android:** cut the empty 2.9 GB tail off the AOSP system.img (image 5.36 -&gt; 2.5 GB) ([893296c](https://github.com/Creator54/awrit/commit/893296ca2354f1598de2bbae01e3831974ef5c72))
+* **android:** drop Mesa's unused LLVM/z3/dri libraries from the minimal image (2.3 -&gt; 2.1 GB) ([f498717](https://github.com/Creator54/awrit/commit/f498717aa02e1b391ca9a80103a7c26de1a83506))
+* **android:** drop the emulator's Qt desktop libraries from the minimal image (5.66 -&gt; 5.36 GB) ([b42c6a3](https://github.com/Creator54/awrit/commit/b42c6a3738d8075f094ab5d1074591d76c69e6c0))
+* **android:** drop the unused lavapipe/llvmpipe renderers from the minimal image (2.1 -&gt; 2.0 GB) ([6104ce0](https://github.com/Creator54/awrit/commit/6104ce0ac4dd6dba9c75029e45baa98ffa8deac7))
+* **android:** drop unused qemu architectures from the minimal image (2.5 -&gt; 2.3 GB) ([be2251e](https://github.com/Creator54/awrit/commit/be2251e905deef0c9154ffef5a8a12613bda8439))
+* **android:** enable quickboot snapshot, repeat starts ~30 s to ~10 s ([97c5f3d](https://github.com/Creator54/awrit/commit/97c5f3dfe4884ff8b1559814420a5620f86c3917))
+* **android:** fix FFmpeg passthrough pacing, BGRA loop, paint cap, and guest cores ([e64d3c2](https://github.com/Creator54/awrit/commit/e64d3c2a10cd4933a9166f3016c7661f74b10c0d))
+* **android:** honour RAM_MB so the guest keeps 2 GB instead of 4 GB ([454f6d4](https://github.com/Creator54/awrit/commit/454f6d48eb4eec0596c32bcb82928008c4071eb2))
+* **android:** lower minimal AOSP default RAM/resolution and tighten guest debloat ([836a5b3](https://github.com/Creator54/awrit/commit/836a5b3f434c7683ecb3697458e22ecb1effdbf5))
+* **android:** remove raw frame concat churn, bound MJPEG buffer, and stop guest screenrecord ([c73c4a2](https://github.com/Creator54/awrit/commit/c73c4a2f86df10c714327bcd5a67ba14bbceb1d7))
+* **android:** stream raw H.264 to WebCodecs canvas with MJPEG fallback ([9c34cf8](https://github.com/Creator54/awrit/commit/9c34cf85039a66611aa8384f68282c460b5524f0))
+* **android:** trim unused emulator files and Debian libs from minimal image ([138c194](https://github.com/Creator54/awrit/commit/138c194d70fadc0764459ed67e512bd2d7c2bcc9))
+* **android:** use swangle_indirect renderer in the minimal image (-0.6 GB host RAM, -2 s boot); GPU env overrides ([a3b6c52](https://github.com/Creator54/awrit/commit/a3b6c52bc8caa40b4e3c20d2ee115f31e94e0f8c))
+* **paint:** add credit catch-up repaint and dirty-rect SHM uploads ([3b7e651](https://github.com/Creator54/awrit/commit/3b7e65122a27d6bf44f5943128c7ec5f174d50db))
+
 ## [2.3.0](https://github.com/Creator54/awrit/compare/v2.2.2...v2.3.0) (2026-11-21)
 
 
