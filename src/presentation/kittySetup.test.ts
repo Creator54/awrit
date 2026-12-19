@@ -87,6 +87,23 @@ describe('setupKitty', () => {
     chmodSync(launcher, 0o644);
     expect(() => run()).toThrow();
   });
+
+  test('omits env AWRIT_LAUNCHER when PATH awrit resolves to the same binary', () => {
+    mkdirOther();
+    const binDir = path.join(root, 'bin');
+    require('node:fs').mkdirSync(binDir);
+    const onPath = path.join(binDir, 'awrit');
+    symlinkSync(launcher, onPath);
+    const prevPath = process.env.PATH;
+    process.env.PATH = binDir;
+    try {
+      const r = run();
+      expect(r.suggestedMapping).not.toContain('AWRIT_LAUNCHER');
+      expect(readFileSync(path.join(dir, 'awrit.conf'), 'utf8')).not.toContain('AWRIT_LAUNCHER');
+    } finally {
+      process.env.PATH = prevPath;
+    }
+  });
 });
 
 function mkdirOther() {
@@ -132,6 +149,17 @@ test.skipIf(process.platform !== 'linux')('warns when a resolved target cannot b
   expect(change?.warning).toContain('Add the include');
   expect(readFileSync('/proc/version', 'utf8')).toBe(before);
   expect(lstatSync(path.join(dir, 'kitty.conf')).isSymbolicLink()).toBe(true);
+});
+
+test('leaves a managed globinclude awrit.conf untouched on install and uninstall', () => {
+  mkdirOther();
+  const conf = path.join(dir, 'kitty.conf');
+  const content = 'map f1 noop\nglobinclude awrit.conf\n';
+  writeFileSync(conf, content);
+  expect(run().changes.at(-1)?.action).toBe('unchanged');
+  expect(readFileSync(conf, 'utf8')).toBe(content);
+  expect(run({ uninstall: true }).changes.at(-1)?.action).toBe('unchanged');
+  expect(readFileSync(conf, 'utf8')).toBe(content);
 });
 
 test('warns for a broken config symlink without replacing it', () => {

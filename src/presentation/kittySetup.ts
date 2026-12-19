@@ -44,8 +44,9 @@ export interface KittySetupReceipt {
 
 const shQuote = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
 
-function mapping(kitten: string, launcher: string, designKey: string): string {
-  return `env AWRIT_LAUNCHER=${launcher}\nmap ${designKey} kitten ${kitten} design --key ${designKey}`;
+function mapping(kitten: string, launcher: string | undefined, designKey: string): string {
+  const envLine = launcher ? `env AWRIT_LAUNCHER=${launcher}\n` : '';
+  return `${envLine}map ${designKey} kitten ${kitten} design --key ${designKey}`;
 }
 
 const KITTY_MODIFIERS: Record<string, string> = { C: 'ctrl', A: 'alt', S: 'shift', M: 'super' };
@@ -57,15 +58,15 @@ export function kittyKey(binding: string): string {
   return [...parts.map((m) => KITTY_MODIFIERS[m] ?? m), last.toLowerCase()].join('+');
 }
 
-function snippet(kitten: string, launcher: string, designKey: string): string {
+function snippet(kitten: string, launcher: string | undefined, designKey: string): string {
+  const envLine = launcher ? `env AWRIT_LAUNCHER=${launcher}\n` : '';
   return `# ${MARKER}
 # Loaded by the marked include block that awrit setup kitty keeps in kitty.conf.
 # The Design key is your Awrit Design key and works in any split. Uncomment the
 # others and pick keys that are free in your config.
 # Modes: split, tab, overlay, window. Android: kitten ... tab device view SERIAL
 #
-env AWRIT_LAUNCHER=${launcher}
-map ${designKey} kitten ${kitten} design --key ${designKey}
+${envLine}map ${designKey} kitten ${kitten} design --key ${designKey}
 # Kitty's own copy shortcut otherwise swallows Ctrl+Shift+C before Awrit sees it,
 # also inside tmux or TUIOS. Kitty still copies its own selection when there is one.
 map --when-focus-on "cmdline:/terminal/main\\.[jt]s or cmdline:tuios or cmdline:tmux" ctrl+shift+c copy_or_noop
@@ -134,6 +135,26 @@ function requireFile(p: string, what: string, exec = false): string {
   return p;
 }
 
+function isLauncherOnPath(launcher: string): boolean {
+  let target: string;
+  try {
+    target = realpathSync(launcher);
+  } catch {
+    return false;
+  }
+  for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
+    if (!dir || !path.isAbsolute(dir)) continue;
+    try {
+      const candidate = path.join(dir, 'awrit');
+      accessSync(candidate, constants.X_OK);
+      if (realpathSync(candidate) === target) return true;
+    } catch {
+      // Not present or not executable in this PATH entry.
+    }
+  }
+  return false;
+}
+
 export function setupKitty(opts: KittySetupOptions): KittySetupReceipt {
   const { configDir, dryRun = false, uninstall = false } = opts;
   const unsafePath = [...(configDir + opts.launcher + opts.kittenPath)].some(
@@ -156,7 +177,8 @@ export function setupKitty(opts: KittySetupOptions): KittySetupReceipt {
 
   const kitten = path.join(configDir, KITTEN_NAME);
   const conf = path.join(configDir, SNIPPET_NAME);
-  const launcher = opts.launcher; // kitty `env` takes the raw value, no shell quoting
+  // kitty `env` takes the raw value, no shell quoting. Omit it when `awrit` on PATH resolves to the same binary.
+  const launcher = !uninstall && isLauncherOnPath(opts.launcher) ? undefined : opts.launcher;
   const kittenArg = shQuote(kitten);
   const designKey = kittyKey(opts.designKey ?? '<A-d>');
 
@@ -214,7 +236,10 @@ export function setupKitty(opts: KittySetupOptions): KittySetupReceipt {
       warning = `Could not read ${confTarget}: ${String(error)}`;
     }
   }
-  const next = withIncludeBlock(current, !uninstall);
+  const next =
+    !uninstall && /^\s*globinclude\s+awrit\.conf\s*$/m.test(current)
+      ? current
+      : withIncludeBlock(current, !uninstall);
   let confAction: KittyChange['action'] =
     confState === 'manual'
       ? 'manual'
@@ -229,7 +254,10 @@ export function setupKitty(opts: KittySetupOptions): KittySetupReceipt {
       writeAtomic(confTarget, next, confState === 'missing' ? 0o644 : statSync(confTarget).mode & 0o777);
     } catch (error) {
       confAction = 'manual';
-      warning = `Could not edit ${confTarget}: ${String(error)}`;
+      const isReadOnly = (error as NodeJS.ErrnoException)?.code === 'EROFS';
+      warning = isReadOnly
+        ? `${confTarget} is read-only.`
+        : `Could not edit ${confTarget}: ${String(error)}`;
     }
   }
   if (confAction === 'manual') warning ??= 'Kitty config is not a regular file.';

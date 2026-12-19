@@ -274,5 +274,9 @@ class T(unittest.TestCase):
         b = self.run_h(['split', 'http://x.io'], Win(env=env))
         self.assertEqual(b.calls, [])
 
+    def test_resolve_launcher_skips_relative_path_entries(self):
+        env = {'PATH': os.pathsep.join(['.', os.path.dirname(self.exe)])}
+        self.assertEqual(mod.resolve_launcher(env), self.exe)
+
 if __name__ == '__main__':
     unittest.main()

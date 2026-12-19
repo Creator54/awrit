@@ -72,7 +72,14 @@ def _file_url(path, cwd):
 
 
 def resolve_launcher(env):
-    cand = env.get('AWRIT_LAUNCHER') or shutil.which('awrit')
+    cand = env.get('AWRIT_LAUNCHER')
+    if not cand:
+        # Skip relative PATH entries (e.g. `.`) so cwd cannot shadow the installed launcher.
+        abs_path = os.pathsep.join(
+            entry for entry in env.get('PATH', os.environ.get('PATH', '')).split(os.pathsep)
+            if entry and os.path.isabs(entry)
+        )
+        cand = shutil.which('awrit', path=abs_path) if abs_path else None
     if not cand or not os.path.isabs(cand) or not os.access(cand, os.X_OK) or not os.path.isfile(cand):
         raise ValueError('awrit launcher not found; set AWRIT_LAUNCHER to an absolute executable path')
     return cand
