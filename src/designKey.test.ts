@@ -1,7 +1,17 @@
-import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { afterAll, describe, expect, test } from 'bun:test';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+
+const tempDirs: string[] = [];
+const makeTempFile = (prefix: string) => {
+  const dir = mkdtempSync(path.join(tmpdir(), prefix));
+  tempDirs.push(dir);
+  return path.join(dir, 'settings.json');
+};
+afterAll(() => {
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
 import {
   askDesignKey,
   DEFAULT_ANDROID_KEYS,
@@ -35,7 +45,7 @@ describe('parseDesignKey', () => {
 });
 
 describe('saved key', () => {
-  const file = () => path.join(mkdtempSync(path.join(tmpdir(), 'awrit-key-')), 'settings.json');
+  const file = () => makeTempFile('awrit-key-');
   test('defaults when missing or invalid', () => {
     const f = file();
     expect(readDesignKey(f)).toBe('<A-d>');
@@ -91,7 +101,7 @@ describe('askDesignKey', () => {
 
 describe('leader key', () => {
   test('is stored beside the feedback key without disturbing it', () => {
-    const file = path.join(mkdtempSync(path.join(tmpdir(), 'awrit-leader-')), 'settings.json');
+    const file = makeTempFile('awrit-leader-');
     expect(readLeaderKey(file)).toBe('<Space>');
     saveDesignKey('<A-g>', file);
     saveLeaderKey('<A-b>', file);
@@ -123,7 +133,7 @@ describe('leader key', () => {
 });
 
 describe('android action keys', () => {
-  const file = () => path.join(mkdtempSync(path.join(tmpdir(), 'awrit-android-')), 'settings.json');
+  const file = () => makeTempFile('awrit-android-');
 
   test('defaults when missing, unreadable or not an object', () => {
     const f = file();

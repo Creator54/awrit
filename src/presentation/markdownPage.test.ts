@@ -1,11 +1,19 @@
-import { expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { afterAll, expect, test } from 'bun:test';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { createMarkdownPage, localMarkdownPath, MAX_MARKDOWN_BYTES, renderMarkdownTarget } from './markdownPage';
 
-const tmp = () => realpathSync(mkdtempSync(path.join(tmpdir(), 'awrit-md-')));
+const tempDirs: string[] = [];
+const tmp = () => {
+  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'awrit-md-')));
+  tempDirs.push(dir);
+  return dir;
+};
+afterAll(() => {
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
 
 test('renders formatted markdown and never interprets raw HTML or scripts', async () => {
   const dir = tmp();
