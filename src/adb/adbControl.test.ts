@@ -14,6 +14,7 @@ import {
   detectAdbDevice,
   findBinary,
   getDeviceResolution,
+  keepDeviceAwake,
   startAdbControl,
   textInputCommand,
 } from './adbControl';
@@ -622,8 +623,8 @@ describe('ADB Control', () => {
       streamHeight: 640,
     });
     expect(computeStreamDimensions(2160, 3840, undefined, { width: 4000, height: 4000 })).toEqual({
-      streamWidth: 904,
-      streamHeight: 1600,
+      streamWidth: 1352,
+      streamHeight: 2400,
     });
     expect(computeStreamDimensions(1080, 2400, 1280, { width: 200, height: 400 })).toEqual({
       streamWidth: 576,
@@ -767,12 +768,12 @@ describe('ADB Control', () => {
 
     // Dynamic stream dimensions preservation across portrait & landscape
     const portrait = computeStreamDimensions(1080, 2400);
-    expect(portrait.streamWidth).toBe(720);
-    expect(portrait.streamHeight).toBe(1600);
+    expect(portrait.streamWidth).toBe(1080);
+    expect(portrait.streamHeight).toBe(2400);
 
     const landscape = computeStreamDimensions(1920, 1080);
-    expect(landscape.streamWidth).toBe(1600);
-    expect(landscape.streamHeight).toBe(904);
+    expect(landscape.streamWidth).toBe(1920);
+    expect(landscape.streamHeight).toBe(1080);
 
     const customMax = computeStreamDimensions(1080, 2400, 1280);
     expect(customMax.streamWidth).toBe(576);
@@ -2669,11 +2670,11 @@ printf '\\377\\331'
         server.resize({ width: 360, height: 640 });
         if (maxSize === undefined) {
           await waitFor(() =>
-            readFileSync(log, 'utf8').includes('--size=360x640 --bit-rate=4M --time-limit=180'),
+            readFileSync(log, 'utf8').includes('--size=360x640 --bit-rate=8M --time-limit=180'),
           );
           const recordings = readFileSync(log, 'utf8');
           expect(recordings.match(/--size=360x640/g)?.length).toBe(2);
-          expect(recordings).toContain('--size=360x640 --bit-rate=4M --time-limit=1');
+          expect(recordings).toContain('--size=360x640 --bit-rate=8M --time-limit=1');
           expect(recordings).not.toContain('--size=320x');
           expect((await (await fetch(`${server.url}status`)).json()).hasFrame).toBe(true);
         }
@@ -3236,5 +3237,36 @@ cat >/dev/null
     expect(canvasEl.removed).toBe(true);
     expect(wcImg.style.opacity).toBe('');
     expect(String(wcImg.src)).toContain('/stream');
+  });
+
+  test('keepDeviceAwake saves and restores previous settings including null and early stop', () => {
+    const calls: string[] = [];
+    const callbacks: Array<(err: Error | null, stdout: string) => void> = [];
+    const fakeExec = ((_bin: string, args: string[], _opts: unknown, cb: (err: Error | null, stdout: string) => void) => {
+      calls.push(args.join(' '));
+      callbacks.push(cb);
+    }) as unknown as typeof import('node:child_process').execFile;
+
+    const restore = keepDeviceAwake('adb', '127.0.0.1:5555', fakeExec);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain('settings put global stay_on_while_plugged_in 7');
+    expect(calls[0]).toContain('settings put system screen_off_timeout 1800000');
+    expect(calls[0]).toContain('input keyevent 224');
+
+    callbacks[0](null, 'null\n60000\n');
+    restore();
+    restore(); // idempotent
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toContain('settings delete global stay_on_while_plugged_in');
+    expect(calls[1]).toContain('settings put system screen_off_timeout 60000');
+
+    // Early stop before initial callback returns still restores once stdout arrives.
+    const restore2 = keepDeviceAwake('adb', '127.0.0.1:5555', fakeExec);
+    restore2();
+    expect(calls).toHaveLength(3);
+    callbacks[2](null, '2\n30000\n');
+    expect(calls).toHaveLength(4);
+    expect(calls[3]).toContain('settings put global stay_on_while_plugged_in 2');
+    expect(calls[3]).toContain('settings put system screen_off_timeout 30000');
   });
 });

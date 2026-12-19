@@ -543,6 +543,46 @@ fi
     }
   });
 
+  test('list still reports connected ADB devices when Podman fails', async () => {
+    const bin = mkdtempSync(path.join(tmpdir(), 'awrit-list-adb-'));
+    const previousPath = process.env.PATH;
+    writeFileSync(
+      path.join(bin, 'adb'),
+      `#!/bin/sh
+if [ "$1" = devices ]; then printf 'List of devices attached\\n172.17.183.47:5555\\tdevice\\n'; fi
+`,
+      { mode: 0o700 },
+    );
+    writeFileSync(
+      path.join(bin, 'podman'),
+      `#!/bin/sh
+if [ "$1" = --version ]; then printf 'podman test\\n';
+else printf 'permission denied\\n' >&2; exit 1;
+fi
+`,
+      { mode: 0o700 },
+    );
+    process.env.PATH = `${bin}${path.delimiter}${previousPath}`;
+    try {
+      const jsonRes = await executeDeviceAction('list', undefined, { json: true });
+      expect(jsonRes.ok).toBe(true);
+      const parsed = JSON.parse(jsonRes.message);
+      expect(parsed.connected).toEqual(['172.17.183.47:5555']);
+      expect(parsed.ready).toEqual(['172.17.183.47:5555']);
+      expect(parsed.next_step).toContain('awrit device view 172.17.183.47:5555');
+      expect(parsed.podmanError).toContain('permission denied');
+
+      const textRes = await executeDeviceAction('list');
+      expect(textRes.ok).toBe(true);
+      expect(textRes.message).toContain('172.17.183.47:5555 · online');
+      expect(textRes.message).toContain('Next: Run `awrit device view 172.17.183.47:5555`');
+      expect(textRes.message).toContain('Podman unavailable:');
+    } finally {
+      process.env.PATH = previousPath;
+      rmSync(bin, { recursive: true, force: true });
+    }
+  });
+
   test('prune lists orphans and leftover locks and only deletes with --yes', async () => {
     const bin = mkdtempSync(path.join(tmpdir(), 'awrit-prune-'));
     const previousPath = process.env.PATH;

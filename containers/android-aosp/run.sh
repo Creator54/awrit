@@ -59,8 +59,6 @@ INI
 debloat() {
   adb=/opt/sdk/platform-tools/adb; dev=emulator-5560
   [ -e "$ANDROID_AVD_HOME/a.avd/.debloated" ] || [ "${DEBLOAT:-1}" = 0 ] && return 0
-  "$adb" -s $dev wait-for-device
-  until [ "$("$adb" -s $dev shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 2; done
   case "${MAX_CACHED_PROCESSES:-4}" in ''|*[!0-9]*) max_cached=4 ;; *) max_cached="${MAX_CACHED_PROCESSES:-4}" ;; esac
   if "$adb" -s $dev shell "MAX_CACHED=$max_cached sh -s" >/dev/null 2>&1 <<'SH'
 for p in com.android.calendar com.android.providers.calendar com.android.contacts com.android.dialer \
@@ -135,9 +133,8 @@ SH
     touch "$ANDROID_AVD_HOME/a.avd/.debloated"
   fi
 }
-# Start the adb server once here: the debloat and snapshot-watcher jobs would otherwise race to start it and one fails.
+# Start the adb server once here so the boot watcher does not race to launch it.
 /opt/sdk/platform-tools/adb start-server >/dev/null 2>&1 || true
-debloat &
 socat TCP-LISTEN:5555,fork,reuseaddr TCP:127.0.0.1:5561 &
 # A damaged snapshot (disk full, killed mid-save) crashes the emulator while it loads. Mark the load attempt and clear the
 # mark once Android has booted; if the emulator dies (or the container was killed) before that, drop the snapshot and
@@ -155,6 +152,7 @@ while :; do
     /opt/sdk/platform-tools/adb -s emulator-5560 wait-for-device
     until [ "$(/opt/sdk/platform-tools/adb -s emulator-5560 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 1; done
     rm -f "$AVD/.loading"
+    debloat
   ) &
   watcher=$!
   # -lowram removes the emulator's 2048 MB RAM floor so hw.ramSize and QuickBoot ram.img honor 1536 MB (and drops

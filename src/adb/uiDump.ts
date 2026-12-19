@@ -53,6 +53,7 @@ function startHelper(adbBin: string, device: string, onExit: () => void): Promis
     stdio: ['pipe', 'pipe', 'ignore'],
   });
   let buffer = '';
+  let endSearchFrom = 0;
   let waiting: { resolve: (xml: string) => void; reject: (error: Error) => void } | null = null;
   let ready: (() => void) | null = null;
   const fail = (error: Error) => {
@@ -67,13 +68,19 @@ function startHelper(adbBin: string, device: string, onExit: () => void): Promis
       const index = buffer.indexOf('ready\n');
       if (index === -1) return;
       buffer = buffer.slice(index + 6);
+      endSearchFrom = 0;
       ready();
       ready = null;
     }
-    const end = buffer.indexOf(`${END}\n`);
-    if (end === -1 || !waiting) return;
+    const end = buffer.indexOf(`${END}\n`, endSearchFrom);
+    if (end === -1) {
+      endSearchFrom = Math.max(0, buffer.length - END.length);
+      return;
+    }
+    if (!waiting) return;
     const xml = buffer.slice(0, end);
     buffer = buffer.slice(end + END.length + 1);
+    endSearchFrom = 0;
     const pending = waiting;
     waiting = null;
     pending.resolve(xml);

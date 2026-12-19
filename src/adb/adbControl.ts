@@ -38,7 +38,7 @@ export function computeStreamDimensions(
   maxSize?: number,
   viewport?: { width: number; height: number },
 ): { streamWidth: number; streamHeight: number } {
-  let maxBound = 1600;
+  let maxBound = 2400;
   if (maxSize !== undefined && Number.isInteger(maxSize) && maxSize > 0) {
     maxBound = maxSize;
   } else if (
@@ -253,8 +253,12 @@ export function createRawFrameReader(
     const all = chunks.length === 1 ? chunks[0] : Buffer.concat(chunks, buffered);
     const complete = Math.floor(all.length / frameBytes);
     const start = (complete - 1) * frameBytes;
-    receive(Buffer.from(all.subarray(start, start + frameBytes)), width, height);
     const rest = all.length - complete * frameBytes;
+    const frame =
+      chunks.length > 1 && start === 0 && rest === 0
+        ? all
+        : Buffer.from(all.subarray(start, start + frameBytes));
+    receive(frame, width, height);
     if (rest > 0) {
       chunks = [Buffer.from(all.subarray(all.length - rest))];
       buffered = rest;
@@ -329,9 +333,12 @@ function normalizeAnnexBNal(nal: Buffer, startCodeLen: number): Buffer {
  */
 export function createH264AuFramer(
   onAu: (au: H264AccessUnit) => void,
-  flushMs = 4,
+  // Wi-Fi/TCP ADB can split a large NAL across packets >4ms apart; avoid flushing mid-frame.
+  flushMs = 50,
 ): { push: (chunk: Buffer) => void; flush: () => void; reset: () => void } {
   let buf: Buffer = Buffer.alloc(0);
+  let tailStartCodeLen = 0;
+  let nextScanOffset = 0;
   let cachedSps: Buffer | null = null;
   let cachedPps: Buffer | null = null;
   let pendingNals: Buffer[] = [];
@@ -409,15 +416,21 @@ export function createH264AuFramer(
       acceptNal(buf.subarray(first.start), startCodeLen);
     }
     buf = Buffer.alloc(0);
+    tailStartCodeLen = 0;
+    nextScanOffset = 0;
     emitPending();
   };
 
   const push = (chunk: Buffer) => {
     if (!chunk.length) return;
     cancelTimer();
-    buf = buf.length ? Buffer.concat([buf, chunk]) : chunk;
+    const prevLen = buf.length;
+    const hadTail = tailStartCodeLen > 0;
+    buf = prevLen ? Buffer.concat([buf, chunk]) : chunk;
     if (buf.length > MAX_H264_BUFFER) {
       buf = Buffer.alloc(0);
+      tailStartCodeLen = 0;
+      nextScanOffset = 0;
       pendingNals = [];
       pendingHasVcl = false;
       pendingIsKey = false;
@@ -426,24 +439,33 @@ export function createH264AuFramer(
       return;
     }
 
-    let cursor = findAnnexBStartCode(buf, 0);
+    let cursor = hadTail
+      ? { start: 0, bodyOffset: tailStartCodeLen }
+      : findAnnexBStartCode(buf, 0);
     if (!cursor) {
       if (buf.length > 4) buf = Buffer.from(buf.subarray(buf.length - 4));
       return;
     }
 
+    let searchFrom = hadTail ? Math.max(cursor.bodyOffset, nextScanOffset) : cursor.bodyOffset;
     while (cursor) {
-      const next = findAnnexBStartCode(buf, cursor.bodyOffset);
+      const next = findAnnexBStartCode(buf, searchFrom);
       if (!next) break;
       const startCodeLen = cursor.bodyOffset - cursor.start;
       acceptNal(buf.subarray(cursor.start, next.start), startCodeLen);
       cursor = next;
+      searchFrom = cursor.bodyOffset;
     }
 
-    buf = cursor.start > 0 ? Buffer.from(buf.subarray(cursor.start)) : Buffer.from(buf);
-    const tail = findAnnexBStartCode(buf, 0);
-    if (tail && tail.bodyOffset < buf.length) {
-      const tailType = buf[tail.bodyOffset] & 0x1f;
+    tailStartCodeLen = cursor.bodyOffset - cursor.start;
+    if (cursor.start > 0) {
+      buf = Buffer.from(buf.subarray(cursor.start));
+    } else if (!prevLen) {
+      buf = Buffer.from(buf);
+    }
+    nextScanOffset = Math.max(tailStartCodeLen, buf.length - 3);
+    if (tailStartCodeLen < buf.length) {
+      const tailType = buf[tailStartCodeLen] & 0x1f;
       if (tailType === 5 || tailType === 1) {
         flushTimer = setTimeout(() => {
           flushTimer = null;
@@ -456,6 +478,8 @@ export function createH264AuFramer(
   const reset = () => {
     cancelTimer();
     buf = Buffer.alloc(0);
+    tailStartCodeLen = 0;
+    nextScanOffset = 0;
     pendingNals = [];
     pendingHasVcl = false;
     pendingIsKey = false;
@@ -467,10 +491,11 @@ export function createH264AuFramer(
 }
 
 function encodeH264Packet(au: H264AccessUnit): Buffer {
-  const header = Buffer.allocUnsafe(5);
-  header.writeUInt32BE(au.data.length, 0);
-  header[4] = au.isKey ? 1 : 0;
-  return Buffer.concat([header, au.data]);
+  const out = Buffer.allocUnsafe(5 + au.data.length);
+  out.writeUInt32BE(au.data.length, 0);
+  out[4] = au.isKey ? 1 : 0;
+  au.data.copy(out, 5);
+  return out;
 }
 
 /** Independent stream lifetime for a terminal pane; no process-wide device selection. */
@@ -549,7 +574,7 @@ export async function createAdbControl(
     const bitRateArg =
       streamOpts.bitrate && /^[1-9][0-9]*[kKmMgG]?$/.test(streamOpts.bitrate)
         ? `--bit-rate=${streamOpts.bitrate}`
-        : '--bit-rate=4M';
+        : '--bit-rate=8M';
 
     const recorder = spawn(
       adbBin,
@@ -654,39 +679,80 @@ export async function createAdbControl(
       recorder.stdout.on('end', () => h264Framer.flush());
     }
 
-    let buffer: Buffer = Buffer.alloc(0);
+    let chunks: Buffer[] = [];
+    let buffered = 0;
+    let hasStart = false;
+    let prevByte = -1;
     const FRAME_START = Buffer.from([0xff, 0xd8]);
     const FRAME_END = Buffer.from([0xff, 0xd9]);
     const MAX_MJPEG_BUFFER = 8 * 1024 * 1024;
 
+    const resetMjpeg = () => {
+      chunks = [];
+      buffered = 0;
+      hasStart = false;
+      prevByte = -1;
+    };
+
     if (typeof streamOpts === 'undefined' || (!streamOpts.onFrame && encoder)) {
       encoder?.stdout?.on('data', (chunk: Buffer) => {
-        buffer = buffer.length ? Buffer.concat([buffer, chunk]) : chunk;
+        if (!chunk.length) return;
+        let data = chunk;
         let parsedFrame = false;
-        while (true) {
-          const start = buffer.indexOf(FRAME_START);
-          if (start === -1) {
-            if (buffer.length > 4) {
-              buffer = Buffer.from(buffer.subarray(buffer.length - 4));
+        while (data.length > 0) {
+          if (!hasStart) {
+            let start = -1;
+            let splitStart = false;
+            if (prevByte === 0xff && data[0] === 0xd8) {
+              splitStart = true;
+            } else {
+              start = data.indexOf(FRAME_START);
             }
+            if (splitStart) {
+              chunks = [Buffer.from([0xff])];
+              buffered = 1;
+              hasStart = true;
+              prevByte = -1;
+              continue;
+            }
+            if (start === -1) {
+              prevByte = data[data.length - 1];
+              break;
+            }
+            data = data.subarray(start);
+            chunks = [];
+            buffered = 0;
+            hasStart = true;
+            prevByte = -1;
+          }
+
+          let end = -1;
+          let splitEnd = false;
+          if (chunks.length > 0 && prevByte === 0xff && data[0] === 0xd9) {
+            splitEnd = true;
+          } else {
+            end = data.indexOf(FRAME_END, 0);
+          }
+
+          if (!splitEnd && end === -1) {
+            if (buffered + data.length > MAX_MJPEG_BUFFER) {
+              resetMjpeg();
+              break;
+            }
+            chunks.push(data);
+            buffered += data.length;
+            prevByte = data[data.length - 1];
             break;
           }
 
-          const end = buffer.indexOf(FRAME_END, start);
-          if (end === -1) {
-            if (buffer.length - start > MAX_MJPEG_BUFFER) {
-              buffer = Buffer.alloc(0);
-            } else if (start > 0) {
-              buffer = Buffer.from(buffer.subarray(start));
-            }
-            break;
-          }
-
-          const frame = Buffer.from(buffer.subarray(start, end + 2));
-          buffer =
-            end + 2 < buffer.length
-              ? Buffer.from(buffer.subarray(end + 2))
-              : Buffer.alloc(0);
+          const endSliceLen = splitEnd ? 1 : end + 2;
+          const tail = data.subarray(0, endSliceLen);
+          const frame =
+            chunks.length === 0
+              ? Buffer.from(tail)
+              : Buffer.concat([...chunks, tail], buffered + tail.length);
+          resetMjpeg();
+          data = data.subarray(endSliceLen);
 
           if (connected && frame.length > 1000) {
             latestFrame = frame;
@@ -1433,6 +1499,7 @@ export async function createAdbControl(
       clearInterval(rotationWatch);
       // Lift a finger that is still down before the shell that owns it dies.
       liftGesture();
+      restoreAwake();
       if (resizeTimeout) clearTimeout(resizeTimeout);
       if (restartTimeout) {
         clearTimeout(restartTimeout);
@@ -1481,6 +1548,7 @@ export async function createAdbControl(
     },
   };
 
+  const restoreAwake = keepDeviceAwake(adbBin, device);
   try {
     await launchPipeline();
   } catch (error) {
@@ -1488,6 +1556,79 @@ export async function createAdbControl(
     throw error;
   }
   return instance;
+}
+
+const AWAKE_TIMEOUT_MS = '1800000';
+const VALID_SETTING_VALUE = /^(?:[0-9]+|null)$/;
+
+/**
+ * Temporarily keeps a connected Android device awake while awrit controls it.
+ * Reads previous values once, applies stay-on + 30 min timeout cap + wakeup,
+ * and restores the exact previous values when the returned cleanup runs.
+ */
+export function keepDeviceAwake(
+  adbBin: string,
+  device: string,
+  runExec: typeof execFile = execFile,
+): () => void {
+  let stopped = false;
+  let restored = false;
+  let saved: { stayOn: string; timeout: string } | null = null;
+
+  const restore = () => {
+    if (restored || !saved) return;
+    restored = true;
+    const cmds = [
+      saved.stayOn === 'null'
+        ? 'settings delete global stay_on_while_plugged_in'
+        : `settings put global stay_on_while_plugged_in ${saved.stayOn}`,
+      saved.timeout === 'null'
+        ? 'settings delete system screen_off_timeout'
+        : `settings put system screen_off_timeout ${saved.timeout}`,
+    ];
+    try {
+      runExec(
+        adbBin,
+        ['-s', device, 'shell', `${cmds.join('; ')} || true`],
+        { timeout: 2500 },
+        () => {},
+      );
+    } catch {}
+  };
+
+  try {
+    runExec(
+      adbBin,
+      [
+        '-s',
+        device,
+        'shell',
+        [
+          'settings get global stay_on_while_plugged_in',
+          'settings get system screen_off_timeout',
+          'settings put global stay_on_while_plugged_in 7 >/dev/null 2>&1 || true',
+          `settings put system screen_off_timeout ${AWAKE_TIMEOUT_MS} >/dev/null 2>&1 || true`,
+          'input keyevent 224 >/dev/null 2>&1 || true',
+        ].join('; '),
+      ],
+      { timeout: 3000 },
+      (err, stdout) => {
+        if (err) return;
+        const lines = String(stdout).trim().split(/\r?\n/);
+        const stayOn = lines[0]?.trim() ?? '';
+        const timeout = lines[1]?.trim() ?? '';
+        if (VALID_SETTING_VALUE.test(stayOn) && VALID_SETTING_VALUE.test(timeout)) {
+          saved = { stayOn, timeout };
+          if (stopped) restore();
+        }
+      },
+    );
+  } catch {}
+
+  return () => {
+    stopped = true;
+    restore();
+  };
 }
 
 export function stopAdbControl(): void {

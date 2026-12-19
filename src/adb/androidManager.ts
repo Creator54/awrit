@@ -36,8 +36,17 @@ import {
   stopContainer,
 } from './podman';
 import { selectManagedRuntime, type ManagedRuntimeDecision, type KvmStatus } from './runtimeSelection';
+import {
+  type AndroidRegistry,
+  type DeviceProfile,
+  type DeviceResolution,
+  getAdbSerialForDevice,
+  getRegistryPath,
+  loadRegistry,
+} from './registry';
 
-export type { KvmStatus } from './runtimeSelection';
+export type { AndroidRegistry, DeviceProfile, DeviceResolution, KvmStatus };
+export { getAdbSerialForDevice, getRegistryPath, loadRegistry };
 
 // Pinned by digest (emulator_13.0 at pin time) so `create` is reproducible. Podman rejects
 // tag+digest references, so the tag is omitted. Re-resolve the tag's digest to update.
@@ -129,23 +138,6 @@ export async function waitForAdb(
   }
   return false;
 }
-
-export interface DeviceProfile {
-  name: string;
-  type: 'podman' | 'emulator' | 'physical';
-  containerId?: string;
-  serial?: string;
-  port?: number;
-  status: 'running' | 'stopped' | 'offline';
-  image?: string;
-  deviceModel?: string;
-  resolution?: DeviceResolution;
-  ramMb?: number;
-  cold?: boolean;
-  createdAt: number;
-}
-
-export type DeviceResolution = { width: number; height: number; density?: number };
 
 export type ContainerGroupState = 'running' | 'stopped' | 'missing';
 
@@ -272,11 +264,6 @@ export function parseResolution(input: unknown): ResolutionResult {
   }
 
   return { ok: true, resolution: { width, height, ...(density === undefined ? {} : { density }) } };
-}
-
-export interface AndroidRegistry {
-  version: 1;
-  devices: Record<string, DeviceProfile>;
 }
 
 export function ensureContainerAuthFile(): string {
@@ -449,13 +436,6 @@ export function acquireDeviceLock(name: string): {
   };
 }
 
-export function getRegistryPath(): string {
-  if (process.env.AWRIT_ANDROID_REGISTRY_PATH) {
-    return process.env.AWRIT_ANDROID_REGISTRY_PATH;
-  }
-  return path.join(getAppDataPath(), 'android-devices.json');
-}
-
 function readFreeMemMb(): number {
   if (process.platform === 'linux' && existsSync('/proc/meminfo')) {
     try {
@@ -481,28 +461,6 @@ export function slowBootHint(name: string): string {
     .map(([n]) => n);
   if (others.length) hints.push(`'${others[0]}' is marked running (awrit device stop ${others[0]}).`);
   return hints.join(' ');
-}
-
-export function getAdbSerialForDevice(target: string): string {
-  const registry = loadRegistry();
-  const dev = registry.devices[target];
-  if (dev?.serial) {
-    return dev.serial;
-  }
-  return target;
-}
-
-export function loadRegistry(): AndroidRegistry {
-  const regPath = getRegistryPath();
-  try {
-    if (existsSync(regPath)) {
-      const data = JSON.parse(readFileSync(regPath, 'utf8'));
-      if (data && data.version === 1 && typeof data.devices === 'object') {
-        return data as AndroidRegistry;
-      }
-    }
-  } catch (_e) {}
-  return { version: 1, devices: {} };
 }
 
 export function saveRegistry(registry: AndroidRegistry): void {
@@ -643,22 +601,32 @@ export async function runDoctor(environment: DoctorEnvironment = hostEnvironment
   };
 }
 
-export async function listConnectedAdbDevices(adbBin = 'adb'): Promise<string[]> {
+export interface AdbDeviceStates {
+  ready: string[];
+  unauthorized: string[];
+  offline: string[];
+}
+
+export async function listAdbDeviceStates(
+  adbBin = 'adb',
+  timeoutMs = 3000,
+): Promise<AdbDeviceStates> {
+  const empty = (): AdbDeviceStates => ({ ready: [], unauthorized: [], offline: [] });
   return new Promise((resolve) => {
     let timer: NodeJS.Timeout | null = null;
     let proc: any = null;
     try {
       proc = spawn(adbBin, ['devices']);
     } catch (_e) {
-      return resolve([]);
+      return resolve(empty());
     }
 
     timer = setTimeout(() => {
       try {
         proc?.kill('SIGKILL');
       } catch (_e) {}
-      resolve([]);
-    }, 3000);
+      resolve(empty());
+    }, timeoutMs);
 
     let out = '';
     proc.stdout?.on('data', (d: any) => {
@@ -666,20 +634,28 @@ export async function listConnectedAdbDevices(adbBin = 'adb'): Promise<string[]>
     });
     proc.on('close', () => {
       if (timer) clearTimeout(timer);
-      const result: string[] = [];
+      const states = empty();
       for (const line of out.split('\n')) {
         const parts = line.trim().split(/\s+/);
-        if (parts.length >= 2 && parts[1] === 'device') {
-          result.push(parts[0]);
-        }
+        if (parts.length < 2) continue;
+        if (parts[1] === 'device') states.ready.push(parts[0]);
+        else if (parts[1] === 'unauthorized') states.unauthorized.push(parts[0]);
+        else if (parts[1] === 'offline') states.offline.push(parts[0]);
       }
-      resolve(result);
+      resolve(states);
     });
     proc.on('error', () => {
       if (timer) clearTimeout(timer);
-      resolve([]);
+      resolve(empty());
     });
   });
+}
+
+export async function listConnectedAdbDevices(
+  adbBin = 'adb',
+  timeoutMs = 3000,
+): Promise<string[]> {
+  return (await listAdbDeviceStates(adbBin, timeoutMs)).ready;
 }
 
 export async function captureDeviceScreenshot(
@@ -1147,14 +1123,13 @@ export async function executeDeviceAction(
   if (cmd === 'list') {
     const connected = await listConnectedAdbDevices(adbBin);
     let containers: ContainerSummary[] | null = null;
+    let podmanError: string | undefined;
     if (podmanAvailable()) {
       try {
         containers = await listContainers();
       } catch (error) {
-        return {
-          ok: false,
-          message: `Could not list Podman containers: ${error instanceof Error ? error.message : String(error)}`,
-        };
+        // Still report connected ADB devices when Podman is unavailable or misconfigured.
+        podmanError = error instanceof Error ? error.message : String(error);
       }
     }
     const { merged, orphans } = mergeManagedDevices(Object.values(registry.devices), containers);
@@ -1169,11 +1144,30 @@ export async function executeDeviceAction(
             : d.status,
     }));
 
+    const ready = [
+      ...managed.filter((d) => d.serial && connected.includes(d.serial)).map((d) => d.name),
+      ...connected.filter((c) => !managed.some((m) => m.serial === c)),
+    ];
+    const next_step =
+      ready.length === 1
+        ? `Run \`awrit device view ${ready[0]}\` to open it beside chat.`
+        : ready.length > 1
+          ? `Ask the user which ready device to use (${ready.join(', ')}), then run \`awrit device view NAME\`.`
+          : 'No online ADB devices. Connect a device or start a managed emulator before running `awrit device view NAME`.';
+
+    const data = {
+      managed,
+      orphans,
+      connected,
+      ready,
+      next_step,
+      ...(podmanError ? { podmanError } : {}),
+    };
     if (extraArgs.json) {
       return {
         ok: true,
-        message: JSON.stringify({ managed, orphans, connected }),
-        data: { managed, orphans, connected },
+        message: JSON.stringify(data),
+        data,
       };
     }
 
@@ -1206,7 +1200,11 @@ export async function executeDeviceAction(
         }
       }
     }
-    return { ok: true, message: lines.join('\n'), data: { managed, orphans, connected } };
+    lines.push(`Next: ${next_step}`);
+    if (podmanError) {
+      lines.push(`Podman unavailable: ${podmanError}`);
+    }
+    return { ok: true, message: lines.join('\n'), data };
   }
 
   if (cmd === 'prune') {
