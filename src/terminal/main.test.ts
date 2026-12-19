@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix='awrit-startup-test-') as root:
       path.join(import.meta.dir, 'main.ts'),
     ],
     { encoding: 'utf8', timeout: 10000,
-      env: { ...process.env, AWRIT_TEST_EARLY_EXIT: earlyExit ? '1' : '' } },
+      env: { ...process.env, TERM: 'xterm-256color', AWRIT_TEST_EARLY_EXIT: earlyExit ? '1' : '' } },
   );
   expect(result.error).toBeUndefined();
   expect(result.stderr).toBe('');
