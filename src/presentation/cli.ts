@@ -246,11 +246,11 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
       }
       if (android.length === 1) {
         liveLines.push(
-          `- android: ready=[${android[0]}] (\`awrit device view ${android[0]}\`, skip emulator)`,
+          `- android: ready=[${android[0]}] (\`awrit device view ${android[0]}\`, skip emulator; screenshots/taps via \`awrit tool\`/\`awrit capture\`, not adb)`,
         );
       } else if (android.length > 1) {
         liveLines.push(
-          `- android: ready=[${android.join(', ')}] (ask user which before device view)`,
+          `- android: ready=[${android.join(', ')}] (ask user which before device view; screenshots/taps via \`awrit tool\`/\`awrit capture\`, not adb)`,
         );
       }
       if (adbStates.unauthorized.length > 0) {
