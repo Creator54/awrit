@@ -66,13 +66,21 @@ function atomicWrite(file: string, content: string, mode: number): void {
   }
 }
 
-function hookCommand(launcher: string, browsing?: BrowsingPreference): string {
+function hookCommand(
+  launcher: string,
+  browsing?: BrowsingPreference,
+  target: { claude?: boolean; harness?: 'codex' | 'agy' } = { claude: true },
+): string {
   if (!path.isAbsolute(launcher) || /[\0\r\n]/.test(launcher))
     throw new Error('Launcher must be an absolute path without control characters');
+  const flags = target.claude
+    ? 'context --claude'
+    : `context --harness ${target.harness} --hook`;
+  const quoted = `'${launcher.replaceAll("'", `'\\''`)}'`;
   if (browsing) {
-    return `'${launcher.replaceAll("'", `'\\''`)}' context --claude --browsing ${browsing} ${HOOK_MARKER}`;
+    return `${quoted} ${flags} --browsing ${browsing} ${HOOK_MARKER}`;
   }
-  return `'${launcher.replaceAll("'", `'\\''`)}' context --claude ${HOOK_MARKER}`;
+  return `${quoted} ${flags} ${HOOK_MARKER}`;
 }
 
 const isOwnedHook = (h: unknown): boolean =>
@@ -208,4 +216,99 @@ export function setupClaudeDiscovery(opts: DiscoveryOptions): DiscoveryReceipt {
     }
   }
   return receipt;
+}
+
+export interface SessionHookOptions {
+  file: string;
+  launcher: string;
+  browsing?: BrowsingPreference;
+  dryRun?: boolean;
+  uninstall?: boolean;
+}
+
+function readJsonObject(file: string): { exists: boolean; data: Json } {
+  const exists = existsPlain(file);
+  if (!exists) return { exists: false, data: {} };
+  const text = readFileSync(file, 'utf8');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error(`Refusing to edit invalid JSON: ${file}`);
+  }
+  if (!isObject(parsed)) throw new Error(`Expected JSON object: ${file}`);
+  return { exists: true, data: parsed };
+}
+
+function writeHookJson(
+  file: string,
+  exists: boolean,
+  data: Json,
+  action: DiscoveryChange['action'],
+  dryRun: boolean,
+): DiscoveryChange {
+  if (!dryRun && action !== 'unchanged') {
+    mkdirSync(path.dirname(file), { recursive: true });
+    const mode = exists ? lstatSync(file).mode & 0o777 : 0o600;
+    atomicWrite(file, `${JSON.stringify(data, null, 2)}\n`, mode);
+  }
+  return { kind: 'hook', path: file, action };
+}
+
+/** Installs/updates/removes Awrit's SessionStart entry in Codex's `hooks.json`. */
+export function setupCodexSessionHook(opts: SessionHookOptions): DiscoveryChange {
+  const dryRun = opts.dryRun ?? false;
+  const uninstall = opts.uninstall ?? false;
+  if (!path.isAbsolute(opts.file)) throw new Error('hook file must be an absolute path');
+  existsPlain(path.dirname(opts.file), true);
+  const { exists, data } = readJsonObject(opts.file);
+  const command = hookCommand(opts.launcher, opts.browsing, { harness: 'codex' });
+  const edit = editSettings(data, command, uninstall);
+  const action = !exists && uninstall ? 'unchanged' : edit.action;
+  return writeHookJson(opts.file, exists, edit.settings, action, dryRun);
+}
+
+/** Installs/updates/removes Awrit's named `awrit` SessionStart entry in Antigravity's `hooks.json`. */
+export function setupAgySessionHook(opts: SessionHookOptions): DiscoveryChange {
+  const dryRun = opts.dryRun ?? false;
+  const uninstall = opts.uninstall ?? false;
+  if (!path.isAbsolute(opts.file)) throw new Error('hook file must be an absolute path');
+  existsPlain(path.dirname(opts.file), true);
+  const { exists, data } = readJsonObject(opts.file);
+  const command = hookCommand(opts.launcher, opts.browsing, { harness: 'agy' });
+  const existing = data.awrit;
+  if (existing !== undefined) {
+    if (!isObject(existing) || !Array.isArray(existing.SessionStart))
+      throw new Error(`Refusing to replace unowned "awrit" hook in ${opts.file}`);
+    const handlers = existing.SessionStart as unknown[];
+    if (handlers.some((h) => !isOwnedHook(h)))
+      throw new Error(`Refusing to replace unowned "awrit" hook in ${opts.file}`);
+  }
+  const desired = { SessionStart: [{ type: 'command', command }] };
+  const next: Json = { ...data };
+  let action: DiscoveryChange['action'];
+  if (uninstall) {
+    if (existing === undefined) {
+      action = 'unchanged';
+    } else {
+      delete next.awrit;
+      action = 'remove';
+    }
+  } else if (existing === undefined) {
+    next.awrit = desired;
+    action = 'create';
+  } else {
+    const same =
+      Object.keys(existing as Json).length === 1 &&
+      Array.isArray((existing as Json).SessionStart) &&
+      ((existing as Json).SessionStart as unknown[]).length === 1 &&
+      (((existing as Json).SessionStart as unknown[])[0] as Json).command === command;
+    if (same) {
+      action = 'unchanged';
+    } else {
+      next.awrit = desired;
+      action = 'update';
+    }
+  }
+  return writeHookJson(opts.file, exists, next, action, dryRun);
 }

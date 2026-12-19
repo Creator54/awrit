@@ -174,6 +174,9 @@ describe('describeStatus', () => {
 
   test('reports loading, review and ambiguous states instead of guessing', () => {
     expect(describeStatus([{ ...viewer, loading: true }]).next).toContain('awrit tool wait');
+    expect(describeStatus([{ ...viewer, mode: 'android', serial: '172.17.183.47:5555' }]).next).toContain(
+      'Android viewer open (172.17.183.47:5555)',
+    );
     expect(describeStatus([{ ...viewer, designMode: true }]).next).toContain(
       'Wait for their feedback',
     );

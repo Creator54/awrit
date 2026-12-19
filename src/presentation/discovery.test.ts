@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { setupClaudeDiscovery } from './discovery';
+import { setupAgySessionHook, setupClaudeDiscovery, setupCodexSessionHook } from './discovery';
 
 const realSkill = path.resolve(import.meta.dir, '../../skills/awrit/SKILL.md');
 let home: string;
@@ -91,5 +91,62 @@ describe('setupClaudeDiscovery', () => {
     writeFileSync(settingsPath(), JSON.stringify({ hooks: { SessionStart: 'nope' } }));
     expect(() => run()).toThrow(/not an array/);
     expect(() => readFileSync(skillPath())).toThrow();
+  });
+});
+
+describe('Codex and Antigravity SessionStart hooks', () => {
+  test('Codex hook installs, stays idempotent, preserves user hooks, and removes cleanly', () => {
+    const file = path.join(home, '.codex', 'hooks.json');
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(
+      file,
+      JSON.stringify({
+        hooks: {
+          SessionStart: [{ hooks: [{ type: 'command', command: 'echo user' }] }],
+          Stop: [{ hooks: [{ type: 'command', command: 'true' }] }],
+        },
+      }),
+    );
+    expect(setupCodexSessionHook({ file, launcher: '/bin/awrit', browsing: 'useful' }).action).toBe(
+      'create',
+    );
+    const installed = JSON.parse(readFileSync(file, 'utf8'));
+    expect(installed.hooks.SessionStart).toHaveLength(2);
+    expect(installed.hooks.SessionStart[1].hooks[0].command).toContain(
+      'context --harness codex --hook --browsing useful',
+    );
+    expect(setupCodexSessionHook({ file, launcher: '/bin/awrit', browsing: 'useful' }).action).toBe(
+      'unchanged',
+    );
+    expect(setupCodexSessionHook({ file, launcher: '/bin/awrit', uninstall: true }).action).toBe(
+      'remove',
+    );
+    const after = JSON.parse(readFileSync(file, 'utf8'));
+    expect(after.hooks.SessionStart).toEqual([{ hooks: [{ type: 'command', command: 'echo user' }] }]);
+    expect(after.hooks.Stop).toEqual([{ hooks: [{ type: 'command', command: 'true' }] }]);
+  });
+
+  test('Agy hook uses named SessionStart object, stays idempotent, refuses unowned, removes cleanly', () => {
+    const file = path.join(home, '.gemini', 'config', 'hooks.json');
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify({ other: { PreToolUse: [] } }));
+    expect(setupAgySessionHook({ file, launcher: '/bin/awrit', browsing: 'always' }).action).toBe(
+      'create',
+    );
+    const installed = JSON.parse(readFileSync(file, 'utf8'));
+    expect(installed.other).toEqual({ PreToolUse: [] });
+    expect(installed.awrit.SessionStart[0].command).toContain(
+      'context --harness agy --hook --browsing always',
+    );
+    expect(setupAgySessionHook({ file, launcher: '/bin/awrit', browsing: 'always' }).action).toBe(
+      'unchanged',
+    );
+    expect(setupAgySessionHook({ file, launcher: '/bin/awrit', uninstall: true }).action).toBe(
+      'remove',
+    );
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ other: { PreToolUse: [] } });
+
+    writeFileSync(file, JSON.stringify({ awrit: { SessionStart: [{ type: 'command', command: 'custom' }] } }));
+    expect(() => setupAgySessionHook({ file, launcher: '/bin/awrit' })).toThrow('unowned');
   });
 });

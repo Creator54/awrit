@@ -7,6 +7,7 @@ export const PI_EXTENSION_SCRIPT = `${PI_EXTENSION_HEADER}
 import * as net from 'node:net';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
+import { execFile } from 'node:child_process';
 
 function getSocketPath(): string {
   if (process.env.AWRIT_IPC_SOCKET) return process.env.AWRIT_IPC_SOCKET;
@@ -283,10 +284,33 @@ export default function (pi: any) {
     });
   }
 
+  function androidStatus(): Promise<string> {
+    return new Promise((resolve) => {
+      try {
+        execFile('adb', ['devices'], { timeout: 500 }, (error, stdout) => {
+          if (error) return resolve('');
+          const devices: string[] = [];
+          for (const line of String(stdout).split('\\n')) {
+            const parts = line.trim().split(/\\s+/);
+            if (parts.length >= 2 && parts[1] === 'device') devices.push(parts[0]);
+          }
+          if (!devices.length) return resolve('');
+          if (devices.length === 1) {
+            return resolve('Android online: ' + devices[0] + ' (open with awrit device view ' + devices[0] + '; skip emulator start).');
+          }
+          return resolve('Android online: ' + devices.join(', ') + ' (ask user which before awrit device view NAME).');
+        });
+      } catch {
+        resolve('');
+      }
+    });
+  }
+
   if (typeof pi?.on === 'function') {
     pi.on('before_agent_start', async () => {
-      const status = await viewerStatus();
-      viewerOpen = status !== NO_VIEWER && status !== UNKNOWN;
+      const [viewer, android] = await Promise.all([viewerStatus(), androidStatus()]);
+      viewerOpen = viewer !== NO_VIEWER && viewer !== UNKNOWN;
+      const status = android ? viewer + '\\n' + android : viewer;
       if (status === lastStatus) return;
       lastStatus = status;
       return { message: { customType: 'awrit-status', content: status, display: false } };

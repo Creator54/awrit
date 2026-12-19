@@ -100,13 +100,15 @@ describe('piAwrit runtime executable extension bridge', () => {
     const prevWindowId = process.env.KITTY_WINDOW_ID;
     const prevTrace = process.env.AWRIT_TRACE_FEEDBACK;
     const traceFile = path.join(sockDir, 'trace.jsonl');
+    let server: net.Server | undefined;
+    let activeClientSocket: net.Socket | null = null;
+    try {
     process.env.AWRIT_TRACE_FEEDBACK = traceFile;
 
     process.env.AWRIT_IPC_SOCKET = testSock;
     process.env.KITTY_WINDOW_ID = 'test-window-101';
 
     const conversation: any[] = [];
-    let activeClientSocket: net.Socket | null = null;
     function getActiveClient(): net.Socket {
       if (!activeClientSocket) throw new Error('Client not connected');
       return activeClientSocket;
@@ -114,7 +116,7 @@ describe('piAwrit runtime executable extension bridge', () => {
     let onClientConnected: ((sock: net.Socket) => void) | null = null;
     let onMessageReceived: ((msg: any) => void) | null = null;
 
-    const server = net.createServer((socket) => {
+    server = net.createServer((socket) => {
       activeClientSocket = socket;
       if (onClientConnected) {
         onClientConnected(socket);
@@ -472,22 +474,27 @@ describe('piAwrit runtime executable extension bridge', () => {
     }
 
     newSocket.destroy();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-
-    try {
-      fs.rmSync(sockDir, { recursive: true, force: true });
-    } catch {}
-
-    if (prevSocket !== undefined) {
-      process.env.AWRIT_IPC_SOCKET = prevSocket;
-    } else {
-      delete process.env.AWRIT_IPC_SOCKET;
-    }
-
-    if (prevWindowId !== undefined) {
-      process.env.KITTY_WINDOW_ID = prevWindowId;
-    } else {
-      delete process.env.KITTY_WINDOW_ID;
+    } finally {
+      activeClientSocket?.destroy();
+      if (server?.listening) {
+        const s = server;
+        await new Promise<void>((resolve) => s.close(() => resolve()));
+      }
+      try {
+        fs.rmSync(sockDir, { recursive: true, force: true });
+      } catch {}
+      if (prevTrace === undefined) delete process.env.AWRIT_TRACE_FEEDBACK;
+      else process.env.AWRIT_TRACE_FEEDBACK = prevTrace;
+      if (prevSocket !== undefined) {
+        process.env.AWRIT_IPC_SOCKET = prevSocket;
+      } else {
+        delete process.env.AWRIT_IPC_SOCKET;
+      }
+      if (prevWindowId !== undefined) {
+        process.env.KITTY_WINDOW_ID = prevWindowId;
+      } else {
+        delete process.env.KITTY_WINDOW_ID;
+      }
     }
   });
 });
@@ -499,12 +506,21 @@ async function withStatusServer(
     asked: string[],
     handlers: Record<string, ((event?: unknown) => unknown)[]>,
   ) => Promise<void>,
+  adbScript?: string,
 ) {
   const dir = fs.mkdtempSync(path.join(tmpdir(), 'awrit-status-test-'));
   const sock = path.join(dir, 'ipc.sock');
-  const prev = { sock: process.env.AWRIT_IPC_SOCKET, win: process.env.KITTY_WINDOW_ID };
+  const prev = {
+    sock: process.env.AWRIT_IPC_SOCKET,
+    win: process.env.KITTY_WINDOW_ID,
+    path: process.env.PATH,
+  };
   process.env.AWRIT_IPC_SOCKET = sock;
   process.env.KITTY_WINDOW_ID = '429';
+  process.env.PATH = dir;
+  if (adbScript) {
+    fs.writeFileSync(path.join(dir, 'adb'), adbScript, { mode: 0o700 });
+  }
   const asked: string[] = [];
   const server = net.createServer((socket) => {
     socket.on('data', (chunk) => {
@@ -538,6 +554,8 @@ async function withStatusServer(
     else process.env.AWRIT_IPC_SOCKET = prev.sock;
     if (prev.win === undefined) delete process.env.KITTY_WINDOW_ID;
     else process.env.KITTY_WINDOW_ID = prev.win;
+    if (prev.path === undefined) delete process.env.PATH;
+    else process.env.PATH = prev.path;
   }
 }
 
@@ -583,6 +601,20 @@ test('an older viewer that never answers is asked only once and is not reported 
       expect(performance.now() - started).toBeLessThan(100);
       expect(asked).toEqual(['429']);
     },
+  );
+});
+
+test('before_agent_start injects online ADB devices once and deduplicates', async () => {
+  await withStatusServer(
+    (send) => send(statusReply([])),
+    async (beforeTurn) => {
+      const first = (await beforeTurn()) as { message: { content: string } };
+      expect(first.message.content).toContain(
+        'Android online: 172.17.183.47:5555 (open with awrit device view 172.17.183.47:5555; skip emulator start).',
+      );
+      expect(await beforeTurn()).toBeUndefined();
+    },
+    "#!/bin/sh\nif [ \"$1\" = devices ]; then printf 'List of devices attached\\n172.17.183.47:5555\\tdevice\\n'; fi\n",
   );
 });
 

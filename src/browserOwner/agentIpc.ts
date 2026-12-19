@@ -51,6 +51,8 @@ export function describeWindowViewers(allPanes: AgentPane[], sourceWindowId: str
         url: wc.getURL(),
         loading: wc.isLoading(),
         designMode: Boolean(pane.view.designMode),
+        mode: pane.view.adbMode ? 'android' : 'web',
+        ...(pane.view.adbMode && pane.view.adbSerial ? { serial: pane.view.adbSerial } : {}),
       };
     });
 }

@@ -523,7 +523,14 @@ test('removed --adb refuses before terminal or device access', async () => {
 
 async function context(args: string[], env: Record<string, string>) {
   const child = Bun.spawn([process.execPath, entry, 'context', ...args], {
-    env: { ...process.env, KITTY_WINDOW_ID: '', KITTY_LISTEN_ON: '', ...env },
+    env: {
+      ...process.env,
+      KITTY_WINDOW_ID: '',
+      KITTY_LISTEN_ON: '',
+      TUIOS_SESSION: '',
+      TUIOS_PANE_ID: '',
+      ...env,
+    },
     stdout: 'pipe',
     stderr: 'pipe',
   });
@@ -543,6 +550,48 @@ test('Claude context uses SessionStart envelope and the inline marker guidance',
   expect(envelope.additionalContext).toContain('awrit overlay TARGET --json');
 });
 
+test('context --hook emits compact live card without duplicating AGENTS.md rules', async () => {
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const bin = mkdtempSync(path.join(tmpdir(), 'awrit-ctx-adb-'));
+  try {
+    writeFileSync(
+      path.join(bin, 'adb'),
+      "#!/bin/sh\nif [ \"$1\" = devices ]; then printf 'List of devices attached\\n172.17.183.47:5555\\tdevice\\n'; fi\n",
+      { mode: 0o700 },
+    );
+    const env = { ...kitty, PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}` };
+
+    const agy = await context(['--harness', 'agy', '--hook'], env);
+    expect(agy.code).toBe(0);
+    const agyText = JSON.parse(agy.text).injectSteps[0].systemMessage.systemMessage;
+    expect(agyText).toContain('Awrit live:');
+    expect(agyText).toContain('android: ready=[172.17.183.47:5555]');
+    expect(agyText).toContain('skip emulator');
+    expect(agyText).not.toContain('Awrit is a browser');
+    expect(agyText.length).toBeLessThan(500);
+
+    const codex = await context(['--harness', 'codex', '--hook'], env);
+    expect(codex.code).toBe(0);
+    const codexEnv = JSON.parse(codex.text).hookSpecificOutput;
+    expect(codexEnv.hookEventName).toBe('SessionStart');
+    expect(codexEnv.additionalContext).toContain('android: ready=[172.17.183.47:5555]');
+    expect(codexEnv.additionalContext).not.toContain('Awrit is a browser');
+
+    writeFileSync(
+      path.join(bin, 'adb'),
+      "#!/bin/sh\nif [ \"$1\" = devices ]; then printf 'List of devices attached\\nabc123\\tunauthorized\\noff1\\toffline\\n'; fi\n",
+      { mode: 0o700 },
+    );
+    const unauth = await context(['--harness', 'agy', '--hook'], env);
+    const unauthText = JSON.parse(unauth.text).injectSteps[0].systemMessage.systemMessage;
+    expect(unauthText).toContain('android: unauthorized=[abc123]');
+    expect(unauthText).toContain('android: offline=[off1]');
+  } finally {
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
 test('non-Claude harness context prioritizes split and shares the path', async () => {
   for (const harness of ['codex', 'opencode', 'generic']) {
     const { text } = await context(['--harness', harness], kitty);
@@ -550,6 +599,17 @@ test('non-Claude harness context prioritizes split and shares the path', async (
     expect(text).toContain('awrit capture TARGET --json');
     expect(text).not.toContain('chat renders it inline');
   }
+});
+
+test('context works inside TUIOS without KITTY_WINDOW_ID', async () => {
+  const { text, code } = await context(['--harness', 'agy', '--hook'], {
+    TUIOS_SESSION: 'kitty-999',
+    TUIOS_PANE_ID: 'pane-abc',
+  });
+  expect(code).toBe(0);
+  const body = JSON.parse(text).injectSteps[0].systemMessage.systemMessage;
+  expect(body).toContain('terminal: tuios session=kitty-999 pane=pane-abc');
+  expect(body).toContain('tuios close-window -s kitty-999 ID');
 });
 
 test('context is empty outside Kitty', async () => {

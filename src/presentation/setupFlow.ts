@@ -25,7 +25,13 @@ import {
 import { describeKeyBindings } from '../keybindings';
 import { groupShortcuts, shortcutKeyText, type ShortcutBinding } from '../shortcutReference';
 import { type BrowsingPreference, contextGuidance } from './contextGuidance';
-import { type DiscoveryReceipt, setupClaudeDiscovery } from './discovery';
+import {
+  type DiscoveryChange,
+  type DiscoveryReceipt,
+  setupAgySessionHook,
+  setupClaudeDiscovery,
+  setupCodexSessionHook,
+} from './discovery';
 import {
   isPiExtensionInstalled,
   type SetupPiExtensionReceipt,
@@ -134,10 +140,14 @@ export type PiSetupResult = BlockChange & {
   extension?: SetupPiExtensionReceipt;
 };
 
+export type InstructionSetupResult = BlockChange & {
+  hook?: DiscoveryChange;
+};
+
 export type SetupResults = {
   claude: ClaudeSetupResult;
   pi?: PiSetupResult;
-} & Record<Exclude<InstructionAgent, 'pi'>, BlockChange>;
+} & Record<Exclude<InstructionAgent, 'pi'>, InstructionSetupResult>;
 
 export interface SetupFlowReceipt {
   dryRun: boolean;
@@ -677,6 +687,24 @@ export async function setupAll(o: SetupFlowOptions): Promise<SetupFlowReceipt> {
           ...blockChange,
           extension: extReceipt,
         };
+      } else if (id === 'codex') {
+        const hook = setupCodexSessionHook({
+          file: path.join(o.env.CODEX_HOME ?? path.join(o.home, '.codex'), 'hooks.json'),
+          launcher: o.launcher,
+          browsing: browsingPreference,
+          dryRun: o.dryRun,
+          uninstall: o.uninstall,
+        });
+        results.codex = { ...blockChange, hook };
+      } else if (id === 'agy') {
+        const hook = setupAgySessionHook({
+          file: path.join(o.home, '.gemini', 'config', 'hooks.json'),
+          launcher: o.launcher,
+          browsing: browsingPreference,
+          dryRun: o.dryRun,
+          uninstall: o.uninstall,
+        });
+        results.agy = { ...blockChange, hook };
       } else {
         results[id] = blockChange;
       }
@@ -785,6 +813,12 @@ export function formatSetupSummary(r: SetupFlowReceipt): string {
         const ext = (c as any).extension as SetupPiExtensionReceipt;
         if (ext.action !== 'unchanged') {
           add(id, `extension ${verbs[ext.action]}`, ext.path);
+        }
+      }
+      if ((c as InstructionSetupResult).hook) {
+        const hook = (c as InstructionSetupResult).hook as DiscoveryChange;
+        if (hook.action !== 'unchanged' || r.dryRun) {
+          add(id, `startup hook ${verbs[hook.action]}`, hook.path);
         }
       }
       if (r.dryRun && c.block) {

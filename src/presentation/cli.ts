@@ -6,12 +6,13 @@ import type { ToggleOverlayResult } from './overlayToggle';
 import { resolvePresentationTarget } from './target';
 import { reportCliError, UsageError } from './usageError';
 
-/** Guidance is only useful in Kitty with a control endpoint or an adb device. */
-async function contextUsable(report: CapabilitiesReport): Promise<boolean> {
+/** Guidance is useful inside Kitty (with a control endpoint or adb), or inside TUIOS. */
+async function contextUsable(report: CapabilitiesReport, env = process.env): Promise<boolean> {
+  if (env.TUIOS_SESSION && env.TUIOS_PANE_ID) return true;
   if (!report.detected.inKitty) return false;
   if (report.detected.controlEndpoint) return true;
   const { listConnectedAdbDevices } = await import('../adb/androidManager');
-  return (await listConnectedAdbDevices()).length > 0;
+  return (await listConnectedAdbDevices('adb', 500)).length > 0;
 }
 
 function describeOverlay(o: ToggleOverlayResult): string {
@@ -207,6 +208,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
     if (args.command === 'context') {
       const { detectCapabilities } = await import('./capabilities');
       const report = await detectCapabilities();
+      const inTuios = Boolean(process.env.TUIOS_SESSION && process.env.TUIOS_PANE_ID);
       if (!(await contextUsable(report))) {
         if (args.json && !args.claude)
           process.stdout.write(JSON.stringify({ guidance: '', capabilities: report }) + '\n');
@@ -218,22 +220,74 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
         args.browsing,
         keyLabel(readDesignKey()),
       );
-      // Session start is the one moment Claude gets context for free; include this window's viewer state.
-      const status = args.claude
-        ? await import('./toolClient').then(({ readStatus }) => readStatus()).catch(() => undefined)
-        : undefined;
-      const sessionContext = status ? `${guidance}\nAwrit status now: ${status.next}` : guidance;
+      const wantsLive = args.claude || args.hook || args.json;
+      // Session start is the one moment hook-capable harnesses get context for free.
+      const [status, adbStates] = wantsLive
+        ? await Promise.all([
+            import('./toolClient').then(({ readStatus }) => readStatus()).catch(() => undefined),
+            import('../adb/androidManager')
+              .then(({ listAdbDeviceStates }) => listAdbDeviceStates('adb', 500))
+              .catch(() => ({ ready: [] as string[], unauthorized: [] as string[], offline: [] as string[] })),
+          ])
+        : [undefined, { ready: [] as string[], unauthorized: [] as string[], offline: [] as string[] }];
+      const android = adbStates.ready;
+      const liveLines: string[] = [];
+      if (status) {
+        liveLines.push(`- viewer: ${status.next}`);
+      }
+      if (inTuios) {
+        liveLines.push(
+          `- terminal: tuios session=${process.env.TUIOS_SESSION} pane=${process.env.TUIOS_PANE_ID} (close: \`tuios close-window -s ${process.env.TUIOS_SESSION} ID\`)`,
+        );
+      } else if (report.detected.kittyWindowId !== null) {
+        liveLines.push(
+          `- terminal: kitty window=${report.detected.kittyWindowId} (close: \`kitty @ close-window --match id:ID\`)`,
+        );
+      }
+      if (android.length === 1) {
+        liveLines.push(
+          `- android: ready=[${android[0]}] (\`awrit device view ${android[0]}\`, skip emulator)`,
+        );
+      } else if (android.length > 1) {
+        liveLines.push(
+          `- android: ready=[${android.join(', ')}] (ask user which before device view)`,
+        );
+      }
+      if (adbStates.unauthorized.length > 0) {
+        liveLines.push(
+          `- android: unauthorized=[${adbStates.unauthorized.join(', ')}] (ask user to allow USB debugging)`,
+        );
+      }
+      if (adbStates.offline.length > 0) {
+        liveLines.push(`- android: offline=[${adbStates.offline.join(', ')}]`);
+      }
+      const live = liveLines.length > 0 ? ['Awrit live:', ...liveLines].join('\n') : '';
+      // Codex and Agy already load static rules via AGENTS.md; send only the live card.
+      const hookText =
+        args.hook && (args.harness === 'agy' || args.harness === 'codex')
+          ? live || guidance
+          : [guidance, live].filter(Boolean).join('\n');
       process.stdout.write(
-        args.claude
+        args.hook && args.harness === 'agy'
           ? JSON.stringify({
-              hookSpecificOutput: {
-                hookEventName: 'SessionStart',
-                additionalContext: sessionContext,
-              },
+              injectSteps: [{ systemMessage: { systemMessage: hookText } }],
             }) + '\n'
-          : args.json
-            ? JSON.stringify({ guidance, capabilities: report }) + '\n'
-            : guidance + '\n',
+          : args.claude || args.hook
+            ? JSON.stringify({
+                hookSpecificOutput: {
+                  hookEventName: 'SessionStart',
+                  additionalContext: hookText,
+                },
+              }) + '\n'
+            : args.json
+              ? JSON.stringify({
+                  guidance,
+                  ...(live ? { live } : {}),
+                  capabilities: report,
+                  ...(status ? { status: status.next } : {}),
+                  ...(android.length > 0 ? { android } : {}),
+                }) + '\n'
+              : guidance + '\n',
       );
       return 0;
     }
@@ -673,6 +727,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
       }
 
       const { launchKitty, buildKittyLaunchSpec } = await import('./kitty');
+      const { launchTuiosSplit, tuiosPaneContext } = await import('./tuios');
       const launcher = process.env.AWRIT_LAUNCHER;
       if (!launcher) throw new Error('Awrit launcher path is missing');
       const spec = buildKittyLaunchSpec({ launcher, target });
@@ -683,12 +738,16 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
         );
       }
 
-      const receipt = await launchKitty({
-        sourceWindowId: resolvedSourceWindowId,
-        endpoint: resolvedEndpoint,
-        mode: args.mode === 'companion' ? 'tab' : args.mode,
-        launchSpec: spec,
-      });
+      const mode = args.mode === 'companion' ? 'tab' : args.mode;
+      const tuios = mode === 'split' ? tuiosPaneContext() : null;
+      const receipt = tuios
+        ? await launchTuiosSplit({ context: tuios, launchSpec: spec })
+        : await launchKitty({
+            sourceWindowId: resolvedSourceWindowId,
+            endpoint: resolvedEndpoint,
+            mode,
+            launchSpec: spec,
+          });
       if (args.json)
         process.stdout.write(
           JSON.stringify({
@@ -698,7 +757,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
         );
       else
         process.stdout.write(
-          `Opened ${receipt.mode} preview (${receipt.readiness}, Kitty window ${receipt.id})\n`,
+          `Opened ${receipt.mode} preview (${receipt.readiness}, ${'backend' in receipt ? `TUIOS pane ${receipt.id}` : `Kitty window ${receipt.id}`})\n`,
         );
       return 0;
     }

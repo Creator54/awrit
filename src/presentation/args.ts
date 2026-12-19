@@ -52,6 +52,8 @@ export interface PresentationArgs {
   overwrite: boolean;
   dryRun: boolean;
   claude: boolean;
+  /** Emit a harness SessionStart hook JSON envelope from `context`. */
+  hook: boolean;
   uninstall: boolean;
   /** With --uninstall: also delete Awrit's saved data. */
   purge: boolean;
@@ -97,6 +99,7 @@ function parsePresentationArgsUnchecked(argv: string[]): PresentationArgs | null
     overwrite: false,
     dryRun: false,
     claude: false,
+    hook: false,
     uninstall: false,
     purge: false,
     yes: false,
@@ -129,7 +132,7 @@ function parsePresentationArgsUnchecked(argv: string[]): PresentationArgs | null
     suppliedOptions.add(key);
     const booleans: Record<
       string,
-      'json' | 'help' | 'overwrite' | 'dryRun' | 'claude' | 'uninstall' | 'purge' | 'yes'
+      'json' | 'help' | 'overwrite' | 'dryRun' | 'claude' | 'hook' | 'uninstall' | 'purge' | 'yes'
     > = {
       '--json': 'json',
       '--help': 'help',
@@ -137,6 +140,7 @@ function parsePresentationArgsUnchecked(argv: string[]): PresentationArgs | null
       '--overwrite': 'overwrite',
       '--dry-run': 'dryRun',
       '--claude': 'claude',
+      '--hook': 'hook',
       '--uninstall': 'uninstall',
       '--purge': 'purge',
       '--yes': 'yes',
@@ -290,7 +294,7 @@ function parsePresentationArgsUnchecked(argv: string[]): PresentationArgs | null
     throw new Error('context takes no target');
   const allowed: Record<PresentationCommand, string[]> = {
     capabilities: [],
-    context: ['--claude', '--harness', '--browsing'],
+    context: ['--claude', '--hook', '--harness', '--browsing'],
     inline: ['--width', '--height', '--text', '--columns', '--layout'],
     show: [
       '--mode',

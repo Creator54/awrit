@@ -223,6 +223,8 @@ interface WindowViewer {
   url: string;
   loading: boolean;
   designMode: boolean;
+  mode?: 'web' | 'android';
+  serial?: string;
 }
 
 export interface ViewerStatus {
@@ -246,6 +248,12 @@ export function describeStatus(viewers: WindowViewer[]): ViewerStatus {
       next: 'Several viewers in this window. Add --pane ID to awrit tool commands.',
     };
   const [only] = viewers;
+  if (only.mode === 'android')
+    return {
+      viewer: true,
+      viewers,
+      next: `Android viewer open${only.serial ? ` (${only.serial})` : ''}: use awrit tool snapshot|click|type|key|scroll|open (not navigate).`,
+    };
   if (only.designMode)
     return {
       viewer: true,
@@ -279,6 +287,10 @@ function decodeViewers(data: unknown): WindowViewer[] {
       url,
       loading: field('loading') === true,
       designMode: field('designMode') === true,
+      ...(field('mode') === 'android' || field('mode') === 'web'
+        ? { mode: field('mode') as 'web' | 'android' }
+        : {}),
+      ...(typeof field('serial') === 'string' ? { serial: field('serial') as string } : {}),
     };
   });
 }
