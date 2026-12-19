@@ -1,7 +1,17 @@
 /** Homepage
- * The page that's displayed by default when no URL is provided
+ * The page that's displayed by default when no URL is provided.
+ * Use 'awrit://start' for the built-in local instant start page.
  **/
-const homepage = 'https://google.com';
+const homepage = 'awrit://start';
+
+/** Search engine URL template used by the local start page (%s = query).
+ * Examples:
+ *   'https://www.google.com/search?q=%s'
+ *   'https://duckduckgo.com/?q=%s'
+ *   'https://kagi.com/search?q=%s'
+ *   'https://search.brave.com/search?q=%s'
+ **/
+const searchEngine = 'https://www.google.com/search?q=%s';
 
 /** URL Bar Configuration
  * Controls the visibility and toggle behavior of the URL bar
@@ -613,6 +623,7 @@ function zoomReset({ view }) {
 
 const config = {
   homepage,
+  searchEngine,
   keybindings,
   urlBar,
   profile,

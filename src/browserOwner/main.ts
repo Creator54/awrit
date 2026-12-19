@@ -121,7 +121,7 @@ app.whenReady().then(async () => {
   const pruneTimer = setTimeout(pruneDeadSessions, 2000);
   pruneTimer.unref();
   nativeTheme.themeSource = 'dark';
-  agentServer = await startOwnerAgentIpc(() => [...agentPanes.values()]);
+  const agentServerPromise = startOwnerAgentIpc(() => [...agentPanes.values()]);
   const socketPath = ownerSocketPath();
   // Only the Electron lock holder can remove its predecessor's transport socket.
   try {
@@ -213,4 +213,5 @@ app.whenReady().then(async () => {
   });
   server.on('error', () => void shutdown());
   server.listen(socketPath, () => fs.chmodSync(socketPath, 0o600));
+  agentServer = await agentServerPromise;
 });

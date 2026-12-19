@@ -196,7 +196,7 @@ export function getProfileSession(profile: string | null): Promise<Session> {
     });
 
     // Auto-allow media permissions for offscreen rendering
-    session.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
+    session.setPermissionCheckHandler((_webContents, permission, requestingOrigin, details) => {
       const autoAllow = ['fullscreen', 'clipboard-sanitized-write'];
       if (autoAllow.includes(permission)) {
         return true;
@@ -288,10 +288,6 @@ export function getProfileSession(profile: string | null): Promise<Session> {
       headers['Sec-CH-Prefers-Color-Scheme'] = 'dark';
 
       callback({ requestHeaders: headers });
-    });
-
-    session.webRequest.onHeadersReceived((details, callback) => {
-      callback({ responseHeaders: details.responseHeaders });
     });
 
     return session;

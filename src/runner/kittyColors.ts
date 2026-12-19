@@ -14,27 +14,30 @@ const replacements: Record<string, string> = {
   background: 'kitty-bg',
 };
 
+const FULL_COLOR_QUERY = (() => {
+  let colorQuery = '';
+  for (let i = 0; i <= 255; i++) colorQuery += `;${i}=?`;
+  return (
+    OSC`21;foreground=?;background=?;active_border_color=?;selection_background=?;selection_foreground=?;cursor=?;cursor_text=?${colorQuery}` +
+    OSC`10;?` +
+    OSC`11;?`
+  );
+})();
+const BASIC_COLOR_QUERY = OSC`10;?` + OSC`11;?`;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: matching OSC replies (ESC ] … BEL or ST)
+const OSC_REPLY_RE = /\x1b\](21|10|11);([^\x07\x1b]*)(?:\x07|\x1b\\)/g;
+
 type Color = [name: string, color: string];
 type QueryResponse = Array<Color> | undefined;
-export function queryColors(): Promise<QueryResponse> {
+export function queryColors(opts: { palette?: boolean } = {}): Promise<QueryResponse> {
   const { promise, resolve } = Promise.withResolvers<QueryResponse>();
   process.stdin.setRawMode(true);
   process.stdin.resume();
   process.stdin.setEncoding('utf8');
 
-  let color_query = '';
-  for (let i = 0; i <= 255; i++) {
-    color_query += `;${i}=?`;
-  }
-
-  // OSC 21 is Kitty's; a multiplexer such as TUIOS does not pass it through
-  // but answers the standard OSC 10/11. The terminal answers in order, so the
-  // OSC 11 reply comes last and ends the query either way.
-  process.stdout.write(
-    OSC`21;foreground=?;background=?;active_border_color=?;selection_background=?;selection_foreground=?;cursor=?;cursor_text=?${color_query}` +
-      OSC`10;?` +
-      OSC`11;?`,
-  );
+  // OSC 21 is Kitty's full palette query, only needed when rebuilding dist/kitty.css.
+  // Otherwise OSC 10/11 suffice for terminal scheme and background detection.
+  process.stdout.write(opts.palette === false ? BASIC_COLOR_QUERY : FULL_COLOR_QUERY);
 
   const finish = (result: QueryResponse) => {
     clearTimeout(timeout);
@@ -47,8 +50,8 @@ export function queryColors(): Promise<QueryResponse> {
   const handler = (chunk: string) => {
     buffer += chunk;
     const replies = new Map<string, string>();
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: matching OSC replies (ESC ] … BEL or ST)
-    for (const [, code, body] of buffer.matchAll(/\x1b\](21|10|11);([^\x07\x1b]*)(?:\x07|\x1b\\)/g)) {
+    OSC_REPLY_RE.lastIndex = 0;
+    for (const [, code, body] of buffer.matchAll(OSC_REPLY_RE)) {
       replies.set(code, body);
     }
     if (!replies.has('11')) return;

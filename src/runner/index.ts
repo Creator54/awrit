@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { $, type Subprocess } from 'bun';
 import { launchArgumentError, options, parseArgs } from '../args';
-import { showHelp } from '../help';
 import { childExitCode } from './exitCode';
 import { colorsToTailwind, queryColors, terminalBackground, terminalScheme } from './kittyColors';
 
@@ -109,6 +109,7 @@ if (options.pick && !options.help) {
 }
 
 if (options.help) {
+  const { showHelp } = await import('../help');
   showHelp();
   process.exit(0);
 }
@@ -131,17 +132,21 @@ if (options.deviceCommand !== undefined) {
 }
 
 const root = resolve(__dirname, '../../');
-await $`mkdir -p ${root}/dist`.nothrow().quiet();
+mkdirSync(join(root, 'dist'), { recursive: true });
 
 // Source launches should not rebundle unchanged Electron code on every review.
 const runtimeHash = createHash('sha256');
 const runtimeInputs = ['package.json', 'bun.lock'];
 for await (const file of new Bun.Glob('**/*').scan({ cwd: join(root, 'src'), onlyFiles: true })) {
-  runtimeInputs.push(`src/${file}`);
+  if (!file.endsWith('.test.ts')) runtimeInputs.push(`src/${file}`);
 }
-for (const file of runtimeInputs.sort()) {
-  runtimeHash.update(file);
-  runtimeHash.update(Buffer.from(await Bun.file(join(root, file)).arrayBuffer()));
+runtimeInputs.sort();
+const runtimeBuffers = await Promise.all(
+  runtimeInputs.map((file) => Bun.file(join(root, file)).arrayBuffer()),
+);
+for (let i = 0; i < runtimeInputs.length; i++) {
+  runtimeHash.update(runtimeInputs[i]);
+  runtimeHash.update(new Uint8Array(runtimeBuffers[i]));
 }
 const runtimeVersion = runtimeHash.digest('hex');
 const runtimeStamp = Bun.file(join(root, 'dist/runtime-version'));
@@ -161,7 +166,7 @@ if (options.rebuild || !runtimeComplete || !(await runtimeStamp.exists()) || (aw
     root: join(root, 'src'),
     target: 'node',
     format: 'cjs',
-    sourcemap: 'inline',
+    sourcemap: 'external',
     external: ['electron', '../config.js', '*.node'],
   });
 
@@ -191,9 +196,13 @@ for await (const file of new Bun.Glob('**/*').scan({
 }
 
 const hash = createHash('sha256');
-for (const file of toolbarInputs.sort()) {
-  hash.update(file.slice(root.length));
-  hash.update(Buffer.from(await Bun.file(file).arrayBuffer()));
+toolbarInputs.sort();
+const toolbarBuffers = await Promise.all(
+  toolbarInputs.map((file) => Bun.file(file).arrayBuffer()),
+);
+for (let i = 0; i < toolbarInputs.length; i++) {
+  hash.update(toolbarInputs[i].slice(root.length));
+  hash.update(new Uint8Array(toolbarBuffers[i]));
 }
 const toolbarVersion = `${require(join(root, 'package.json')).version}:${hash.digest('hex')}`;
 const distVersion = Bun.file(join(root, 'dist/version'));
@@ -205,7 +214,7 @@ const needsToolbarBuild = options.rebuild || !(await distVersion.exists()) || (a
   for (let tries = 0; !didQueryColors && tries < 3; tries++) {
     try {
       process.stdin.setRawMode(true);
-      const colors = await queryColors();
+      const colors = await queryColors({ palette: needsToolbarBuild });
       process.stdin.setRawMode(false);
       if (!colors) {
         console.error('Failed to query terminal colors');

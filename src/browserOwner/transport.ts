@@ -14,6 +14,7 @@ const outputChunk = 256 * 1024;
 /** A per-connection queue. A false return requires the producer to pause. */
 export class TerminalWriter {
   private queue: Buffer[] = [];
+  private queueHead = 0;
   private queuedBytes = 0;
   private blocked = false;
   private closed = false;
@@ -24,7 +25,7 @@ export class TerminalWriter {
       if (this.closed) return;
       this.blocked = false;
       this.flush();
-      if (!this.blocked && !this.queue.length) {
+      if (!this.blocked && this.queueHead >= this.queue.length) {
         for (const listener of this.drainListeners) listener();
       }
     });
@@ -42,9 +43,14 @@ export class TerminalWriter {
     const overhead = Math.ceil(bytes.byteLength / outputChunk) * 5;
     if (!this.reserve(bytes.byteLength + overhead)) return false;
     for (let offset = 0; offset < bytes.byteLength; offset += outputChunk) {
-      this.enqueue(encodeFrame('output', bytes.subarray(offset, offset + outputChunk)));
+      const frame = encodeFrame('output', bytes.subarray(offset, offset + outputChunk));
+      if (!this.blocked && this.queueHead >= this.queue.length) {
+        this.blocked = !this.socket.write(frame);
+      } else {
+        this.enqueue(frame);
+      }
     }
-    this.flush();
+    if (this.queueHead < this.queue.length) this.flush();
     return !this.closed && !this.blocked;
   }
 
@@ -56,6 +62,7 @@ export class TerminalWriter {
     if (this.closed) return;
     this.closed = true;
     this.queue = [];
+    this.queueHead = 0;
     this.queuedBytes = 0;
     this.drainListeners.clear();
     this.socket.destroy();
@@ -73,8 +80,12 @@ export class TerminalWriter {
     if (this.closed || this.socket.destroyed) return false;
     const frame = encodeFrame(kind, bytes);
     if (!this.reserve(frame.length)) return false;
-    this.enqueue(frame);
-    this.flush();
+    if (!this.blocked && this.queueHead >= this.queue.length) {
+      this.blocked = !this.socket.write(frame);
+    } else {
+      this.enqueue(frame);
+      this.flush();
+    }
     return !this.closed && !this.blocked;
   }
 
@@ -84,11 +95,15 @@ export class TerminalWriter {
   }
 
   private flush(): void {
-    while (!this.blocked && !this.closed && this.queue.length) {
-      const frame = this.queue.shift();
-      if (!frame) return;
+    while (!this.blocked && !this.closed && this.queueHead < this.queue.length) {
+      const frame = this.queue[this.queueHead++];
+      if (!frame) break;
       this.queuedBytes -= frame.length;
       this.blocked = !this.socket.write(frame);
+    }
+    if (this.queueHead >= this.queue.length && this.queue.length > 0) {
+      this.queue.length = 0;
+      this.queueHead = 0;
     }
   }
 }
