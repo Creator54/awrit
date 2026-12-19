@@ -73,6 +73,6 @@ test('status lists only live viewers opened from the asking window', () => {
     view: { ...page('x'), destroyed: true },
   } as unknown as AgentPane;
   expect(describeWindowViewers([own, other, closed], '429')).toEqual([
-    { paneId: 'own', url: 'https://own/', loading: false, designMode: false },
+    { paneId: 'own', url: 'https://own/', loading: false, designMode: false, mode: 'web' },
   ]);
 });

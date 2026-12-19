@@ -318,6 +318,7 @@ test('show --host parses a remote view and leaves local show unchanged', () => {
     overwrite: false,
     dryRun: false,
     claude: false,
+    hook: false,
     uninstall: false,
     purge: false,
     yes: false,
