@@ -1089,3 +1089,13 @@ esac
     }
   });
 });
+
+import { summarizePodmanError } from './androidManager';
+
+describe('summarizePodmanError', () => {
+  test('drops warning lines and keeps the final failure', () => {
+    const raw =
+      'Command failed: podman ps\\ntime="x" level=warning msg="cgroupv2"\\ntime="x" level=error msg="newuidmap failed"';
+    expect(summarizePodmanError(raw)).toBe('time="x" level=error msg="newuidmap failed"');
+  });
+});

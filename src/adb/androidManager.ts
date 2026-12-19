@@ -651,6 +651,16 @@ export async function listAdbDeviceStates(
   });
 }
 
+/** Podman prints cgroup/newuidmap warnings before the real failure; keep the last non-warning line. */
+export function summarizePodmanError(message: string): string {
+  const lines = message
+    .split(/\\n|\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.includes('level=warning'));
+  const last = lines.at(-1) ?? message.trim();
+  return last.length > 200 ? `${last.slice(0, 200)}…` : last;
+}
+
 export async function listConnectedAdbDevices(
   adbBin = 'adb',
   timeoutMs = 3000,
@@ -1129,7 +1139,7 @@ export async function executeDeviceAction(
         containers = await listContainers();
       } catch (error) {
         // Still report connected ADB devices when Podman is unavailable or misconfigured.
-        podmanError = error instanceof Error ? error.message : String(error);
+        podmanError = summarizePodmanError(error instanceof Error ? error.message : String(error));
       }
     }
     const { merged, orphans } = mergeManagedDevices(Object.values(registry.devices), containers);
