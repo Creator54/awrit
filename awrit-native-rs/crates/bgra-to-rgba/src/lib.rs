@@ -8,6 +8,7 @@ const BYTES_PER_PIXEL: usize = 4;
 const CHUNK_SIZE: usize = BYTES_PER_PIXEL * 4096 * 1024; // 16MB chunks
 
 /// Byte indices that turn one 4-pixel BGRA block into RGBA, alpha left in place.
+#[cfg(target_arch = "aarch64")]
 #[rustfmt::skip]
 const BGRA_TO_RGBA_SHUFFLE: [u8; 16] = [
   2, 1, 0, 3, // B G R A -> R G B A
@@ -49,22 +50,6 @@ pub fn bgra_to_rgba(src: &[u8], dst: &mut [u8]) -> bool {
   return true;
 }
 
-struct SendPtr<T>(*mut T);
-unsafe impl<T> Send for SendPtr<T> {}
-unsafe impl<T> Sync for SendPtr<T> {}
-impl<T> Copy for SendPtr<T> {}
-impl<T> Clone for SendPtr<T> {
-  fn clone(&self) -> Self { *self }
-}
-
-struct SendConstPtr<T>(*const T);
-unsafe impl<T> Send for SendConstPtr<T> {}
-unsafe impl<T> Sync for SendConstPtr<T> {}
-impl<T> Copy for SendConstPtr<T> {}
-impl<T> Clone for SendConstPtr<T> {
-  fn clone(&self) -> Self { *self }
-}
-
 pub fn bgra_to_rgba_inplace(src: &[u8], dst: &mut [u8], stride: u32, rect: Rect) -> bool {
   // Validate input dimensions
   if rect.x + rect.width > stride {
@@ -96,21 +81,36 @@ pub fn bgra_to_rgba_inplace(src: &[u8], dst: &mut [u8], stride: u32, rect: Rect)
 
 #[inline]
 pub fn bgra_to_rgba_rect(src: &[u8], dst: &mut [u8], image_width: u32, src_rect: Rect) -> bool {
-  // Validate input dimensions
-  if src_rect.x + src_rect.width > image_width {
+  // Validate input dimensions using checked usize arithmetic to prevent u32 wrap-around.
+  let width = image_width as usize;
+  let rx = src_rect.x as usize;
+  let ry = src_rect.y as usize;
+  let rw = src_rect.width as usize;
+  let rh = src_rect.height as usize;
+
+  let Some(right) = rx.checked_add(rw) else {
+    return false;
+  };
+  let Some(bottom) = ry.checked_add(rh) else {
+    return false;
+  };
+  if right > width {
     return false;
   }
-  if src.len() < (image_width * (src_rect.y + src_rect.height)) as usize * BYTES_PER_PIXEL {
+  let Some(src_bytes) = width.checked_mul(bottom).and_then(|p| p.checked_mul(BYTES_PER_PIXEL)) else {
     return false;
-  }
-  if dst.len() < (src_rect.width * src_rect.height) as usize * BYTES_PER_PIXEL {
+  };
+  let Some(dst_bytes) = rw.checked_mul(rh).and_then(|p| p.checked_mul(BYTES_PER_PIXEL)) else {
+    return false;
+  };
+  if src.len() < src_bytes || dst.len() < dst_bytes {
     return false;
   }
 
-  let src_start = (src_rect.y * image_width + src_rect.x) as usize * BYTES_PER_PIXEL;
+  let src_start = (ry * width + rx) * BYTES_PER_PIXEL;
 
   // For large buffers, use parallel processing
-  if src_rect.width * src_rect.height > (CHUNK_SIZE / BYTES_PER_PIXEL) as u32 {
+  if rw * rh > CHUNK_SIZE / BYTES_PER_PIXEL {
     use rayon::prelude::*;
     let chunk_height = (CHUNK_SIZE / (src_rect.width as usize * BYTES_PER_PIXEL)).max(1);
     let chunk_size = chunk_height * src_rect.width as usize * BYTES_PER_PIXEL;
@@ -178,36 +178,46 @@ unsafe fn bgra_to_rgba_chunk(src: &[u8], dst: &mut [u8]) { unsafe {
     30, 29, 28, 31,
   );
 
-  for i in (0..len - len % ALIGN_SIZE).step_by(ALIGN_SIZE) {
-    let bgra = if src_aligned {
-      _mm256_load_si256(src_ptr.add(i) as *const __m256i)
-    } else {
-      _mm256_loadu_si256(src_ptr.add(i) as *const __m256i)
-    };
-
-    let rgba = _mm256_shuffle_epi8(bgra, shuffle);
-
-    // Use non-temporal store for large buffers
-    if len > CHUNK_SIZE {
-      _mm256_stream_si256(dst_ptr.add(i) as *mut __m256i, rgba);
-    } else if dst_aligned {
-      _mm256_store_si256(dst_ptr.add(i) as *mut __m256i, rgba);
-    } else {
-      _mm256_storeu_si256(dst_ptr.add(i) as *mut __m256i, rgba);
+  let simd_end = len - len % ALIGN_SIZE;
+  let use_stream = len > CHUNK_SIZE && dst_aligned;
+  if use_stream {
+    for i in (0..simd_end).step_by(ALIGN_SIZE) {
+      let bgra = if src_aligned {
+        _mm256_load_si256(src_ptr.add(i) as *const __m256i)
+      } else {
+        _mm256_loadu_si256(src_ptr.add(i) as *const __m256i)
+      };
+      _mm256_stream_si256(dst_ptr.add(i) as *mut __m256i, _mm256_shuffle_epi8(bgra, shuffle));
     }
-
-    // Prefetch next chunk if we're not at the end
-    if i + 2 * ALIGN_SIZE <= len {
-      _mm_prefetch(src_ptr.add(i + ALIGN_SIZE) as *const i8, _MM_HINT_T0);
+  } else if dst_aligned {
+    for i in (0..simd_end).step_by(ALIGN_SIZE) {
+      let bgra = if src_aligned {
+        _mm256_load_si256(src_ptr.add(i) as *const __m256i)
+      } else {
+        _mm256_loadu_si256(src_ptr.add(i) as *const __m256i)
+      };
+      _mm256_store_si256(dst_ptr.add(i) as *mut __m256i, _mm256_shuffle_epi8(bgra, shuffle));
+    }
+  } else {
+    for i in (0..simd_end).step_by(ALIGN_SIZE) {
+      let bgra = if src_aligned {
+        _mm256_load_si256(src_ptr.add(i) as *const __m256i)
+      } else {
+        _mm256_loadu_si256(src_ptr.add(i) as *const __m256i)
+      };
+      _mm256_storeu_si256(dst_ptr.add(i) as *mut __m256i, _mm256_shuffle_epi8(bgra, shuffle));
     }
   }
 
   // Handle remaining bytes
-  for i in (len - len % ALIGN_SIZE..len).step_by(BYTES_PER_PIXEL) {
+  for i in (simd_end..len).step_by(BYTES_PER_PIXEL) {
     dst[i] = src[i + 2];
     dst[i + 1] = src[i + 1];
     dst[i + 2] = src[i];
     dst[i + 3] = src[i + 3];
+  }
+  if use_stream {
+    _mm_sfence();
   }
 }}
 
@@ -317,46 +327,37 @@ unsafe fn bgra_to_rgba_rect_chunk(
   let dst_stride = dst_stride_pixels.unwrap_or(src_rect.width) as usize * BYTES_PER_PIXEL;
 
   // Process full SIMD width strips
-  let simd_width = (rect_width / pixels_per_simd) * pixels_per_simd;
+  let simd_bytes = (rect_width / pixels_per_simd) * pixels_per_simd * BYTES_PER_PIXEL;
+  let rect_bytes = rect_width * BYTES_PER_PIXEL;
+  let use_stream = rect_width * rect_height * BYTES_PER_PIXEL > CHUNK_SIZE
+    && (dst_ptr as usize + dst_start) % ALIGN_SIZE == 0
+    && dst_stride % ALIGN_SIZE == 0;
 
   for y in 0..rect_height {
     let src_row = src_start + y * src_stride;
     let dst_row = dst_start + y * dst_stride;
 
-    // Prefetch next row if not at the last row
-    if y + 1 < rect_height {
-      let next_src_row = src_row + src_stride;
-      for x in (0..simd_width * BYTES_PER_PIXEL).step_by(64) {
-        _mm_prefetch(src_ptr.add(next_src_row + x) as *const i8, _MM_HINT_T0);
-      }
-    }
-
     // Process SIMD-width chunks
-    for x in (0..simd_width * BYTES_PER_PIXEL).step_by(ALIGN_SIZE) {
-      let src_offset = src_row + x;
-      let dst_offset = dst_row + x;
-
-      // Prefetch next chunk in current row
-      if x + ALIGN_SIZE < simd_width * BYTES_PER_PIXEL {
-        _mm_prefetch(
-          src_ptr.add(src_offset + ALIGN_SIZE) as *const i8,
-          _MM_HINT_T0,
+    if use_stream {
+      for x in (0..simd_bytes).step_by(ALIGN_SIZE) {
+        let bgra = _mm256_loadu_si256(src_ptr.add(src_row + x) as *const __m256i);
+        _mm256_stream_si256(
+          dst_ptr.add(dst_row + x) as *mut __m256i,
+          _mm256_shuffle_epi8(bgra, shuffle),
         );
       }
-
-      let bgra = _mm256_loadu_si256(src_ptr.add(src_offset) as *const __m256i);
-      let rgba = _mm256_shuffle_epi8(bgra, shuffle);
-
-      // Use non-temporal store for large rectangles
-      if rect_width * rect_height * BYTES_PER_PIXEL > CHUNK_SIZE {
-        _mm256_stream_si256(dst_ptr.add(dst_offset) as *mut __m256i, rgba);
-      } else {
-        _mm256_storeu_si256(dst_ptr.add(dst_offset) as *mut __m256i, rgba);
+    } else {
+      for x in (0..simd_bytes).step_by(ALIGN_SIZE) {
+        let bgra = _mm256_loadu_si256(src_ptr.add(src_row + x) as *const __m256i);
+        _mm256_storeu_si256(
+          dst_ptr.add(dst_row + x) as *mut __m256i,
+          _mm256_shuffle_epi8(bgra, shuffle),
+        );
       }
     }
 
     // Handle remaining pixels in this row
-    for x in (simd_width * BYTES_PER_PIXEL..rect_width * BYTES_PER_PIXEL).step_by(BYTES_PER_PIXEL) {
+    for x in (simd_bytes..rect_bytes).step_by(BYTES_PER_PIXEL) {
       let src_offset = src_row + x;
       let dst_offset = dst_row + x;
 
@@ -365,6 +366,9 @@ unsafe fn bgra_to_rgba_rect_chunk(
       dst[dst_offset + 2] = src[src_offset]; // B
       dst[dst_offset + 3] = src[src_offset + 3]; // A
     }
+  }
+  if use_stream {
+    _mm_sfence();
   }
 }}
 

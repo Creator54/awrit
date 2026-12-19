@@ -7,6 +7,12 @@ export declare class ShmGraphicBuffer {
   get nameBase64(): string
   /** Creates and truncates the shared memory segment to the specified size, filling it with zeros */
   writeEmpty(): void
+  /** Creates a fresh shared memory segment filled with a single RGBA color. */
+  writeSolid(r: number, g: number, b: number, a: number): void
+  /** Writes a tightly-packed RGBA rectangle cropped from a full BGRA image buffer. */
+  writeRect(buffer: Buffer, imageWidth: number, rect: DirtyRect): void
+  /** Writes a full BGRA image buffer using a shared thread-local staging buffer on Linux. */
+  writeFull(buffer: Buffer, imageWidth: number): void
   /** Writes an image buffer to the shared memory at the specified dirty rectangle */
   write(buffer: Buffer, imageWidth: number, dirtyRect?: DirtyRect | undefined | null): void
 }

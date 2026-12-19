@@ -58,6 +58,50 @@ try {
   graphic.writeEmpty();
   assert(fs.existsSync(currentName()), 'empty transfers must also recreate consumed names');
   assert.deepEqual(fs.readFileSync(currentName()), Buffer.alloc(size));
+
+  const packedSize = 2 * 2 * 4;
+  const packed = new ShmGraphicBuffer(packedSize);
+  const prevPackedName = () => {
+    const name = '/dev/shm' + Buffer.from(packed.nameBase64, 'base64').toString();
+    names.add(name);
+    return name;
+  };
+  packed.writeRect(first, width, { x: 1, y: 1, width: 2, height: 2 });
+  const cropped = fs.readFileSync(prevPackedName());
+  assert.deepEqual(
+    cropped,
+    Buffer.concat([
+      original.subarray(5 * 4, 7 * 4),
+      original.subarray(9 * 4, 11 * 4),
+    ]),
+    'writeRect must pack and convert multi-row BGRA->RGBA with proper source stride',
+  );
+  assert.throws(
+    () => packed.writeRect(first, width, { x: 0xffffffff, y: 0, width: 2, height: 2 }),
+    'writeRect must reject overflowing rect coordinates',
+  );
+
+  graphic.writeSolid(10, 20, 30, 255);
+  const solid = fs.readFileSync(currentName());
+  for (let pixel = 0; pixel < width * height; pixel++) {
+    assert.deepEqual(
+      solid.subarray(pixel * 4, pixel * 4 + 4),
+      Buffer.from([10, 20, 30, 255]),
+      'writeSolid must fill every pixel in RGBA order',
+    );
+  }
+  const odd = new ShmGraphicBuffer(5);
+  assert.throws(() => odd.writeSolid(1, 2, 3, 4), 'writeSolid must reject non-multiple-of-4 sizes');
+
+  const fullWrapper = new ShmGraphicBuffer(size);
+  fullWrapper.writeFull(first, width);
+  const fullName = '/dev/shm' + Buffer.from(fullWrapper.nameBase64, 'base64').toString();
+  names.add(fullName);
+  assert.deepEqual(
+    fs.readFileSync(fullName),
+    original,
+    'writeFull must convert full BGRA->RGBA into a fresh segment',
+  );
   console.log('shared-memory transfer reuse passed');
 } finally {
   for (const name of names) if (fs.existsSync(name)) fs.unlinkSync(name);
