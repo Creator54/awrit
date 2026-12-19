@@ -85,7 +85,10 @@ const SHADOW_CSS = `
   box-shadow: 0 0 30px rgba(59, 130, 246, .6), inset 0 0 22px rgba(59, 130, 246, .25); }
 @keyframes awrit-press { 40% { transform: scale(.82); } }
 .burst { position: fixed; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
-  border: 2px solid rgba(37, 99, 235, .9); pointer-events: none; animation: awrit-burst .5s ease-out forwards; }
+  border: 2px solid rgba(59, 130, 246, .95); pointer-events: none; animation: awrit-burst .5s ease-out forwards; }
+.burst::after { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: rgba(96, 165, 250, .9); }
+.trail { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.trail path { fill: none; stroke-width: 1.5; stroke-linecap: round; }
 @keyframes awrit-burst { from { transform: scale(.4); opacity: 1; } to { transform: scale(4.5); opacity: 0; } }
 .chip.pop { animation: awrit-pop .22s cubic-bezier(.3, 1.6, .5, 1); transform-origin: left top; }
 @keyframes awrit-pop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -155,10 +158,10 @@ function cursorCode(target: PreviewTarget, from: Point): string {
     root.append(cursor);
   }
   const chip = cursor.querySelector('.chip');
-  // Near the right edge the chip flips to the cursor's left so it is not clipped.
-  chip.style.cssText = ${Number(target.x)} > window.innerWidth - 300
-    ? 'right:6px;left:auto;top:14px;'
-    : 'left:15px;top:14px;';
+  // Flip chip left near right edge and above cursor near bottom edge so it is not clipped.
+  const hPos = ${Number(target.x)} > window.innerWidth * 0.6 ? 'right:6px;left:auto;' : 'left:15px;';
+  const vPos = ${Number(target.y)} > window.innerHeight - 48 ? 'bottom:8px;top:auto;' : 'top:14px;';
+  chip.style.cssText = hPos + vPos;
   if (chip.textContent !== ${JSON.stringify(target.label)}) {
     chip.textContent = ${JSON.stringify(target.label)};
     chip.classList.remove('pop');
@@ -166,12 +169,75 @@ function cursorCode(target: PreviewTarget, from: Point): string {
     chip.classList.add('pop');
   }
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  cursor.style.transition = 'none';
-  cursor.style.transform = 'translate3d(${Number(from.x)}px, ${Number(from.y)}px, 0)';
+  const fx = ${Number(from.x)}, fy = ${Number(from.y)};
+  const tx = ${Number(target.x)}, ty = ${Number(target.y)};
+  const dx = tx - fx, dy = ty - fy;
+  const dist = Math.hypot(dx, dy);
+  host.__awritMove?.cancel();
+  cursor.style.transition = 'opacity .4s ease';
   cursor.style.opacity = '1';
-  void cursor.offsetWidth;
-  cursor.style.transition = reduce ? 'none' : 'transform .26s cubic-bezier(.22, 1, .36, 1), opacity .4s ease';
-  cursor.style.transform = 'translate3d(${Number(target.x)}px, ${Number(target.y)}px, 0)';
+  if (!reduce && dist > 6 && typeof cursor.animate === 'function') {
+    // Human-like curved arc (quadratic Bezier) with Fitts-law duration on the GPU compositor.
+    const duration = Math.round(Math.min(520, Math.max(180, 140 + Math.sqrt(dist) * 14)));
+    const curve = Math.min(48, dist * 0.14) * ((Math.round(tx + ty) % 2) ? 1 : -1);
+    const nx = -dy / dist, ny = dx / dist;
+    const cx = (fx + tx) / 2 + nx * curve;
+    const cy = (fy + ty) / 2 + ny * curve;
+    const steps = 10;
+    const frames = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const u = 1 - t;
+      const x = u * u * fx + 2 * u * t * cx + t * t * tx;
+      const y = u * u * fy + 2 * u * t * cy + t * t * ty;
+      frames.push({ transform: 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)' });
+    }
+    cursor.style.transform = 'translate3d(${Number(target.x)}px, ${Number(target.y)}px, 0)';
+    host.__awritMove = cursor.animate(frames, {
+      duration,
+      easing: 'cubic-bezier(.22, 1, .36, 1)',
+    });
+    // Subtle fading solid arc shows where the cursor travelled without visual clutter.
+    let trail = root.getElementById('trail');
+    if (trail) trail.remove();
+    const svgNs = 'http://www.w3.org/2000/svg';
+    trail = document.createElementNS(svgNs, 'svg');
+    trail.id = 'trail';
+    trail.setAttribute('class', 'trail');
+    const defs = document.createElementNS(svgNs, 'defs');
+    const grad = document.createElementNS(svgNs, 'linearGradient');
+    grad.id = 'awrit-trail-grad';
+    grad.setAttribute('gradientUnits', 'userSpaceOnUse');
+    grad.setAttribute('x1', fx.toFixed(1));
+    grad.setAttribute('y1', fy.toFixed(1));
+    grad.setAttribute('x2', tx.toFixed(1));
+    grad.setAttribute('y2', ty.toFixed(1));
+    const s0 = document.createElementNS(svgNs, 'stop');
+    s0.setAttribute('offset', '0%');
+    s0.setAttribute('stop-color', 'rgba(96,165,250,0)');
+    const s1 = document.createElementNS(svgNs, 'stop');
+    s1.setAttribute('offset', '100%');
+    s1.setAttribute('stop-color', 'rgba(147,197,253,0.42)');
+    grad.append(s0, s1);
+    defs.append(grad);
+    trail.append(defs);
+    const arc = document.createElementNS(svgNs, 'path');
+    arc.setAttribute('stroke', 'url(#awrit-trail-grad)');
+    arc.setAttribute('d', 'M ' + fx.toFixed(1) + ' ' + fy.toFixed(1) + ' Q ' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + tx.toFixed(1) + ' ' + ty.toFixed(1));
+    trail.append(arc);
+    root.insertBefore(trail, cursor);
+    if (typeof trail.animate === 'function') {
+      trail.animate([{ opacity: 1 }, { opacity: 0 }], { duration: duration + 320, easing: 'ease-out', fill: 'forwards' });
+    }
+    clearTimeout(host.__awritTrailFade);
+    host.__awritTrailFade = setTimeout(() => { trail?.remove(); }, duration + 360);
+  } else {
+    cursor.style.transition = 'none';
+    cursor.style.transform = 'translate3d(${Number(from.x)}px, ${Number(from.y)}px, 0)';
+    void cursor.offsetWidth;
+    cursor.style.transition = reduce ? 'none' : 'transform .22s cubic-bezier(.22, 1, .36, 1), opacity .4s ease';
+    cursor.style.transform = 'translate3d(${Number(target.x)}px, ${Number(target.y)}px, 0)';
+  }
   clearTimeout(host.__awritFade);
   host.__awritFade = setTimeout(() => { cursor.style.opacity = '0'; }, ${AGENT_LINGER_MS + 3000});
 })();`;
@@ -227,7 +293,7 @@ function areaCode(area: PreviewArea, label: string, chipAt: Point): string {
  * quiet for a while. Every tool call refreshes it, so presence means "the agent worked here
  * recently", which is the honest signal - there is no live connection between calls.
  */
-export function markAgentActivity(wc: WebContents, agent?: string): void {
+export function markAgentActivity(wc: WebContents, agent?: string, drawCursor = true): void {
   const before = leases.get(wc);
   const takingOver = !before || before.until <= performance.now();
   if (agent) leases.set(wc, { agent, until: 0 });
@@ -252,13 +318,15 @@ export function markAgentActivity(wc: WebContents, agent?: string): void {
   // A device viewer glows around the phone frame, not the letterbox bars around it.
   const fit = () => {
     const s = document.getElementById('screen');
-    const r = s && s.naturalWidth ? s.getBoundingClientRect() : null;
+    const sw = s && (s.naturalWidth || s.width);
+    const sh = s && (s.naturalHeight || s.height);
+    const r = sw && sh ? s.getBoundingClientRect() : null;
     if (!r || !r.width || !r.height) {
       Object.assign(edge.style, { inset: '', left: '', top: '', width: '', height: '' });
       edge.classList.remove('framed');
       return;
     }
-    const ratio = s.naturalWidth / s.naturalHeight;
+    const ratio = sw / sh;
     const w = Math.min(r.width, r.height * ratio), h = w / ratio;
     Object.assign(edge.style, { inset: 'auto', left: (r.left + (r.width - w) / 2) + 'px',
       top: (r.top + (r.height - h) / 2) + 'px', width: w + 'px', height: h + 'px' });
@@ -270,7 +338,7 @@ export function markAgentActivity(wc: WebContents, agent?: string): void {
   edge.style.opacity = '1';
   clearTimeout(host.__awritEdgeFade);
   host.__awritEdgeFade = setTimeout(() => { edge.style.opacity = '0'; }, ${AGENT_LINGER_MS});
-})();` + (label ? cursorCode({ ...point, label }, point) : ''), true).catch(() => {
+})();` + (drawCursor && label ? cursorCode({ ...point, label }, point) : ''), true).catch(() => {
       // The page may be gone; presence is a courtesy.
     });
   } catch {
@@ -336,7 +404,7 @@ function watchNavigation(wc: WebContents): void {
  * action, and the cursor ignores pointer events, so it never changes what the action hits.
  */
 export async function showActionPreview(wc: WebContents, target: PreviewTarget, ms: number): Promise<void> {
-  markAgentActivity(wc);
+  markAgentActivity(wc, undefined, ms <= 0);
   if (ms <= 0) return;
   const from = lastPoints.get(wc) ?? { x: target.x, y: target.y };
   try {
@@ -375,12 +443,12 @@ export async function showDevicePreview(
   device: { width: number; height: number },
   label: string,
   press: boolean,
-  ms = 120,
+  ms = 220,
 ): Promise<void> {
   const box: ImageBox | null = await wc
     .executeJavaScript(
       `(() => { const i = document.getElementById('screen'); if (!i) return null; const r = i.getBoundingClientRect();
-  return { x: r.left, y: r.top, width: r.width, height: r.height, naturalWidth: i.naturalWidth, naturalHeight: i.naturalHeight }; })()`,
+  return { x: r.left, y: r.top, width: r.width, height: r.height, naturalWidth: i.naturalWidth || i.width || 0, naturalHeight: i.naturalHeight || i.height || 0 }; })()`,
       true,
     )
     .catch(() => null);
@@ -394,14 +462,15 @@ export async function showDevicePreview(
  * address bar is the user's own input and must keep their focus.
  */
 export async function showNavigatePreview(wc: WebContents, url: string, ms: number): Promise<void> {
-  markAgentActivity(wc);
+  markAgentActivity(wc, undefined, ms <= 0);
   if (ms <= 0) return;
   const target = { x: 40, y: 22, label: 'navigate' };
   const from = lastPoints.get(wc) ?? PARK_POINT;
   try {
     const agent = leases.get(wc)?.agent;
-    await wc.executeJavaScript(cursorCode({ ...target, label: agent ? `${agent} · navigate` : 'navigate' }, from), true);
-    await wc.executeJavaScript(`(() => {${hostSetup()}
+    await wc.executeJavaScript(
+      cursorCode({ ...target, label: agent ? `${agent} · navigate` : 'navigate' }, from) +
+        `(() => {${hostSetup()}
   let pill = root.getElementById('urlpill');
   if (!pill) {
     pill = document.createElement('div');
@@ -414,7 +483,9 @@ export async function showNavigatePreview(wc: WebContents, url: string, ms: numb
   pill.style.transform = 'translateY(0)';
   clearTimeout(host.__awritPill);
   host.__awritPill = setTimeout(() => { pill.style.opacity = '0'; pill.style.transform = 'translateY(-8px)'; }, ${ms + 400});
-})();`, true);
+})();`,
+      true,
+    );
     lastPoints.set(wc, { x: target.x, y: target.y });
     await new Promise((resolve) => setTimeout(resolve, ms));
   } catch {
@@ -427,7 +498,7 @@ export async function showNavigatePreview(wc: WebContents, url: string, ms: numb
  * block fades out on its own.
  */
 export async function showAreaPreview(wc: WebContents, area: PreviewArea, label = ''): Promise<void> {
-  markAgentActivity(wc);
+  markAgentActivity(wc, undefined, false);
   try {
     await wc.executeJavaScript(areaCode(area, label, lastPoints.get(wc) ?? PARK_POINT), true);
   } catch {

@@ -31,7 +31,7 @@ test('a device preview maps device pixels onto the #screen frame', async () => {
 
 test('a device preview is a no-op when the screen frame is missing or empty', async () => {
   for (const box of [null, { x: 0, y: 0, width: 0, height: 0, naturalWidth: 1080, naturalHeight: 1920 }]) {
-    const { wc, scripts } = fakePage();
+    const { scripts } = fakePage();
     const wcWithBox = {
       executeJavaScript: async (code: string) =>
         code.includes("getElementById('screen')") ? box : undefined,

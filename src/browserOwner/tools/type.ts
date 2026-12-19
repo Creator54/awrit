@@ -14,7 +14,7 @@ export interface TypeOptions {
   text: string;
   selector?: string;
   ref?: string;
-  /** How long the cursor holds on the field before typing. Defaults to 400 ms. */
+  /** How long the cursor holds on the field before typing. Defaults to 120 ms. */
   previewMs?: number;
 }
 

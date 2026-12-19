@@ -12,7 +12,7 @@ export interface ScrollOptions {
   x?: number;
   y?: number;
   direction?: string;
-  /** How long the cursor holds on the target before scrolling. Defaults to 400 ms. */
+  /** How long the cursor holds on the target before scrolling. Defaults to 120 ms. */
   previewMs?: number;
 }
 

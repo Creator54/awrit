@@ -13,7 +13,7 @@ export interface ClickOptions {
   ref?: string;
   x?: number;
   y?: number;
-  /** How long the cursor holds on the target before the click. Defaults to 400 ms. */
+  /** How long the cursor holds on the target before the click. Defaults to 120 ms. */
   previewMs?: number;
 }
 
