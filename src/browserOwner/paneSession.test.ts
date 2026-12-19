@@ -81,6 +81,31 @@ function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+test('first page calls relayout(true) after becoming active so paints register', async () => {
+  const events: string[] = [];
+  let isActiveAtCreate: boolean | undefined;
+  let isActiveAtRelayout: boolean | undefined;
+  let checkActive: (() => boolean) | undefined;
+  const { session } = harness(events, {
+    createWindow: async (_size, _url, options) => {
+      checkActive = options.isActive;
+      isActiveAtCreate = options.isActive?.();
+      return {
+        ...fakePage(events),
+        relayout: (force?: boolean) => {
+          isActiveAtRelayout = checkActive?.();
+          events.push(`relayout:${Boolean(force)}`);
+        },
+      } as unknown as WindowView;
+    },
+  });
+  await settle();
+  expect(isActiveAtCreate).toBe(false);
+  expect(isActiveAtRelayout).toBe(true);
+  expect(events).toContain('relayout:true');
+  session.close();
+});
+
 test('close destroys the page, input handler and terminal once, in order', async () => {
   const events: string[] = [];
   const { session, agentPanes } = harness(events);

@@ -186,18 +186,20 @@
         android_cmd=""
         is_remote=""
         is_view=""
+        is_help=""
         prev=""
         for arg in "\$@"; do
           case "\$arg" in
             device) android_cmd=1;;
             view) [ "\$prev" = device ] && is_view=1;;
-            -h|--help|--pick) android_cmd=1;;
+            -h|--help) android_cmd=1; is_help=1;;
+            --pick) android_cmd=1;;
             --host|--host=*) is_remote=1;;
           esac
           prev="\$arg"
         done
         if [ -n "\$android_cmd" ]; then
-          if [ -n "\$is_view" ] && [ -z "\$is_remote" ]; then
+          if [ -n "\$is_view" ] && [ -z "\$is_remote" ] && [ -z "\$is_help" ]; then
             : # fall through to the viewer launch
           else
             exec "${pkgs.nodejs}/bin/node" $out/lib/awrit/dist/android-cli.js "\$@"

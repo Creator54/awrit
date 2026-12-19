@@ -36,11 +36,46 @@ async function main(retried = false) {
     process.exitCode = 2;
     return;
   }
-  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+  if (!process.stdin.isTTY || !process.stdout.isTTY || process.env.TERM === 'dumb') {
     // An agent shell has no terminal: open the viewer beside the caller's own Kitty window,
     // not whichever window has focus.
     const launcher = process.env.AWRIT_LAUNCHER;
     if (launcher) {
+      const pendingLaunch = normalizePaneLaunch(
+        process.argv.slice(2),
+        process.env.AWRIT_CALLER_CWD ?? process.cwd(),
+      );
+      let aspectRatio: number | undefined;
+      if (pendingLaunch.android) {
+        aspectRatio = 1080 / 2400;
+        try {
+          const { loadRegistry } = await import('../adb/registry');
+          const target = pendingLaunch.android.target;
+          const devices = loadRegistry().devices;
+          const profile = target
+            ? (devices[target] ??
+              Object.values(devices).find(
+                (dev) => dev.serial === target || dev.name === target,
+              ))
+            : undefined;
+          if (profile?.resolution && profile.resolution.width > 0 && profile.resolution.height > 0) {
+            aspectRatio = profile.resolution.width / profile.resolution.height;
+          }
+        } catch {}
+      }
+      const { launchTuiosSplit, tuiosPaneContext } = await import('../presentation/tuios');
+      const tuios = tuiosPaneContext();
+      if (tuios) {
+        const ratio =
+          aspectRatio !== undefined ? Math.max(20, Math.min(45, Math.round(aspectRatio * 62))) : 50;
+        const receipt = await launchTuiosSplit({
+          context: tuios,
+          ratio,
+          launchSpec: { binary: launcher, argv: process.argv.slice(2) },
+        });
+        process.stdout.write(`${JSON.stringify(receipt)}\n`);
+        return;
+      }
       let sourceWindowId: number | string | undefined = process.env.KITTY_WINDOW_ID;
       let endpoint: string | undefined = process.env.KITTY_LISTEN_ON;
       if (!sourceWindowId || !endpoint) {
@@ -58,28 +93,6 @@ async function main(retried = false) {
         }
       }
       if (sourceWindowId && endpoint) {
-        const pendingLaunch = normalizePaneLaunch(
-          process.argv.slice(2),
-          process.env.AWRIT_CALLER_CWD ?? process.cwd(),
-        );
-        let aspectRatio: number | undefined;
-        if (pendingLaunch.android) {
-          aspectRatio = 720 / 1280;
-          try {
-            const { loadRegistry } = await import('../adb/androidManager');
-            const target = pendingLaunch.android.target;
-            const devices = loadRegistry().devices;
-            const profile = target
-              ? (devices[target] ??
-                Object.values(devices).find(
-                  (dev) => dev.serial === target || dev.name === target,
-                ))
-              : undefined;
-            if (profile?.resolution && profile.resolution.width > 0 && profile.resolution.height > 0) {
-              aspectRatio = profile.resolution.width / profile.resolution.height;
-            }
-          } catch {}
-        }
         const { launchKitty } = await import('../presentation/kitty');
         const receipt = await launchKitty({
           sourceWindowId,
@@ -144,6 +157,11 @@ async function main(retried = false) {
       let earlyExit: string | undefined;
       let lostLock = false;
       let startedAt = 0;
+      if (typeof process.geteuid === 'function' && process.geteuid() === 0) {
+        throw new Error(
+          'Cannot start Awrit browser owner as root (UID 0); Electron requires a non-root user. Run Awrit from a normal user shell (or outside a --map-root-user namespace).',
+        );
+      }
       const startOwner = () => {
         startedAt = Date.now();
         const fd = fs.openSync(log, 'a', 0o600);
@@ -168,12 +186,14 @@ async function main(retried = false) {
       };
       startOwner();
       const deadline = Date.now() + 10000;
+      let pollMs = 5;
       while (!socket && Date.now() < deadline) {
         if (closed) return;
         if (spawnError) throw spawnError;
         // A retiring owner can still hold the lock without serving; start again once it lets go.
         if (lostLock && Date.now() - startedAt > 500) startOwner();
-        await new Promise((resolve) => setTimeout(resolve, 40));
+        await new Promise((resolve) => setTimeout(resolve, pollMs));
+        pollMs = Math.min(40, pollMs + 5);
         try {
           socket = await connect();
         } catch {

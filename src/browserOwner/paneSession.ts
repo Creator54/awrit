@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import type { AdbServerInstance, createAdbControl } from '../adb/adbControl';
-import { getAdbSerialForDevice } from '../adb/androidManager';
+import { getAdbSerialForDevice } from '../adb/registry';
 import { type AndroidTools, createAndroidHttpTools } from '../remote/androidTools';
 import type { createCompanionHtmlFile } from '../presentation/companion';
 import { computeHorizontalFitDelta, resizeKittyWindowHorizontal } from '../presentation/kitty';
@@ -31,6 +31,7 @@ export interface PaneOutput {
 /** The config fields a pane reads while it is attached; reloads apply to live panes. */
 export interface PaneConfig {
   homepage: string;
+  searchEngine?: string;
   profile?: string | null;
   urlBar?: { defaultVisible?: boolean };
   kitty?: { quitOnCtrlC?: boolean };
@@ -116,11 +117,12 @@ export function createPaneSession(deps: PaneSessionDeps) {
       const session = await deps.getProfileSession(request.profile ?? getConfig().profile ?? null);
       if (closed || socket.destroyed) return undefined;
       let page: WindowView | undefined;
-      page = await deps.createWindow(terminal.size, url, {
+      page = await deps.createWindow({ ...terminal.size }, url, {
         session,
         assetDirectory,
         terminal,
         urlBarVisible: getConfig().urlBar?.defaultVisible,
+        searchEngine: getConfig().searchEngine,
         adbMode: Boolean(stream),
         adbSerial,
         adbServerUrl: stream?.url,
@@ -150,6 +152,7 @@ export function createPaneSession(deps: PaneSessionDeps) {
       view = page;
       const pane = agentPanes.get(connectionId);
       if (pane) pane.view = page;
+      // createWindow runs registerPaints before pages.add(page), while isActive() is still false.
       page.relayout(true);
       return page;
     } catch (error) {
@@ -166,6 +169,7 @@ export function createPaneSession(deps: PaneSessionDeps) {
     const pane = agentPanes.get(connectionId);
     if (pane) pane.view = next;
     next.relayout(true);
+    next.focusedContent.focus();
     return true;
   };
   terminal.actions = {
