@@ -19,7 +19,7 @@ function fixture(fail = false) {
     terminal: { size: { width: 100, height: 100 } },
     setImmediate: (fn: () => void) => queued.push(fn),
     destructors: [() => calls.oldFreed++], refreshers: [],
-    updateViewSizes: () => {}, windowOptions: {}, padSize: (size: unknown) => size,
+    updateViewSizes: () => {}, windowOptions: {},
     defaultOutput: { Mode: { pendingUpdate: 2026 } },
     out: { startBatch() {}, setModes() {}, endBatch: () => calls.ended++ },
     registerPaints: () => {

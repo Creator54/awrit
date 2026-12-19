@@ -36,6 +36,9 @@ function paintFixture() {
         this.nameBase64 = `buffer-${counts.allocations}`;
       }
       write() {}
+      writeFull() {}
+      writeSolid() {}
+      writeRect() {}
     },
     getWindowSize: () => ({ cols: 10, rows: 10, width: 10, height: 10 }),
     defaultOutput: { setModes() {}, startBatch() {}, endBatch() {} },

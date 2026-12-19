@@ -18,24 +18,28 @@ export function CSI(strings: TemplateStringsArray, ...args: StringLike[]) {
   return ret;
 }
 
+const GFX_STATUS_RE = /Gi=([^;]+);(OK|ENOENT:(.+))$/;
+export const GFX_START = `${ESC_CODE}_G`;
+export const GFX_END = `${ESC_CODE}\\`;
+
 export function GFX(strings: TemplateStringsArray, ...args: StringLike[]) {
-  let ret = `${ESC_CODE}_G`;
+  let ret = GFX_START;
   for (let n = 0; n < strings.length; n++) {
     ret += strings[n];
     if (n < args.length) ret += args[n];
   }
-  return ret + `${ESC_CODE}\\`;
+  return ret + GFX_END;
 }
 
 export function ParseGFXStatus(str: string) {
   // Match on Gi=<id>;OK or Gi=<id>;ENOENT:<some detailed error msg>
-  const match = str.match(/Gi=([^;]+);(OK|ENOENT:(.+))$/);
+  const match = GFX_STATUS_RE.exec(str);
   if (!match) return null;
 
   return {
     id: match[1],
     ok: match[2] === 'OK',
-    error: match[2].startsWith('ENOENT:') ? match[3] : null,
+    error: match[3] ?? null,
   };
 }
 

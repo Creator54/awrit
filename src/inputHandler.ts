@@ -247,8 +247,6 @@ export function createInputHandler(
 
         const webContents = isToolbarActive ? view.toolbar.webContents : view.focusedContent;
 
-        ensureInputUnlocked(webContents);
-
         // OPTIMIZED FOCUS: Only focus if not already focused
         if (view.focusedContent !== webContents) {
           webContents.focus();
@@ -306,15 +304,16 @@ export function createInputHandler(
 
       case 'focus':
         if (evt.focusGained) {
+          ensureInputUnlocked(view.focusedContent);
           view.focusedContent.focus();
         }
         return true;
 
       case 'mouse': {
-        ensureInputUnlocked(view.focusedContent);
         const mouseEvent = evt.mouseEvent;
         if (!mouseEvent) return false;
         const { kind, button, x, y, modifiers } = mouseEvent;
+        if (kind === 'mouseDown') ensureInputUnlocked(view.focusedContent);
         const electronMods = normalizeModifiers(modifiers);
 
         if (kind === 'mouseDown') {
@@ -418,7 +417,7 @@ export function createInputHandler(
             modifiers: electronMods,
             x: adjustedX,
             y: adjustedY,
-            accelerationRatioY: 0.5,
+            accelerationRatioY: 1,
             hasPreciseScrollingDeltas: false,
             canScroll: true,
           });
@@ -466,7 +465,7 @@ export function createInputHandler(
             modifiers: electronMods,
             x: adjustedX,
             y: adjustedY,
-            accelerationRatioX: 0.5,
+            accelerationRatioX: 1,
             hasPreciseScrollingDeltas: false,
             canScroll: true,
           });

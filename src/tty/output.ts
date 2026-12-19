@@ -68,9 +68,19 @@ export function createTerminalOutput(sink: (data: string) => unknown) {
   }
 
   const modeCache = new Map<string, string>();
+  const pendingUpdateOn = CSI`${MODE}${Mode.pendingUpdate + 'h'}`;
+  const pendingUpdateOff = CSI`${MODE}${Mode.pendingUpdate + 'l'}`;
   let pendingUpdateDepth = 0;
 
   const setModes = (modes: Mode[], enabled: boolean) => {
+    if (modes.length === 1 && modes[0] === Mode.pendingUpdate) {
+      if (enabled) {
+        if (pendingUpdateDepth++ === 0) write(pendingUpdateOn);
+      } else if (pendingUpdateDepth > 0 && --pendingUpdateDepth === 0) {
+        write(pendingUpdateOff);
+      }
+      return;
+    }
     modes = modes.filter(mode => {
       if (mode !== Mode.pendingUpdate) return true;
       if (enabled) return pendingUpdateDepth++ === 0;

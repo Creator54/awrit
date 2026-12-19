@@ -117,6 +117,10 @@ export function registerPaintedContent(
       height: Math.min(size.height, node.deviceLayout.height) };
   }
 
+  function rectsOverlap(a: Rectangle, b: Rectangle) {
+    return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+  }
+
   function drawOverlay() {
     if (!overlay || !overlayBuffer || !overlaySize || overlayFrameNumber === undefined) return;
     overlayFrame?.composite(copyRect(overlaySize, overlay.layout), true);
@@ -158,7 +162,7 @@ export function registerPaintedContent(
     const startedAt = frameTrace.enabled ? frameTrace.now() : 0;
     try {
       overlayBitmap = image.toBitmap();
-      overlayBuffer.write(overlayBitmap, size.width);
+      overlayBuffer.writeFull(overlayBitmap, size.width);
       overlaySize = size;
       // A blank page may not emit a paint after resize. Initialize its slot
       // before uploading the toolbar so frame numbers remain contiguous.
@@ -200,7 +204,7 @@ export function registerPaintedContent(
         setModes([Mode.pendingUpdate], true);
         // The blank fill and the page share a slot; restore the retained page.
         if (lastBitmap) {
-          result.buffer.write(lastBitmap, lastImageSize.width);
+          result.buffer.writeFull(lastBitmap, lastImageSize.width);
           fullFrameLoaded = true;
         }
         contentFrame = containerFrame.loadFrame(frameNumber, result.buffer, lastImageSize);
@@ -257,7 +261,8 @@ export function registerPaintedContent(
       blackBuffer = new ShmGraphicBuffer(bytes);
       blackSize = bytes;
     }
-    blackBuffer.write(Buffer.alloc(bytes).fill(coverPixel(terminal)), size.width);
+    const px = coverPixel(terminal);
+    blackBuffer.writeSolid(px[2], px[1], px[0], px[3]);
     coverFrameNumber ??= frameNumber;
     fullFrameLoaded = false;
     coverFrame = containerFrame.loadFrame(coverFrameNumber, blackBuffer, size);
@@ -302,8 +307,6 @@ export function registerPaintedContent(
     const imageSize = image.getSize();
     if (imageSize.width === 0 || imageSize.height === 0) return;
 
-    if (cacheThumbnail) rememberTabThumbnail(contents, image);
-
     // Content Detection logic for Zero-Latency Swap
     // We count frames even while suppressing so we know when the site is ready.
     if ((w as any).isSuppressingPaint) {
@@ -322,6 +325,7 @@ export function registerPaintedContent(
       lastBitmap = bitmap;
       lastImageSize = imageSize;
       submitFrame();
+      if (cacheThumbnail) rememberTabThumbnail(contents, image);
       return;
     }
 
@@ -342,15 +346,10 @@ export function registerPaintedContent(
       fullFrameLoaded = false;
     }
 
-    const t0 = frameTrace.now();
-    const buffer = image.toBitmap();
-    frameTrace.record('toBitmap', t0);
-    lastBitmap = buffer;
-
     let partial:
-      | { buffer: ShmGraphicBuffer; data: Buffer; size: { width: number; height: number }; rect: Rectangle }
+      | { buffer: ShmGraphicBuffer; srcRect: Rectangle; size: { width: number; height: number }; rect: Rectangle }
       | undefined;
-    if (fullFrameLoaded && !resized && !overlayFrame && buffer.length >= imageBufferSize) {
+    if (fullFrameLoaded && !resized) {
       const contentSize = w.getContentSize?.() ?? [imageSize.width, imageSize.height];
       if (
         contentSize[0] === imageSize.width &&
@@ -368,39 +367,70 @@ export function registerPaintedContent(
         const dy = Math.max(0, dirty.y);
         const dw = Math.min(dirty.x + dirty.width, maxW) - dx;
         const dh = Math.min(dirty.y + dirty.height, maxH) - dy;
-        if (dw > 0 && dh > 0 && dw * dh <= imageSize.width * imageSize.height * 0.6) {
-          const rowBytes = dw * 4;
-          const stride = imageSize.width * 4;
-          const subLen = rowBytes * dh;
-          const subBuf = Buffer.allocUnsafe(subLen);
-          for (let r = 0; r < dh; r++) {
-            const srcStart = (dy + r) * stride + dx * 4;
-            buffer.copy(subBuf, r * rowBytes, srcStart, srcStart + rowBytes);
-          }
+        const rect = {
+          x: layoutNode.deviceLayout.x + dx,
+          y: layoutNode.deviceLayout.y + dy,
+          width: dw,
+          height: dh,
+        };
+        const overlapsOverlay =
+          overlayFrame !== undefined &&
+          overlay !== undefined &&
+          rectsOverlap(rect, overlay.layout.deviceLayout);
+        if (!overlapsOverlay && dw > 0 && dh > 0 && dw * dh <= imageSize.width * imageSize.height * 0.25) {
+          const subLen = dw * dh * 4;
           if (!dirtyBuffer || dirtyBufferSize !== subLen) {
             dirtyBuffer = new ShmGraphicBuffer(subLen);
             dirtyBufferSize = subLen;
           }
           partial = {
             buffer: dirtyBuffer,
-            data: subBuf,
+            srcRect: { x: dx, y: dy, width: dw, height: dh },
             size: { width: dw, height: dh },
-            rect: {
-              x: layoutNode.deviceLayout.x + dx,
-              y: layoutNode.deviceLayout.y + dy,
-              width: dw,
-              height: dh,
-            },
+            rect,
           };
         }
       }
     }
 
+    const t0 = frameTrace.now();
+    let croppedBitmap: Buffer | undefined;
+    let buffer: Buffer | undefined;
+    if (
+      partial &&
+      typeof image.crop === 'function' &&
+      lastBitmap !== undefined &&
+      lastBitmap.length >= imageBufferSize
+    ) {
+      const candidate = image.crop(partial.srcRect).toBitmap();
+      const expected = partial.size.width * partial.size.height * 4;
+      if (candidate.length === expected) {
+        croppedBitmap = candidate;
+        const rowBytes = partial.size.width * 4;
+        const stride = imageSize.width * 4;
+        const { x: dx, y: dy, height: dh } = partial.srcRect;
+        for (let r = 0; r < dh; r++) {
+          croppedBitmap.copy(lastBitmap, (dy + r) * stride + dx * 4, r * rowBytes, (r + 1) * rowBytes);
+        }
+      }
+    }
+    if (!croppedBitmap) {
+      buffer = image.toBitmap();
+      lastBitmap = buffer;
+      if (partial && buffer.length < imageBufferSize) partial = undefined;
+    }
+    frameTrace.record('toBitmap', t0);
+
     const t2 = frameTrace.now();
-    if (partial) {
-      partial.buffer.write(partial.data, partial.size.width);
-    } else if (result.buffer) {
-      result.buffer.write(buffer, imageSize.width);
+    if (partial && croppedBitmap) {
+      partial.buffer.writeFull(croppedBitmap, partial.size.width);
+      if (frameTrace.enabled) frameTrace.upload(croppedBitmap.length, imageBufferSize, 'animated');
+    } else if (partial && buffer) {
+      partial.buffer.writeRect(buffer, imageSize.width, partial.srcRect);
+      if (frameTrace.enabled) frameTrace.upload(partial.size.width * partial.size.height * 4, imageBufferSize, 'animated');
+    } else if (result.buffer && buffer) {
+      result.buffer.writeFull(buffer, imageSize.width);
+      if (frameTrace.enabled) frameTrace.upload(imageBufferSize, imageBufferSize, 'animated');
     }
     frameTrace.record('write', t2);
 
@@ -416,14 +446,15 @@ export function registerPaintedContent(
         fullFrameLoaded = true;
         contentFrame = containerFrame.loadFrame(frameNumber, result.buffer, imageSize);
         contentFrame.composite(copyRect(imageSize, layoutNode));
+        drawOverlay();
       }
-      drawOverlay();
     } finally {
       setModes([Mode.pendingUpdate], false);
       endBatch();
       frameTrace.record('emit', t3);
       frameTrace.record('total', t0);
     }
+    if (cacheThumbnail) rememberTabThumbnail(contents, image);
   }
 
   contents.on('paint', paint);
@@ -434,14 +465,14 @@ export function registerPaintedContent(
     if (lastBitmap && lastImageSize) {
       result.buffer = new ShmGraphicBuffer(lastBitmap.length);
       result.size = lastBitmap.length;
-      result.buffer.write(lastBitmap, lastImageSize.width);
+      result.buffer.writeFull(lastBitmap, lastImageSize.width);
       contentFrame = containerFrame.loadFrame(frameNumber, result.buffer, lastImageSize);
     }
     if (overlay && previous.overlayBitmap && previous.overlaySize) {
       overlaySize = previous.overlaySize;
       overlayBitmap = previous.overlayBitmap;
       overlayBuffer = new ShmGraphicBuffer(overlayBitmap.length);
-      overlayBuffer.write(overlayBitmap, overlaySize.width);
+      overlayBuffer.writeFull(overlayBitmap, overlaySize.width);
       if (!contentFrame) drawCover();
       if (overlayFrameNumber !== undefined)
         overlayFrame = containerFrame.loadFrame(overlayFrameNumber, overlayBuffer, overlaySize);
@@ -488,11 +519,18 @@ export function registerPaintedContentFallback(
       const buffer = result.buffer;
       const imageSize = lastImageSize;
       if (!buffer) return;
-      paintedImage?.free();
-      paintedImage = paintImageForTerminal(buffer, imageSize, {
-        x: coordsFromPx(size.width / size.cols, layoutNode.deviceLayout.x),
-        y: coordsFromPx(size.height / size.rows, layoutNode.deviceLayout.y),
-      }, z !== undefined ? { z } : undefined);
+      startBatch();
+      try {
+        setModes([Mode.pendingUpdate], true);
+        paintedImage?.free();
+        paintedImage = paintImageForTerminal(buffer, imageSize, {
+          x: coordsFromPx(size.width / size.cols, layoutNode.deviceLayout.x),
+          y: coordsFromPx(size.height / size.rows, layoutNode.deviceLayout.y),
+        }, z !== undefined ? { z } : undefined);
+      } finally {
+        setModes([Mode.pendingUpdate], false);
+        endBatch();
+      }
     },
     destroy() {
       destroyed = true;
@@ -512,9 +550,21 @@ export function registerPaintedContentFallback(
   });
 
   async function paint(_: any, dirty: Rectangle, image: NativeImage) {
-    if (!isActive() || destroyed || (terminal?.settings.noPaint ?? options['no-paint'])) return;
+    if (!isActive()) {
+      frameTrace.skip('inactive');
+      return;
+    }
+    if (destroyed) {
+      frameTrace.skip('destroyed');
+      return;
+    }
+    if (terminal?.settings.noPaint ?? options['no-paint']) {
+      frameTrace.skip('noPaint');
+      return;
+    }
     if (terminal && !terminal.canPaint()) {
       missedPaint = true;
+      frameTrace.skip('credit');
       return;
     }
     missedPaint = false;
@@ -532,7 +582,6 @@ export function registerPaintedContentFallback(
 
     const imageBufferSize = imageSize.width * imageSize.height * 4;
 
-    if (cacheThumbnail) rememberTabThumbnail(contents, image);
     lastImageSize = imageSize;
 
     // Recompute cell metrics on every paint so they stay correct after resize
@@ -555,7 +604,7 @@ export function registerPaintedContentFallback(
       const bitmap = image.toBitmap();
       lastBitmap = bitmap;
       const previousName = buffer.nameBase64;
-      buffer.write(bitmap, imageSize.width);
+      buffer.writeFull(bitmap, imageSize.width);
       reuseBuffer = buffer.nameBase64 !== previousName;
 
       setModes([Mode.pendingUpdate], true);
@@ -580,7 +629,10 @@ export function registerPaintedContentFallback(
       );
     }
     if (replace && paintedImage) {
+      if (frameTrace.enabled) frameTrace.dirtyArea(dirty, imageSize);
+      const t0 = frameTrace.now();
       const bitmap = image.toBitmap();
+      frameTrace.record('toBitmap', t0);
 
       // Flash Killer for Fallback mode
       if ((w as any).paintCount < 60) {
@@ -591,6 +643,8 @@ export function registerPaintedContentFallback(
       }
 
       lastBitmap = bitmap;
+      const tWrite = frameTrace.now();
+      let tEmit = tWrite;
       startBatch();
       try {
         setModes([Mode.pendingUpdate], true);
@@ -598,13 +652,15 @@ export function registerPaintedContentFallback(
           let buffer =
             reuseBuffer && result.buffer ? result.buffer : new ShmGraphicBuffer(imageBufferSize);
           const previousName = buffer.nameBase64;
-          buffer.write(bitmap, imageSize.width);
+          buffer.writeFull(bitmap, imageSize.width);
           // Older native builds reuse names that Kitty has already unlinked.
           if (reuseBuffer && buffer.nameBase64 === previousName) {
             reuseBuffer = false;
             buffer = new ShmGraphicBuffer(imageBufferSize);
-            buffer.write(bitmap, imageSize.width);
+            buffer.writeFull(bitmap, imageSize.width);
           }
+          frameTrace.record('write', tWrite);
+          tEmit = frameTrace.now();
           paintedImage = paintedImage.replacePlacement(
             buffer,
             imageSize,
@@ -615,12 +671,18 @@ export function registerPaintedContentFallback(
         } else {
           // Fallback mode replace() writes to buffer and triggers a redraw in terminal
           paintedImage.replace(bitmap);
+          frameTrace.record('write', tWrite);
+          tEmit = frameTrace.now();
         }
       } finally {
+        if (frameTrace.enabled) frameTrace.upload(imageBufferSize, imageBufferSize, 'fallback');
         setModes([Mode.pendingUpdate], false);
         endBatch();
+        frameTrace.record('emit', tEmit);
+        frameTrace.record('total', t0);
       }
     }
+    if (cacheThumbnail) rememberTabThumbnail(contents, image);
   }
 
   contents.on('paint', paint);
@@ -628,7 +690,7 @@ export function registerPaintedContentFallback(
   if (lastBitmap && lastImageSize && isActive() && !(terminal?.settings.noPaint ?? options['no-paint']) && (!terminal || terminal.canPaint())) {
     result.buffer = new ShmGraphicBuffer(lastBitmap.length);
     result.size = lastBitmap.length;
-    result.buffer.write(lastBitmap, lastImageSize.width);
+    result.buffer.writeFull(lastBitmap, lastImageSize.width);
     result.refresh();
   }
   weakPaintedContents_.set(w, result);

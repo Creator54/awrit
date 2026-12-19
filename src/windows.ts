@@ -24,6 +24,12 @@ import type { TerminalContext } from './terminal/context';
 import { RendererRouter } from './ipc/rendererRouter';
 import { ShmGraphicBuffer, type WindowSize } from 'awrit-native-rs';
 import { getAllKeyBindings } from './keybindings';
+import {
+  isStartPageUrl,
+  renderStartPageDataUrl,
+  searchEngineOrigin,
+  writeStartPageFile,
+} from './startPage';
 import { getZoomFactor } from './zoom-state';
 import { setZoomFactor, saveZoomState } from './zoom-state';
 import { setupDragAndDrop } from './dragAndDropSetup';
@@ -162,13 +168,6 @@ function resetForFrameQuirk(webContents: WebContents) {
 
 export type WindowDimensions = { width: number; height: number };
 
-function padSize(size: WindowDimensions): WindowDimensions {
-  return {
-    width: size.width + 3,
-    height: size.height + 3,
-  };
-}
-
 export const managedViews: WindowView[] = [];
 
 /**
@@ -203,6 +202,7 @@ export async function createWindowWithToolbar(
   initialUrl = 'https://github.com/chase/awrit',
   windowOptions: {
     urlBarVisible?: boolean;
+    searchEngine?: string;
     adbMode?: boolean;
     adbSerial?: string;
     onResize?: (size: WindowDimensions) => void;
@@ -275,6 +275,22 @@ export async function createWindowWithToolbar(
       resizable: false,
     };
 
+    const isStartPage = !terminalReview && isStartPageUrl(initialUrl);
+    const activeSession = windowOptions.session ?? (await sessionPromise);
+    if (!terminalReview && typeof activeSession.preconnect === 'function') {
+      try {
+        const origin = isStartPage
+          ? searchEngineOrigin(windowOptions.searchEngine)
+          : (() => {
+              const parsed = new URL(initialUrl);
+              return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.origin : null;
+            })();
+        if (origin) {
+          activeSession.preconnect({ url: origin, numSockets: isStartPage ? 1 : 2 });
+        }
+      } catch {}
+    }
+
     const toolbar = new BrowserWindow({
       ...sharedConstructorOptions,
       ...toolbarNode.computedLayout,
@@ -303,7 +319,7 @@ export async function createWindowWithToolbar(
         : { transparent: false, backgroundColor: terminal?.identity.terminalBackground ?? '#000000' }),
       webPreferences: {
         zoomFactor: 1,
-        session: windowOptions.session ?? (await sessionPromise),
+        session: activeSession,
         sandbox: true,
         offscreen: true,
         nodeIntegration: false,
@@ -600,7 +616,8 @@ export async function createWindowWithToolbar(
         // Content layer (z=0)
         const contentBuffer = new ShmGraphicBuffer(size.width * size.height * 4);
         // Base canvas in the terminal background so uncovered gaps match the split.
-        contentBuffer.write(Buffer.alloc(size.width * size.height * 4).fill(coverPixel(terminal, Boolean(terminalReview))), size.width);
+        const basePixel = coverPixel(terminal, Boolean(terminalReview));
+        contentBuffer.writeSolid(basePixel[2], basePixel[1], basePixel[0], basePixel[3]);
         out.placeCursor({ x: 0, y: 0 });
         const contentFrame = (graphics?.paintInitialFrame ?? paintInitialFrame)(
           contentBuffer,
@@ -642,7 +659,7 @@ export async function createWindowWithToolbar(
       }
     }
 
-    registerPaints(padSize(size));
+    registerPaints(size);
 
     function loadToolbarContent() {
       if (toolbarLoaded) return;
@@ -665,9 +682,36 @@ export async function createWindowWithToolbar(
     });
     await installedExtensionsPromise;
 
+    let startTarget = initialUrl;
+    if (isStartPage) {
+      try {
+        startTarget = writeStartPageFile(
+          getAppDataPath(),
+          windowOptions.searchEngine,
+          terminal?.identity.terminalBackground,
+          terminal?.identity.terminalScheme,
+        );
+      } catch {
+        startTarget = renderStartPageDataUrl(
+          windowOptions.searchEngine,
+          terminal?.identity.terminalBackground,
+          terminal?.identity.terminalScheme,
+        );
+      }
+    }
+    const isLocalBlankOrStart = (url: string) =>
+      url === 'about:blank' || (isStartPage && url === startTarget);
     resetForFrameQuirk(content.webContents);
-    startSuppression();
-    content.webContents.loadURL(terminalReview ? 'about:blank' : initialUrl);
+    if (!isStartPage) startSuppression();
+    else {
+      content.webContents.once('dom-ready', () => {
+        if (!destroyed && !content.isDestroyed() && isActive()) {
+          content.webContents.focus();
+          content.webContents.invalidate();
+        }
+      });
+    }
+    content.webContents.loadURL(terminalReview ? 'about:blank' : startTarget);
 
     // Apply saved zoom for initial URL
     try {
@@ -819,7 +863,7 @@ export async function createWindowWithToolbar(
         }
       }
 
-      startSuppression();
+      if (!isLocalBlankOrStart(url)) startSuppression();
     });
 
     content.webContents.on('did-start-navigation', (_event, url, isInPlace, isMainFrame) => {
@@ -828,7 +872,7 @@ export async function createWindowWithToolbar(
         console_.log(
           `[Navigation] Main frame hard navigation to: ${displayUrl}, ensuring display freeze...`,
         );
-        startSuppression();
+        if (!isLocalBlankOrStart(url)) startSuppression();
 
         // Reset input focus state on navigation
         view.inputFocused = false;
@@ -955,7 +999,7 @@ export async function createWindowWithToolbar(
           try {
             updateViewSizes(this, newSize);
             windowOptions.onResize?.(newSize);
-            registerPaints(padSize(newSize));
+            registerPaints(newSize);
             lastWidth = newSize.width;
             lastHeight = newSize.height;
           } catch (error) {
@@ -982,6 +1026,7 @@ export async function createWindowWithToolbar(
         });
       },
       toggleOmnibox() {
+        if (this.adbMode && !this.omniboxVisible) return;
         this.omniboxVisible = !this.omniboxVisible;
         if (!this.designMode) this.content.webContents.invalidate();
         const sendTabs = () => {
@@ -1025,6 +1070,7 @@ export async function createWindowWithToolbar(
         }
       },
       toggleFind() {
+        if (this.adbMode && !this.findVisible) return;
         this.findVisible = !this.findVisible;
         if (options.dev) console_.log('[UI] toggleFind called, visible:', this.findVisible);
         if (this.findVisible) {
@@ -1221,6 +1267,7 @@ export async function createWindowWithToolbar(
         this.toolbar.webContents.send('toolbar:find-prev');
       },
       toggleForceDark() {
+        if (this.adbMode) return;
         const isDark = nativeTheme.themeSource === 'dark';
         nativeTheme.themeSource = isDark ? 'light' : 'dark';
         console_.log(`[Dark Mode] ${isDark ? 'DISABLED (light)' : 'ENABLED (dark)'}`);

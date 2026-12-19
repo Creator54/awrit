@@ -7,6 +7,7 @@ import type { MediaFrame, Surface } from './protocol';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const PNG_HEADER_END = 24;
+const IMAGE_NUMBER_RE = /(?:^|,)i=(\d+)(?:,|;|$)/;
 // One black pixel at 60% opacity; Kitty scales it over the pane.
 const SHADE_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGCYCQAAngCaQ/N96wAAAABJRU5ErkJggg==',
@@ -33,7 +34,7 @@ export interface RemoteRenderer {
 function validPng(payload: Buffer, width: number, height: number): boolean {
   return (
     payload.length >= PNG_HEADER_END &&
-    payload.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE) &&
+    payload.compare(PNG_SIGNATURE, 0, PNG_SIGNATURE.length, 0, PNG_SIGNATURE.length) === 0 &&
     payload.readUInt32BE(8) === 13 &&
     payload.toString('ascii', 12, 16) === 'IHDR' &&
     payload.readUInt32BE(16) === width &&
@@ -42,7 +43,7 @@ function validPng(payload: Buffer, width: number, height: number): boolean {
 }
 
 function imageNumber(id: string): number | undefined {
-  const match = /(?:^|,)i=(\d+)(?:,|;|$)/.exec(id);
+  const match = IMAGE_NUMBER_RE.exec(id);
   return match ? Number(match[1]) : undefined;
 }
 
@@ -93,6 +94,13 @@ export function createRemoteRenderer(deps: RemoteRendererDeps): RemoteRenderer {
     return file;
   }
 
+  function hasPendingSurface(surface: Surface): boolean {
+    for (const s of pending.values()) {
+      if (s === surface) return true;
+    }
+    return false;
+  }
+
   function render(frame: MediaFrame) {
     if (disposed) return;
     const { meta, payload } = frame;
@@ -102,7 +110,7 @@ export function createRemoteRenderer(deps: RemoteRendererDeps): RemoteRenderer {
       meta.codec !== 'png' ||
       !terminal.canPaint() ||
       !validPng(payload, meta.width, meta.height) ||
-      [...pending.values()].includes(meta.surface);
+      hasPendingSurface(meta.surface);
     if (unpaintable) {
       // The owner sends nothing more for this surface until its credit returns.
       credit(meta.surface);

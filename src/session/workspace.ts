@@ -23,9 +23,7 @@ export function getRuntimeRoot(): string {
 
   if (process.env.XDG_RUNTIME_DIR) {
     const runtimeDir = path.join(process.env.XDG_RUNTIME_DIR, 'awrit');
-    if (!fs.existsSync(runtimeDir)) {
-      fs.mkdirSync(runtimeDir, { recursive: true, mode: 0o700 });
-    }
+    fs.mkdirSync(runtimeDir, { recursive: true, mode: 0o700 });
     try {
       fs.chmodSync(runtimeDir, 0o700);
     } catch {}
@@ -66,9 +64,6 @@ export function initSessionWorkspace(pid: number = process.pid): SessionWorkspac
 
   const root = getRuntimeRoot();
   const sessionsDir = path.join(root, 'sessions');
-  if (!fs.existsSync(sessionsDir)) {
-    fs.mkdirSync(sessionsDir, { recursive: true, mode: 0o700 });
-  }
 
   const token = crypto.randomBytes(4).toString('hex');
   const sessionId = `sess-${pid}-${token}`;

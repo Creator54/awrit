@@ -45,6 +45,18 @@ function paintFixture(noPaint: boolean, freshName = (_write: number) => true) {
         transfers.writes++;
         if (freshName(transfers.writes)) this.nameBase64 = `transfer-${transfers.writes}`;
       }
+      writeFull() {
+        transfers.writes++;
+        if (freshName(transfers.writes)) this.nameBase64 = `transfer-${transfers.writes}`;
+      }
+      writeSolid() {
+        transfers.writes++;
+        if (freshName(transfers.writes)) this.nameBase64 = `transfer-${transfers.writes}`;
+      }
+      writeRect() {
+        transfers.writes++;
+        if (freshName(transfers.writes)) this.nameBase64 = `transfer-${transfers.writes}`;
+      }
     },
     getWindowSize: () => ({ cols: 10, rows: 10, width: 10, height: 10 }),
     defaultOutput: { setModes() {}, startBatch() {}, endBatch() {} },
@@ -257,7 +269,7 @@ test('no-paint skips initial images and listener registration', () => {
   const source = readFileSync(new URL('./windows.ts', import.meta.url), 'utf8');
   const block = source.slice(
     source.indexOf('  function registerPaints('),
-    source.indexOf('  registerPaints(padSize'),
+    source.indexOf('  registerPaints(size);'),
   );
   const javascript = new Bun.Transpiler({ loader: 'ts' }).transformSync(block);
   const destructors = [() => {}];
@@ -420,12 +432,21 @@ test('credit drop triggers catch-up invalidate on next ACK for animated, fallbac
 test('dirty rects upload cropped SHM sub-buffers at 1x scale and fall back on HiDPI mismatch or overlay', async () => {
   const fixture = paintFixture(false);
   fixture.context.layout.deviceLayout = { x: 10, y: 20, width: 10, height: 10 };
-  const written: Array<{ len: number; width: number; firstByte: number }> = [];
+  const written: Array<{ len: number; width: number; firstByte: number; rect?: { x: number; y: number; width: number; height: number } }> = [];
   const BaseShm = fixture.context.ShmGraphicBuffer;
   fixture.context.ShmGraphicBuffer = class extends BaseShm {
     write(buf: Buffer, width: number) {
       written.push({ len: buf.length, width, firstByte: buf[0] ?? -1 });
       super.write(buf, width);
+    }
+    writeFull(buf: Buffer, width: number) {
+      written.push({ len: buf.length, width, firstByte: buf[0] ?? -1 });
+      super.writeFull(buf, width);
+    }
+    writeRect(buf: Buffer, width: number, rect: { x: number; y: number; width: number; height: number }) {
+      const offset = (rect.y * width + rect.x) * 4;
+      written.push({ len: rect.width * rect.height * 4, width: rect.width, firstByte: buf[offset] ?? -1, rect });
+      super.writeRect(buf, width, rect);
     }
   };
   vm.runInContext(
@@ -449,7 +470,7 @@ test('dirty rects upload cropped SHM sub-buffers at 1x scale and fall back on Hi
 
   await paint({}, { x: 2, y: 3, width: 4, height: 2 }, img);
   expect(fixture.transfers.sizes).toEqual([400, 32]);
-  expect(written.at(-1)).toEqual({ len: 32, width: 4, firstByte: 77 });
+  expect(written.at(-1)).toEqual({ len: 32, width: 4, firstByte: 77, rect: { x: 2, y: 3, width: 4, height: 2 } });
   expect(fixture.compositeRects.at(-1)).toEqual({ x: 12, y: 23, width: 4, height: 2 });
 
   fixture.context.window.getContentSize = () => [5, 5];
@@ -462,5 +483,72 @@ test('dirty rects upload cropped SHM sub-buffers at 1x scale and fall back on Hi
   await paint({}, { x: 2, y: 3, width: 4, height: 2 }, img);
   expect(written.at(-1)).toEqual({ len: 400, width: 10, firstByte: 1 });
   expect(fixture.compositeRects.at(-1)).toEqual({ x: 10, y: 20, width: 10, height: 10 });
+});
+
+test('non-overlapping overlay keeps partial dirty-rect upload and skips overlay re-blend', async () => {
+  const fixture = paintFixture(false);
+  fixture.context.layout.deviceLayout = { x: 0, y: 0, width: 10, height: 10 };
+  const overlayLayout = { deviceLayout: { x: 0, y: 0, width: 10, height: 2 } };
+  fixture.context.overlayLayout = overlayLayout;
+  const overlayImg = {
+    getSize: () => ({ width: 10, height: 2 }),
+    toBitmap: () => Buffer.alloc(80),
+  };
+  vm.runInContext(
+    'registerPaintedContent(container, window, layout, undefined, undefined, undefined, {window: overlay, layout: overlayLayout})',
+    fixture.context,
+  );
+  const paint = fixture.handlers.get('paint');
+  if (!paint) throw new Error('Paint listener was not registered');
+
+  await paint({}, { x: 0, y: 0, width: 10, height: 10 }, fixture.image);
+  fixture.overlayHandlers.get('paint')?.({}, {}, overlayImg);
+  const blendsBefore = fixture.composites.length;
+
+  await paint({}, { x: 2, y: 5, width: 4, height: 2 }, fixture.image);
+  expect(fixture.compositeRects.at(-1)).toEqual({ x: 2, y: 5, width: 4, height: 2 });
+  expect(fixture.composites.length).toBe(blendsBefore + 1);
+  expect(fixture.composites.at(-1)).toBe(false);
+});
+
+test('tab thumbnail encoding runs after endBatch completes', async () => {
+  const fixture = paintFixture(false);
+  const order: string[] = [];
+  fixture.context.defaultOutput.endBatch = () => order.push('endBatch');
+  fixture.context.rememberTabThumbnail = () => order.push('thumbnail');
+  vm.runInContext('registerPaintedContent(container, window, layout)', fixture.context);
+  await fixture.handlers.get('paint')?.({}, {}, fixture.image);
+  expect(order).toEqual(['endBatch', 'thumbnail']);
+});
+
+test('partial animated paint uses image.crop().toBitmap() and patches lastBitmap in place', async () => {
+  const fixture = paintFixture(false);
+  let fullCalls = 0;
+  let cropRect: { x: number; y: number; width: number; height: number } | undefined;
+  const full = Buffer.alloc(400, 1);
+  const cropped = Buffer.alloc(4 * 2 * 4, 99);
+  const img = {
+    getSize: () => ({ width: 10, height: 10 }),
+    toBitmap: () => {
+      fullCalls++;
+      return full;
+    },
+    crop: (rect: { x: number; y: number; width: number; height: number }) => {
+      cropRect = rect;
+      return { toBitmap: () => cropped };
+    },
+  };
+  const painted = vm.runInContext('registerPaintedContent(container, window, layout)', fixture.context);
+  const paint = fixture.handlers.get('paint');
+  if (!paint) throw new Error('Paint listener was not registered');
+
+  await paint({}, { x: 0, y: 0, width: 10, height: 10 }, img);
+  expect(fullCalls).toBe(1);
+  await paint({}, { x: 2, y: 3, width: 4, height: 2 }, img);
+  expect(fullCalls).toBe(1);
+  expect(cropRect).toEqual({ x: 2, y: 3, width: 4, height: 2 });
+  const snap = painted.snapshot().bitmap;
+  expect(snap[(3 * 10 + 2) * 4]).toBe(99);
+  expect(snap[0]).toBe(1);
 });
 

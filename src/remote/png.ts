@@ -1,6 +1,7 @@
 import { crc32, deflateSync } from 'node:zlib';
 
 const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const EMPTY = Buffer.alloc(0);
 const COLOR_TYPE_RGB = 2;
 const COLOR_TYPE_RGBA = 6;
 
@@ -23,18 +24,30 @@ export function encodePng(bgra: Uint8Array, width: number, height: number): Buff
   const channels = opaque ? 3 : 4;
   const rowBytes = width * channels;
 
-  // Filter byte 0 (none) per row, then BGRA -> RGBA/RGB.
+  // Filter byte 0 (none) per row, then BGRA -> RGBA/RGB (branch hoisted out of pixel loop).
   const raw = Buffer.allocUnsafeSlow((rowBytes + 1) * height);
   let source = 0;
   let target = 0;
-  for (let y = 0; y < height; y++) {
-    raw[target++] = 0;
-    for (let x = 0; x < width; x++) {
-      raw[target++] = bgra[source + 2];
-      raw[target++] = bgra[source + 1];
-      raw[target++] = bgra[source];
-      if (!opaque) raw[target++] = bgra[source + 3];
-      source += 4;
+  if (opaque) {
+    for (let y = 0; y < height; y++) {
+      raw[target++] = 0;
+      for (let x = 0; x < width; x++) {
+        raw[target++] = bgra[source + 2];
+        raw[target++] = bgra[source + 1];
+        raw[target++] = bgra[source];
+        source += 4;
+      }
+    }
+  } else {
+    for (let y = 0; y < height; y++) {
+      raw[target++] = 0;
+      for (let x = 0; x < width; x++) {
+        raw[target++] = bgra[source + 2];
+        raw[target++] = bgra[source + 1];
+        raw[target++] = bgra[source];
+        raw[target++] = bgra[source + 3];
+        source += 4;
+      }
     }
   }
   const idat = deflateSync(raw, { level: 1 });
@@ -63,6 +76,6 @@ export function encodePng(bgra: Uint8Array, width: number, height: number): Buff
   };
   writeChunk('IHDR', ihdr);
   writeChunk('IDAT', idat);
-  writeChunk('IEND', Buffer.alloc(0));
+  writeChunk('IEND', EMPTY);
   return png;
 }

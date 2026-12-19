@@ -1,4 +1,4 @@
-import { GFX } from './escapeCodes';
+import { GFX, GFX_END, GFX_START } from './escapeCodes';
 import type { Rect, Size } from './graphics';
 import { options } from '../args';
 import { ShmGraphicBuffer } from 'awrit-native-rs';
@@ -30,7 +30,7 @@ export function createTerminalGraphics(
   function shmRgba_(nameBase64: string, size: Size, control: string) {
     // f=32 rgba 32-bit
     // t=s SHM name
-    write(GFX`f=32,t=s${sv_size_(size)},${control};${nameBase64}`);
+    write(`${GFX_START}f=32,t=s,s=${size.width},v=${size.height},${control};${nameBase64}${GFX_END}`);
   }
 
   function pngFile_(pathBase64: string, size: Size, control: string) {
@@ -124,7 +124,7 @@ export function createTerminalGraphics(
     // a=c composite animation frame
     // C=1 replace pixels (src copy)
     write(
-      GFX`a=c${quiet},C=${blend ? 0 : 1},i=${id},r=${sourceFrame},c=${destinationFrame}${rect_(destinationRect)}`,
+      `${GFX_START}a=c${quiet},C=${blend ? 0 : 1},i=${id},r=${sourceFrame},c=${destinationFrame},x=${destinationRect.x},y=${destinationRect.y},w=${destinationRect.width},h=${destinationRect.height}${GFX_END}`,
     );
   }
 
@@ -179,7 +179,7 @@ export function createTerminalGraphics(
       replace: (buffer_) => {
         // A queued transfer owns its segment until Kitty acknowledges consumption.
         if (retain) buffer = new ShmGraphicBuffer(size.width * size.height * 4);
-        buffer.write(buffer_, size.width);
+        buffer.writeFull(buffer_, size.width);
         // freeImage(id);
         placeCursor({ x: position.x.cell, y: position.y.cell });
         retain?.(id, buffer);
