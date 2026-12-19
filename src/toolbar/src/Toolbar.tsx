@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { debounce } from '../../debounce';
 import { LOOPBACK_ADDRESS } from '../../loopback';
+import { resolveSearchEngine, SEARCH_ENGINE_STORAGE_KEY } from '../../searchEngines';
 import { groupShortcuts, type ShortcutBinding } from '../../shortcutReference';
 import { DesignModeOverlay } from './DesignModeOverlay';
 import type { ReviewContext } from './DesignModeOverlay';
@@ -113,14 +114,16 @@ export function Toolbar() {
     setOmniboxVisible(visible);
     setSiteInfoOpen(false);
     if (visible) {
-      // Restore URL to the current page when opening
-      setUrl(lastCommittedUrl());
+      // Restore URL to the current page when opening; clear on local start.html.
+      const committed = lastCommittedUrl();
+      const isLocalStart = committed.startsWith('file://') && /\/start\.html(?:[?#]|$)/.test(committed);
+      setUrl(isLocalStart ? '' : committed);
       setSelectedIndex(-1);
       urlFocusTimer = setTimeout(() => {
         if (!omniboxVisible() || permissionReq()) return;
         inputRef?.focus();
         inputRef?.select();
-      }, 50);
+      }, 0);
     }
   });
   createEffect(() => {
@@ -177,7 +180,7 @@ export function Toolbar() {
         if (!findVisible() || permissionReq()) return;
         findInputRef?.focus();
         findInputRef?.select();
-      }, 50);
+      }, 0);
     }
   });
 
@@ -272,9 +275,14 @@ export function Toolbar() {
       const url = `https://${trimmed}`;
       return { url, title: `Go to ${url}`, isSearch: false };
     }
+    let engineId: string | null = null;
+    try {
+      engineId = localStorage.getItem(SEARCH_ENGINE_STORAGE_KEY);
+    } catch {}
+    const engine = resolveSearchEngine(engineId);
     return {
-      url: `https://www.google.com/search?q=${encodeURIComponent(trimmed)}`,
-      title: `Search Google for "${trimmed}"`,
+      url: engine.template.replace('%s', encodeURIComponent(trimmed)),
+      title: `Search ${engine.label} for "${trimmed}"`,
       isSearch: true,
     };
   };
@@ -359,6 +367,13 @@ export function Toolbar() {
     return suggestions;
   });
 
+  const historyTitleOf = (item: Suggestion) =>
+    item.isSearch
+      ? item.title.replace(/^Search .+ for "/, '').replace(/"$/, '')
+      : item.title.startsWith('Go to ')
+        ? item.title.slice(6)
+        : item.title;
+
   const openSuggestion = (item: Suggestion) => {
     if (item.type === 'tab' && item.tabIndex !== undefined) {
       window.ipc.selectTab(item.tabIndex);
@@ -368,11 +383,7 @@ export function Toolbar() {
       window.ipc.refresh();
     } else {
       window.ipc.navigateTo(item.url);
-      addToHistory(
-        item.isSearch ? item.title.replace('Search Google for "', '').replace('"', '') : item.title,
-        item.url,
-        item.isSearch,
-      );
+      addToHistory(historyTitleOf(item), item.url, item.isSearch);
     }
     window.ipc.toggleUrlBar();
   };
@@ -388,13 +399,7 @@ export function Toolbar() {
           openSuggestion(selected);
         } else if (selected) {
           if (selected.type !== 'action' || selected.url !== lastCommittedUrl()) {
-            addToHistory(
-              selected.isSearch
-                ? selected.title.replace('Search Google for "', '').replace('"', '')
-                : selected.title,
-              selected.url,
-              selected.isSearch,
-            );
+            addToHistory(historyTitleOf(selected), selected.url, selected.isSearch);
           }
           window.ipc.openInNewWindow(selected.url);
         }
@@ -402,13 +407,19 @@ export function Toolbar() {
         return;
       }
       if (selected) openSuggestion(selected);
-    } else if (e.key === 'ArrowDown') {
-      setSelectedIndex((prev) => Math.max(-1, Math.min(prev + 1, suggestions.length - 1)));
-      e.preventDefault();
-    } else if (e.key === 'ArrowUp') {
+    } else if (e.key === 'ArrowDown' || (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'n')) {
       setSelectedIndex((prev) =>
-        suggestions.length ? (prev < 0 ? suggestions.length - 1 : Math.max(prev - 1, 0)) : -1,
+        suggestions.length ? (prev >= suggestions.length - 1 ? 0 : prev + 1) : -1,
       );
+      e.preventDefault();
+    } else if (e.key === 'ArrowUp' || (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p')) {
+      setSelectedIndex((prev) =>
+        suggestions.length ? (prev <= 0 ? suggestions.length - 1 : prev - 1) : -1,
+      );
+      e.preventDefault();
+    } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'u') {
+      setUrl('');
+      setSelectedIndex(-1);
       e.preventDefault();
     } else if (e.key === 'Escape') {
       if (siteInfoOpen()) toggleSiteInfo();
@@ -660,6 +671,23 @@ export function Toolbar() {
                 autocorrect="off"
                 autocapitalize="off"
               />
+              <Show when={url()}>
+                <button
+                  type="button"
+                  class="omnibox-clear-btn"
+                  title="Clear input"
+                  aria-label="Clear address bar"
+                  tabindex={-1}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setUrl('');
+                    setSelectedIndex(-1);
+                    inputRef?.focus();
+                  }}
+                >
+                  <Icon name="clear" class="w-3.5 h-3.5" />
+                </button>
+              </Show>
               <Show when={Math.round(zoom() * 100) !== 100}>
                 <button
                   type="button"
@@ -677,7 +705,9 @@ export function Toolbar() {
               </Show>
             </div>
 
-            <div class="palette-divider" />
+            <Show when={siteInfoOpen() || getSuggestions().length > 0}>
+              <div class="palette-divider" />
+            </Show>
 
             <Show when={siteInfoOpen()}>
               <div
@@ -687,7 +717,7 @@ export function Toolbar() {
                 role="dialog"
                 aria-label="Site information"
               >
-                <div class="site-info-host">{new URL(lastCommittedUrl()).host}</div>
+                <div class="site-info-host">{getHost(lastCommittedUrl())}</div>
                 <div
                   class="site-info-row"
                   classList={{ insecure: connectionOf(lastCommittedUrl()) === 'insecure' }}
@@ -836,10 +866,10 @@ export function Toolbar() {
                     </div>
                     <div class="flex items-center gap-2 overflow-hidden flex-1">
                       <span class="suggestion-title truncate">
-                        {item.title.startsWith('Go to ') ? item.title.slice(6) : item.title}
+                        {formatSuggestionTitle(item.title)}
                       </span>
                       <Show when={!item.isSearch && !item.title.includes(item.url)}>
-                        <span class="suggestion-domain text-[13px] truncate">
+                        <span class="suggestion-domain text-[12px] truncate">
                           — {getDomain(item.url)}
                         </span>
                       </Show>
@@ -1094,9 +1124,22 @@ export function Toolbar() {
   );
 }
 
+function formatSuggestionTitle(title: string): string {
+  const clean = title.startsWith('Go to ') ? title.slice(6) : title;
+  return clean.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+}
+
 function getDomain(urlStr: string): string {
   try {
     return new URL(urlStr).hostname;
+  } catch {
+    return urlStr;
+  }
+}
+
+function getHost(urlStr: string): string {
+  try {
+    return new URL(urlStr).host;
   } catch {
     return urlStr;
   }

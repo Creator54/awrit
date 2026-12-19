@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { LOOPBACK_ADDRESS } from './loopback';
+import { resolveSearchEngine, SEARCH_ENGINE_STORAGE_KEY } from './searchEngines';
 
 test('omnibox keeps Delete for editing and Shift+Delete for history', () => {
   const source = readFileSync(new URL('./toolbar/src/Toolbar.tsx', import.meta.url), 'utf8');
@@ -18,6 +19,8 @@ test('omnibox keeps Delete for editing and Shift+Delete for history', () => {
   let refreshed = false;
   const context = vm.createContext({
     LOOPBACK_ADDRESS,
+    resolveSearchEngine,
+    SEARCH_ENGINE_STORAGE_KEY,
     url: () => input,
     lastCommittedUrl: () => 'https://current.com/',
     history: () => history,
@@ -34,7 +37,7 @@ test('omnibox keeps Delete for editing and Shift+Delete for history', () => {
       effects.push(effect);
       effect();
     },
-    localStorage: { setItem() {} },
+    localStorage: { getItem: () => null, setItem() {} },
     window: {
       ipc: {
         navigateTo: (url: string) => {

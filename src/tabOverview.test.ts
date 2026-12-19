@@ -32,12 +32,12 @@ test('switching pages through another shortcut dismisses the old omnibox', () =>
   const end = owner.indexOf('  terminal.actions =', begin);
   const calls: string[] = [];
   const old = { omniboxVisible: true, toggleOmnibox: () => calls.push('close') };
-  const next = { relayout: () => calls.push('layout') };
+  const next = { relayout: () => calls.push('layout'), focusedContent: { focus: () => calls.push('focus') } };
   const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(
     `${owner.slice(begin, end)} showPage(next);`,
   );
   vm.runInNewContext(code, { view: old, next, agentPanes: new Map(), connectionId: 'test' });
-  expect(calls).toEqual(['close', 'layout']);
+  expect(calls).toEqual(['close', 'layout', 'focus']);
 });
 
 test('tab selection closes the omnibox before switching pages', () => {
