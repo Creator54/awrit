@@ -92,7 +92,7 @@ export function renderStartPageHtml(
   .bar input::placeholder{color:${muted}}
   .bar input:focus{border-color:${borderFocus}}
   .bar kbd{position:absolute;right:12px;padding:2px 6px;border-radius:5px;border:1px solid ${border};background:${kbdBg};color:${muted};font:500 11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;pointer-events:none}
-  .engines{display:flex;flex-wrap:wrap;gap:6px;padding:0 2px}
+  .engines{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:0 2px}
   .engines button{appearance:none;border:1px solid ${border};background:transparent;color:${muted};padding:5px 11px;border-radius:999px;font:500 12px/1.2 ui-sans-serif,system-ui,-apple-system,sans-serif;cursor:pointer;transition:background 100ms ease,color 100ms ease,border-color 100ms ease}
   .engines button:hover{color:${fg};border-color:${borderFocus}}
   .engines button[aria-pressed="true"]{background:${pillActiveBg};color:${pillActiveFg};border-color:${pillActiveBg}}
