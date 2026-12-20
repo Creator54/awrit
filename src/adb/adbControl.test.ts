@@ -1820,6 +1820,9 @@ describe('ADB Control', () => {
         fallback.push(args);
         return { stdout: '', stderr: '' };
       },
+      execFile: (_binary: string, _args: string[], _opts: unknown, cb?: (err: null, out: string) => void) => {
+        cb?.(null, '0\n60000\n');
+      },
       http: {
         createServer(handler: any) {
           const server = Object.assign(new EventEmitter(), {
