@@ -73,6 +73,11 @@ contextBridge.exposeInMainWorld('ipc', {
   },
   getSettings: () => ipcRenderer.invoke('awrit:get-settings'),
   updateSettings: (patch) => ipcRenderer.invoke('awrit:update-settings', patch),
+  onSettingsUpdated: (callback) => {
+    const handler = (_event, settings) => callback(settings);
+    ipcRenderer.on('settings:updated', handler);
+    return () => ipcRenderer.removeListener('settings:updated', handler);
+  },
   toggleFind: () => ipcRenderer.send('toolbar:toggle-find'),
   openInNewWindow: (url) => ipcRenderer.send('toolbar:open-in-new-window', url),
   setZoom: (factor) => ipcRenderer.send('toolbar:set-zoom', factor),

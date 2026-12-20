@@ -33,9 +33,17 @@ export interface DownloadEntry {
 
 export interface AwritSettings {
   searchEngine?: string;
+  homepage?: string;
   modifier: 'alt' | 'ctrl' | 'super';
   designKey: string;
   leaderKey: string;
+  androidKeys: Record<'controls' | 'back' | 'home' | 'rotate' | 'screenshot', string>;
+  bindingRemaps: Record<string, string>;
+}
+
+export interface SettingsUpdateResult {
+  settings: AwritSettings | null;
+  error?: string;
 }
 
 export interface BrowserToolbar {
@@ -134,7 +142,8 @@ export interface BrowserToolbar {
   clearCompletedDownloads: () => Promise<DownloadEntry[]>;
   onDownloadsUpdated: (callback: (list: DownloadEntry[]) => void) => () => void;
   getSettings: () => Promise<AwritSettings>;
-  updateSettings: (patch: Partial<AwritSettings>) => Promise<AwritSettings>;
+  updateSettings: (patch: Partial<AwritSettings>) => Promise<SettingsUpdateResult>;
+  onSettingsUpdated?: (callback: (settings: AwritSettings) => void) => () => void;
   toggleFind: () => void;
   openInNewWindow: (url: string) => void;
   setZoom: (factor: number) => void;

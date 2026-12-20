@@ -1,0 +1,104 @@
+import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { parseDesignKey } from '../designKey';
+
+const source = readFileSync(new URL('./src/Toolbar.tsx', import.meta.url), 'utf8');
+
+test('formatEditableKey round-trips Meta and Space cleanly through parseDesignKey', () => {
+  const start = source.indexOf('function formatEditableKey(');
+  const end = source.indexOf('\n\nfunction formatBytes(', start);
+  const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.slice(start, end));
+  const formatEditableKey = new Function(`${code}; return formatEditableKey;`)() as (
+    binding: string,
+  ) => string;
+
+  expect(formatEditableKey('<M-d>')).toBe('Meta+D');
+  expect(parseDesignKey(formatEditableKey('<M-d>'))).toEqual({ key: '<M-d>' });
+  expect(formatEditableKey('<Space>')).toBe('Space');
+  expect(parseDesignKey(formatEditableKey('<Space>'), { allowSingleKey: true })).toEqual({
+    key: '<Space>',
+  });
+  expect(formatEditableKey('<C-plus>')).toBe('<C-plus>');
+  expect(formatEditableKey('<C-minus>')).toBe('<C-minus>');
+});
+
+test('Android key inputs omit maxLength=1 so typing replaces immediately', () => {
+  const idx = source.indexOf('settings-key-grid');
+  const snippet = source.slice(idx, idx + 450);
+  expect(snippet).toContain('Android');
+  expect(snippet).not.toContain('maxLength={1}');
+});
+
+test('applySettings preserves dirty drafts on live broadcasts and updates forced keys', () => {
+  const fmtStart = source.indexOf('function formatEditableKey(');
+  const fmtEnd = source.indexOf('\n\nfunction formatBytes(', fmtStart);
+  const applyStart = source.indexOf('  const applySettings =');
+  const applyEnd = source.indexOf('\n  const stopDownloadsListener =', applyStart);
+  const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(
+    `${source.slice(fmtStart, fmtEnd)}\n${source.slice(applyStart, applyEnd)}`,
+  );
+
+  let saved: Record<string, unknown> | null = {
+    searchEngine: 'google',
+    homepage: 'https://a.example/',
+    modifier: 'alt',
+    designKey: '<A-d>',
+    leaderKey: '<Space>',
+    androidKeys: { controls: 'c', back: 'b', home: 'o', rotate: 'r', screenshot: 's' },
+    bindingRemaps: {},
+  };
+  let homepage = 'https://dirty.example/';
+  let design = 'Alt+D';
+  let leader = 'Space';
+  let android = { controls: 'c', back: 'b', home: 'o', rotate: 'r', screenshot: 's' };
+  const applySettings = new Function(
+    'settings',
+    'setSettings',
+    'homepageDraft',
+    'setHomepageDraft',
+    'designKeyDraft',
+    'setDesignKeyDraft',
+    'leaderKeyDraft',
+    'setLeaderKeyDraft',
+    'androidDraft',
+    'setAndroidDraft',
+    'ANDROID_FIELDS',
+    'DEFAULT_ANDROID_DRAFT',
+    'SEARCH_ENGINE_STORAGE_KEY',
+    'localStorage',
+    `${code}; return applySettings;`,
+  )(
+    () => saved,
+    (v: Record<string, unknown>) => {
+      saved = v;
+    },
+    () => homepage,
+    (v: string) => {
+      homepage = v;
+    },
+    () => design,
+    (v: string) => {
+      design = v;
+    },
+    () => leader,
+    (v: string) => {
+      leader = v;
+    },
+    () => android,
+    (v: typeof android) => {
+      android = v;
+    },
+    [{ key: 'controls' }, { key: 'back' }, { key: 'home' }, { key: 'rotate' }, { key: 'screenshot' }],
+    { controls: 'c', back: 'b', home: 'o', rotate: 'r', screenshot: 's' },
+    'awrit:searchEngine',
+    { setItem() {} },
+  ) as (next: Record<string, unknown>, force?: boolean | string[]) => void;
+
+  const next = { ...saved, homepage: 'https://b.example/', designKey: '<C-g>' };
+  applySettings(next, false);
+  expect(homepage).toBe('https://dirty.example/');
+  expect(design).toBe('Ctrl+G');
+
+  applySettings(next, ['homepage']);
+  expect(homepage).toBe('https://b.example/');
+});

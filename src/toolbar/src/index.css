@@ -549,5 +549,60 @@ body {
     background: var(--row-hover-bg);
     border-color: var(--accent);
   }
+  .settings-input-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .settings-input {
+    flex: 1;
+    min-width: 0;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--palette-border);
+    border-radius: var(--row-radius);
+    color: var(--text-primary);
+    font-size: 12px;
+    padding: 4px 8px;
+    outline: none;
+  }
+  .settings-input:focus {
+    border-color: var(--accent);
+  }
+  .settings-key-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+    gap: 6px;
+  }
+  .settings-key-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .settings-key-cell input {
+    text-align: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    padding: 3px 4px;
+  }
+  .settings-remap-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-primary);
+  }
+  .settings-remap-row kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .settings-status-bar {
+    flex-shrink: 0;
+    padding: 6px 14px;
+    background: var(--palette-bg);
+    border-top: 1px solid var(--palette-border);
+  }
 
 }

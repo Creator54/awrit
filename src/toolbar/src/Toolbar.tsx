@@ -36,6 +36,37 @@ const PALETTE_COMMANDS: ReadonlyArray<{ id: CommandId; title: string; subtitle: 
   { id: 'settings', title: 'Settings', subtitle: 'Search engine and shortcuts' },
 ];
 
+const ANDROID_FIELDS: ReadonlyArray<{
+  key: keyof AwritSettings['androidKeys'];
+  label: string;
+}> = [
+  { key: 'controls', label: 'Controls' },
+  { key: 'back', label: 'Back' },
+  { key: 'home', label: 'Home' },
+  { key: 'rotate', label: 'Rotate' },
+  { key: 'screenshot', label: 'Shot' },
+];
+
+const DEFAULT_ANDROID_DRAFT: AwritSettings['androidKeys'] = {
+  controls: 'c',
+  back: 'b',
+  home: 'o',
+  rotate: 'r',
+  screenshot: 's',
+};
+
+function formatEditableKey(binding: string): string {
+  if (binding === '<Space>' || binding === ' ') return 'Space';
+  if (!binding.startsWith('<') || !binding.endsWith('>')) return binding;
+  const parts = binding.slice(1, -1).split('-');
+  const last = parts.pop() ?? '';
+  if (last === 'plus' || last === 'minus') return binding;
+  const mods: Record<string, string> = { C: 'Ctrl', A: 'Alt', S: 'Shift', M: 'Meta' };
+  return [...parts.map((m) => mods[m] ?? m), last.length === 1 ? last.toUpperCase() : last].join(
+    '+',
+  );
+}
+
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
   if (bytes < 1024) return `${bytes} B`;
@@ -94,7 +125,49 @@ export function Toolbar() {
   const [downloadError, setDownloadError] = createSignal('');
   const [settings, setSettings] = createSignal<AwritSettings | null>(null);
   const [settingsSaved, setSettingsSaved] = createSignal('');
+  const [settingsError, setSettingsError] = createSignal('');
+  const [homepageDraft, setHomepageDraft] = createSignal('');
+  const [designKeyDraft, setDesignKeyDraft] = createSignal('Alt+D');
+  const [leaderKeyDraft, setLeaderKeyDraft] = createSignal('Space');
+  const [androidDraft, setAndroidDraft] = createSignal<AwritSettings['androidKeys']>({
+    ...DEFAULT_ANDROID_DRAFT,
+  });
+  const [remapOrigDraft, setRemapOrigDraft] = createSignal('');
+  const [remapNewDraft, setRemapNewDraft] = createSignal('');
+  const applySettings = (next: AwritSettings, force: boolean | readonly string[] = false) => {
+    const prev = settings();
+    const shouldSync = (key: string, draft: string, prevValue: string) =>
+      force === true || (Array.isArray(force) && force.includes(key)) || !prev || draft === prevValue;
+    const prevHomepage = prev?.homepage ?? '';
+    const prevDesign = prev ? formatEditableKey(prev.designKey) : 'Alt+D';
+    const prevLeader = prev ? formatEditableKey(prev.leaderKey) : 'Space';
+    const prevAndroid = { ...DEFAULT_ANDROID_DRAFT, ...(prev?.androidKeys ?? {}) };
+    setSettings(next);
+    if (shouldSync('homepage', homepageDraft(), prevHomepage)) {
+      setHomepageDraft(next.homepage ?? '');
+    }
+    if (shouldSync('designKey', designKeyDraft(), prevDesign)) {
+      setDesignKeyDraft(formatEditableKey(next.designKey));
+    }
+    if (shouldSync('leaderKey', leaderKeyDraft(), prevLeader)) {
+      setLeaderKeyDraft(formatEditableKey(next.leaderKey));
+    }
+    if (
+      force === true ||
+      (Array.isArray(force) && force.includes('androidKeys')) ||
+      !prev ||
+      ANDROID_FIELDS.every(({ key }) => androidDraft()[key] === prevAndroid[key])
+    ) {
+      setAndroidDraft({ ...DEFAULT_ANDROID_DRAFT, ...(next.androidKeys ?? {}) });
+    }
+    if (next.searchEngine) {
+      try {
+        localStorage.setItem(SEARCH_ENGINE_STORAGE_KEY, next.searchEngine);
+      } catch {}
+    }
+  };
   const stopDownloadsListener = window.ipc.onDownloadsUpdated?.((list) => setDownloads(list));
+  const stopSettingsListener = window.ipc.onSettingsUpdated?.((next) => applySettings(next, false));
   const stopReopenListener = window.ipc.onReopenResult?.((ok) => {
     if (ok) {
       setReopenStatus('');
@@ -105,6 +178,7 @@ export function Toolbar() {
   });
   onCleanup(() => {
     stopDownloadsListener?.();
+    stopSettingsListener?.();
     stopReopenListener?.();
   });
   const reopenShortcutLabel = createMemo(() => {
@@ -119,18 +193,45 @@ export function Toolbar() {
       .catch(() => setDownloadError('Could not load downloads'));
   };
   const refreshSettings = () => {
+    setSettingsError('');
     window.ipc
       .getSettings?.()
       .then((next) => {
-        if (!next) return;
-        setSettings(next);
-        if (next.searchEngine) {
-          try {
-            localStorage.setItem(SEARCH_ENGINE_STORAGE_KEY, next.searchEngine);
-          } catch {}
-        }
+        if (next) applySettings(next, true);
       })
-      .catch(() => setSettingsSaved('Could not load settings'));
+      .catch(() => setSettingsError('Could not load settings'));
+  };
+  const submitRemap = () => {
+    const orig = remapOrigDraft().trim();
+    const repl = remapNewDraft().trim();
+    if (!orig || !repl) {
+      setSettingsError('Enter original and new shortcut bindings.');
+      return;
+    }
+    void updateSetting({
+      bindingRemaps: { ...(settings()?.bindingRemaps ?? {}), [orig]: repl },
+    }).then(() => {
+      if (!settingsError()) {
+        setRemapOrigDraft('');
+        setRemapNewDraft('');
+      }
+    });
+  };
+  const handleSettingsInputKeyDown = (e: KeyboardEvent, onSave: () => void) => {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      onSave();
+      return;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      inputRef?.focus();
+      return;
+    }
+    e.stopPropagation();
   };
   const clearFinishedDownloads = () => {
     setDownloadError('');
@@ -573,23 +674,19 @@ export function Toolbar() {
 
   const updateSetting = async (patch: Partial<AwritSettings>) => {
     if (!window.ipc.updateSettings) return;
+    setSettingsError('');
+    setSettingsSaved('');
     try {
-      const next = await window.ipc.updateSettings(patch);
-      setSettings(next);
-      if (patch.searchEngine) {
-        try {
-          localStorage.setItem(SEARCH_ENGINE_STORAGE_KEY, patch.searchEngine);
-        } catch {}
+      const result = await window.ipc.updateSettings(patch);
+      if (result?.error) {
+        if (result.settings) setSettings(result.settings);
+        setSettingsError(result.error);
+        return;
       }
-      setSettingsSaved(
-        patch.searchEngine
-          ? 'Saved · synced to start page'
-          : patch.modifier
-            ? 'Saved · applies to new panes'
-            : 'Saved',
-      );
+      if (result?.settings) applySettings(result.settings, Object.keys(patch));
+      setSettingsSaved(patch.searchEngine ? 'Saved · synced live' : 'Saved · applied live');
     } catch {
-      setSettingsSaved('Save failed');
+      setSettingsError('Save failed');
     }
   };
 
@@ -598,6 +695,7 @@ export function Toolbar() {
     setPaletteView(next);
     setReopenStatus('');
     setSettingsSaved('');
+    setSettingsError('');
     setDownloadError('');
     setHistoryIndex(0);
     setDownloadIndex(0);
@@ -1411,14 +1509,7 @@ export function Toolbar() {
                 }}
               >
                 <div class="settings-group">
-                  <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-                    <span class="settings-label">Search engine</span>
-                    <Show when={settingsSaved()}>
-                      <span class="palette-row-sub" role="status">
-                        {settingsSaved()}
-                      </span>
-                    </Show>
-                  </div>
+                  <div class="settings-label">Search engine</div>
                   <div class="settings-pills">
                     <For each={SEARCH_ENGINES}>
                       {(engine) => {
@@ -1448,7 +1539,42 @@ export function Toolbar() {
                   </div>
                 </div>
                 <div class="settings-group">
-                  <div class="settings-label">Shortcut modifier (applies to new panes)</div>
+                  <div class="settings-label">Homepage</div>
+                  <div class="settings-input-row">
+                    <input
+                      type="text"
+                      class="settings-input"
+                      aria-label="Homepage URL"
+                      placeholder="awrit://start"
+                      value={homepageDraft()}
+                      onInput={(e) => setHomepageDraft(e.currentTarget.value)}
+                      onKeyDown={(e) =>
+                        handleSettingsInputKeyDown(e, () =>
+                          updateSetting({ homepage: homepageDraft().trim() || '' }),
+                        )
+                      }
+                      spellcheck={false}
+                    />
+                    <button
+                      type="button"
+                      class="settings-pill"
+                      onClick={() => updateSetting({ homepage: homepageDraft().trim() || '' })}
+                    >
+                      Save
+                    </button>
+                    <Show when={settings()?.homepage}>
+                      <button
+                        type="button"
+                        class="settings-pill"
+                        onClick={() => updateSetting({ homepage: '' })}
+                      >
+                        Reset
+                      </button>
+                    </Show>
+                  </div>
+                </div>
+                <div class="settings-group">
+                  <div class="settings-label">Shortcut modifier</div>
                   <div class="settings-pills">
                     <For each={(['alt', 'ctrl', 'super'] as const)}>
                       {(mod) => (
@@ -1467,10 +1593,160 @@ export function Toolbar() {
                 </div>
                 <div class="settings-group">
                   <div class="settings-label">Keys</div>
-                  <div class="palette-row-sub">
-                    Feedback: {shortcutKeyText(settings()?.designKey ?? '<A-d>')} · Leader:{' '}
-                    {shortcutKeyText(settings()?.leaderKey ?? '<Space>')}
+                  <div class="settings-input-row">
+                    <span class="palette-row-sub w-20 shrink-0">Feedback</span>
+                    <input
+                      type="text"
+                      class="settings-input"
+                      aria-label="Feedback key"
+                      value={designKeyDraft()}
+                      onInput={(e) => setDesignKeyDraft(e.currentTarget.value)}
+                      onKeyDown={(e) =>
+                        handleSettingsInputKeyDown(e, () =>
+                          updateSetting({ designKey: designKeyDraft() }),
+                        )
+                      }
+                      spellcheck={false}
+                    />
+                    <button
+                      type="button"
+                      class="settings-pill"
+                      onClick={() => updateSetting({ designKey: designKeyDraft() })}
+                    >
+                      Save
+                    </button>
                   </div>
+                  <div class="settings-input-row">
+                    <span class="palette-row-sub w-20 shrink-0">Leader</span>
+                    <input
+                      type="text"
+                      class="settings-input"
+                      aria-label="Leader key"
+                      value={leaderKeyDraft()}
+                      onInput={(e) => setLeaderKeyDraft(e.currentTarget.value)}
+                      onKeyDown={(e) =>
+                        handleSettingsInputKeyDown(e, () =>
+                          updateSetting({ leaderKey: leaderKeyDraft() }),
+                        )
+                      }
+                      spellcheck={false}
+                    />
+                    <button
+                      type="button"
+                      class="settings-pill"
+                      onClick={() => updateSetting({ leaderKey: leaderKeyDraft() })}
+                    >
+                      Save
+                    </button>
+                  </div>
+                  <Show
+                    when={
+                      !leaderKeyDraft().includes('+') &&
+                      !/^F([1-9]|1[0-2])$/i.test(leaderKeyDraft().trim())
+                    }
+                  >
+                    <div class="palette-row-sub">
+                      Android view requires a modifier or F-key.
+                    </div>
+                  </Show>
+                </div>
+                <div class="settings-group">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="settings-label">Android keys</span>
+                    <button
+                      type="button"
+                      class="palette-link-btn"
+                      onClick={() => updateSetting({ androidKeys: androidDraft() })}
+                    >
+                      Save
+                    </button>
+                  </div>
+                  <div class="settings-key-grid">
+                    <For each={ANDROID_FIELDS}>
+                      {({ key, label }) => (
+                        <label class="settings-key-cell">
+                          <span>{label}</span>
+                          <input
+                            type="text"
+                            class="settings-input"
+                            aria-label={`Android ${label} key`}
+                            value={androidDraft()[key]}
+                            onInput={(e) => {
+                              const nextChar = e.currentTarget.value.slice(-1);
+                              setAndroidDraft((prev) => ({ ...prev, [key]: nextChar }));
+                              e.currentTarget.value = nextChar;
+                            }}
+                            onKeyDown={(e) =>
+                              handleSettingsInputKeyDown(e, () =>
+                                updateSetting({ androidKeys: androidDraft() }),
+                              )
+                            }
+                            spellcheck={false}
+                          />
+                        </label>
+                      )}
+                    </For>
+                  </div>
+                </div>
+                <div class="settings-group">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="settings-label">Key remaps</span>
+                    <Show when={Object.keys(settings()?.bindingRemaps ?? {}).length > 0}>
+                      <button
+                        type="button"
+                        class="palette-link-btn"
+                        onClick={() => updateSetting({ bindingRemaps: {} })}
+                      >
+                        Reset all
+                      </button>
+                    </Show>
+                  </div>
+                  <div class="settings-input-row">
+                    <input
+                      type="text"
+                      class="settings-input"
+                      aria-label="Original shortcut"
+                      placeholder="<C-r>"
+                      value={remapOrigDraft()}
+                      onInput={(e) => setRemapOrigDraft(e.currentTarget.value)}
+                      onKeyDown={(e) => handleSettingsInputKeyDown(e, submitRemap)}
+                      spellcheck={false}
+                    />
+                    <span class="palette-row-sub">→</span>
+                    <input
+                      type="text"
+                      class="settings-input"
+                      aria-label="New shortcut"
+                      placeholder="<A-F9>"
+                      value={remapNewDraft()}
+                      onInput={(e) => setRemapNewDraft(e.currentTarget.value)}
+                      onKeyDown={(e) => handleSettingsInputKeyDown(e, submitRemap)}
+                      spellcheck={false}
+                    />
+                    <button type="button" class="settings-pill" onClick={submitRemap}>
+                      Add
+                    </button>
+                  </div>
+                  <For each={Object.entries(settings()?.bindingRemaps ?? {})}>
+                    {([orig, repl]) => (
+                      <div class="settings-remap-row">
+                        <span>
+                          <kbd>{shortcutKeyText(orig)}</kbd> → <kbd>{shortcutKeyText(repl)}</kbd>
+                        </span>
+                        <button
+                          type="button"
+                          class="palette-row-action"
+                          onClick={() => {
+                            const next = { ...(settings()?.bindingRemaps ?? {}) };
+                            delete next[orig];
+                            void updateSetting({ bindingRemaps: next });
+                          }}
+                        >
+                          Reset
+                        </button>
+                      </div>
+                    )}
+                  </For>
                 </div>
                 <div class="settings-group">
                   <div class="settings-label">Data</div>
@@ -1488,6 +1764,13 @@ export function Toolbar() {
                   </div>
                 </div>
               </div>
+              <Show when={settingsError() || settingsSaved()}>
+                <div class="settings-status-bar">
+                  <Show when={settingsError()} fallback={<span class="palette-row-sub" role="status">{settingsSaved()}</span>}>
+                    <span class="download-error" role="alert">{settingsError()}</span>
+                  </Show>
+                </div>
+              </Show>
             </Show>
 
             {/* Suggestions Dropdown */}
