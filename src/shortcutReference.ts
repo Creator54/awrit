@@ -56,7 +56,22 @@ const actions: Record<string, [(typeof groups)[number], string]> = {
 
 export function shortcutKeyText(binding: string): string {
   const modifiers: Record<string, string> = { C: 'Ctrl', A: 'Alt', S: 'Shift', M: 'Super/Cmd' };
-  const named: Record<string, string> = { minus: '−', plus: '+', Esc: 'Escape', Space: 'Space' };
+  const named: Record<string, string> = {
+    minus: '−',
+    plus: '+',
+    Esc: 'Escape',
+    Space: 'Space',
+    left: 'Left',
+    right: 'Right',
+    up: 'Up',
+    down: 'Down',
+    home: 'Home',
+    end: 'End',
+    backspace: 'Backspace',
+    delete: 'Delete',
+    pageup: 'PageUp',
+    pagedown: 'PageDown',
+  };
   return [...binding.matchAll(/<([^>]+)>|(.)/g)]
     .map(([, chord, plain]) => {
       if (!chord) return plain === ' ' ? 'Space' : /^[A-Z]$/.test(plain) ? `Shift+${plain}` : plain;

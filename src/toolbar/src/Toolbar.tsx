@@ -55,6 +55,12 @@ const DEFAULT_ANDROID_DRAFT: AwritSettings['androidKeys'] = {
   screenshot: 's',
 };
 
+function isUnsupportedBindingKey(e: KeyboardEvent, hasMod: boolean, key = e.key): boolean {
+  if (key === '<' || key === '>') return true;
+  if (!hasMod) return false;
+  return key === '-' || (e.code === 'Minus' && (key === '–' || key === '—'));
+}
+
 function captureKeyEvent(e: KeyboardEvent): { display: string; binding: string } | null {
   if (e.isComposing || e.keyCode === 229) return null;
   if (['Control', 'Alt', 'Shift', 'Meta', 'Tab', 'Escape', 'Enter'].includes(e.key)) return null;
@@ -84,14 +90,13 @@ function captureKeyEvent(e: KeyboardEvent): { display: string; binding: string }
         }
       : { display: fk, binding: `<${fk}>` };
   }
-  if (/^Key[A-Z]$/.test(code) && !/^[\x20-\x7e]$/.test(key)) key = code.slice(3).toLowerCase();
-  else if (/^Digit[0-9]$/.test(code) && !/^[\x20-\x7e]$/.test(key)) key = code.slice(5);
+  if (/^Key[A-Z]$/.test(code) && key.length === 1 && !/^[\x20-\x7e]$/.test(key))
+    key = code.slice(3).toLowerCase();
+  else if (/^Digit[0-9]$/.test(code) && key.length === 1 && !/^[\x20-\x7e]$/.test(key))
+    key = code.slice(5);
   else if (key.length !== 1) return null;
-  if (active.length > 0 && (key === '-' || key === '<' || key === '>')) return null;
-  if (active.length === 0) {
-    if (key === '<' || key === '>') return null;
-    return { display: key, binding: key };
-  }
+  if (isUnsupportedBindingKey(e, active.length > 0, key)) return null;
+  if (active.length === 0) return { display: key, binding: key };
   return {
     display: [...active.map((m) => m[1]), key.toUpperCase()].join('+'),
     binding: `<${[...active.map((m) => m[2]), key.toLowerCase()].join('-')}>`,
@@ -180,14 +185,17 @@ export function Toolbar() {
   const [remapNewBinding, setRemapNewBinding] = createSignal('');
   const [confirmClear, setConfirmClear] = createSignal<'history' | 'downloads' | null>(null);
   let confirmClearTimer: ReturnType<typeof setTimeout> | undefined;
+  let confirmClearArmedAt = 0;
   onCleanup(() => clearTimeout(confirmClearTimer));
   const requestConfirmClear = (target: 'history' | 'downloads', action: () => void) => {
     if (confirmClear() === target) {
+      if (Date.now() - confirmClearArmedAt < 250) return;
       clearTimeout(confirmClearTimer);
       setConfirmClear(null);
       action();
       return;
     }
+    confirmClearArmedAt = Date.now();
     setConfirmClear(target);
     clearTimeout(confirmClearTimer);
     confirmClearTimer = setTimeout(() => setConfirmClear(null), 3000);
@@ -257,14 +265,23 @@ export function Toolbar() {
       .then(setDownloads)
       .catch(() => setDownloadError('Could not load downloads'));
   };
+  let settingsReqSeq = 0;
+  let settingsAppliedSeq = 0;
   const refreshSettings = () => {
+    const seq = ++settingsReqSeq;
     setSettingsError('');
     window.ipc
       .getSettings?.()
       .then((next) => {
-        if (next) applySettings(next, true);
+        if (seq !== settingsReqSeq) return;
+        if (next) {
+          settingsAppliedSeq = seq;
+          applySettings(next, true);
+        }
       })
-      .catch(() => setSettingsError('Could not load settings'));
+      .catch(() => {
+        if (seq === settingsReqSeq) setSettingsError('Could not load settings');
+      });
   };
   const submitRemap = async () => {
     const orig = remapOrigDraft().trim();
@@ -296,7 +313,15 @@ export function Toolbar() {
       return;
     }
     const cap = captureKeyEvent(e);
-    if (!cap) return;
+    if (!cap) {
+      const hasMod = e.ctrlKey || e.altKey || e.shiftKey || e.metaKey;
+      if (isUnsupportedBindingKey(e, hasMod)) {
+        e.preventDefault();
+        e.stopPropagation();
+        setSettingsError('Keys -, < and > cannot be bound here.');
+      }
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
     onCaptured(cap);
@@ -642,13 +667,7 @@ export function Toolbar() {
 
   const runPaletteCommand = (cmd: CommandId) => {
     if (cmd === 'history' || cmd === 'downloads' || cmd === 'settings') {
-      setPaletteView(cmd);
-      setPanelQuery('');
-      setSettingsSaved('');
-      setDownloadError('');
-      setSelectedIndex(-1);
-      if (cmd === 'downloads') refreshDownloads();
-      if (cmd === 'settings') refreshSettings();
+      switchPaletteView(cmd);
       return;
     }
     if (cmd === 'reopen') {
@@ -779,7 +798,6 @@ export function Toolbar() {
     if (paletteView() === 'settings') setSettingsSaved('History cleared');
   };
 
-  let settingsReqSeq = 0;
   const updateSetting = async (patch: Partial<AwritSettings>): Promise<boolean> => {
     if (!window.ipc.updateSettings) return false;
     const seq = ++settingsReqSeq;
@@ -787,14 +805,19 @@ export function Toolbar() {
     setSettingsSaved('');
     try {
       const result = await window.ipc.updateSettings(patch);
-      if (seq !== settingsReqSeq) return !result?.error;
       if (result?.error) {
-        if (result.settings) setSettings(result.settings);
+        if (seq !== settingsReqSeq) return false;
+        if (result.settings && seq > settingsAppliedSeq) setSettings(result.settings);
         setSettingsError(result.error);
         return false;
       }
-      if (result?.settings) applySettings(result.settings, Object.keys(patch));
-      setSettingsSaved(patch.searchEngine ? 'Saved · synced live' : 'Saved · applied live');
+      if (result?.settings && seq >= settingsAppliedSeq) {
+        settingsAppliedSeq = seq;
+        applySettings(result.settings, Object.keys(patch));
+      }
+      if (seq === settingsReqSeq) {
+        setSettingsSaved(patch.searchEngine ? 'Saved · synced live' : 'Saved · applied live');
+      }
       return true;
     } catch {
       if (seq === settingsReqSeq) setSettingsError('Save failed');
@@ -1373,8 +1396,8 @@ export function Toolbar() {
                     </div>
                   )}
                 </Show>
-                <div class="site-info-row">
-                  <Show when={(siteInfo()?.cookies ?? 0) > 0}>
+                <Show when={(siteInfo()?.cookies ?? 0) > 0}>
+                  <div class="site-info-row">
                     <span>Cookies: {siteInfo()?.cookies}</span>
                     <button
                       type="button"
@@ -1394,8 +1417,8 @@ export function Toolbar() {
                     >
                       Clear
                     </button>
-                  </Show>
-                </div>
+                  </div>
+                </Show>
                 <Show when={cookieError()}><div class="site-info-row" role="alert">{cookieError()}</div></Show>
                 <For each={Object.entries(PERMISSION_LABELS)}>
                   {([key, label]) => (
@@ -1891,6 +1914,7 @@ export function Toolbar() {
                         handleKeyCapture(
                           e,
                           (cap) => {
+                            setSettingsError('');
                             setRemapNewDraft(cap.display);
                             setRemapNewBinding(cap.binding);
                           },
@@ -1909,16 +1933,6 @@ export function Toolbar() {
                     >
                       Add
                     </button>
-                    <Show when={Object.keys(settings()?.bindingRemaps ?? {}).length > 0}>
-                      <button
-                        type="button"
-                        class="settings-link"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => updateSetting({ bindingRemaps: {} })}
-                      >
-                        Reset all
-                      </button>
-                    </Show>
                   </div>
                 </div>
                 <Show when={Object.keys(settings()?.bindingRemaps ?? {}).length > 0}>
@@ -1945,6 +1959,18 @@ export function Toolbar() {
                         </div>
                       )}
                     </For>
+                    <Show when={Object.keys(settings()?.bindingRemaps ?? {}).length > 1}>
+                      <div class="settings-remap-footer">
+                        <button
+                          type="button"
+                          class="settings-link"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => updateSetting({ bindingRemaps: {} })}
+                        >
+                          Reset all
+                        </button>
+                      </div>
+                    </Show>
                   </div>
                 </Show>
                 <div class="settings-row">
@@ -1952,7 +1978,7 @@ export function Toolbar() {
                   <div class="settings-controls">
                     <button
                       type="button"
-                      class="settings-btn"
+                      class="settings-btn clear-btn"
                       classList={{ confirm: confirmClear() === 'history' }}
                       aria-label={
                         confirmClear() === 'history' ? 'Confirm clearing history' : 'Clear history'
@@ -1964,7 +1990,7 @@ export function Toolbar() {
                     </button>
                     <button
                       type="button"
-                      class="settings-btn"
+                      class="settings-btn clear-btn"
                       classList={{ confirm: confirmClear() === 'downloads' }}
                       aria-label={
                         confirmClear() === 'downloads'

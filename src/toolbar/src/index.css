@@ -5,8 +5,14 @@
 /* Base resets - Bulletproof for Offscreen Rendering */
 * {
   box-sizing: border-box;
-  scrollbar-width: thin;
-  scrollbar-color: var(--scroll-thumb, #62616f) var(--scroll-track, #141419);
+}
+
+/* Use standard properties only where ::-webkit-scrollbar is unsupported so Chromium keeps buttonless scrollbars. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb, #62616f) var(--scroll-track, #141419);
+  }
 }
 
 /* Shared native scrollbars for every app-owned scroll surface. */
@@ -687,9 +693,30 @@ body {
     color: var(--text-primary);
   }
   .settings-remap-row kbd {
+    display: inline-block;
+    padding: 2px 7px;
+    background: #1c1b22;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 5px;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 11px;
-    color: var(--text-muted);
+    color: var(--text-primary);
+  }
+  .settings-remap-footer {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .settings-btn.clear-btn {
+    min-width: 112px;
+  }
+  @media (max-width: 440px) {
+    .settings-panel .site-info-choice {
+      gap: 1px;
+    }
+    .settings-panel .site-info-choice button {
+      padding: 2px 4px;
+      font-size: 11px;
+    }
   }
   .settings-status-bar {
     flex-shrink: 0;

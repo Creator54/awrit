@@ -51,6 +51,8 @@ test('collapses complete tab ranges, never advertises absent numbers', () => {
 test('formats modifiers and preserves named/configured actions', () => {
   expect(shortcutKeyText('<M-S-Tab>')).toBe('Super/Cmd+Shift+Tab');
   expect(shortcutKeyText('<C-minus>')).toBe('Ctrl+−');
+  expect(shortcutKeyText('<A-left>')).toBe('Alt+Left');
+  expect(shortcutKeyText('<C-pagedown>')).toBe('Ctrl+PageDown');
   expect(groupShortcuts([{ action: 'My custom action', keys: ['<F8>'] }])[0]).toEqual({
     name: 'Advanced',
     items: [{ action: 'My custom action', keys: ['F8'] }],

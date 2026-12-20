@@ -126,7 +126,7 @@ test('Find resets stale match count on edit and Settings Escape cancels blur-sav
 });
 
 test('captureKeyEvent records combos, ignores bare modifiers, and round-trips parseDesignKey', () => {
-  const start = source.indexOf('function captureKeyEvent(');
+  const start = source.indexOf('function isUnsupportedBindingKey(');
   const end = source.indexOf('\n\nfunction formatEditableKey(', start);
   const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.slice(start, end));
   const captureKeyEvent = new Function(`${code}; return captureKeyEvent;`)() as (
@@ -156,13 +156,159 @@ test('captureKeyEvent records combos, ignores bare modifiers, and round-trips pa
     display: 'Alt+F9',
     binding: '<A-F9>',
   });
-  // Reject characters that break <...> binding syntax.
+  // Reject characters that break <...> binding syntax and macOS Option+- dashes,
+  // without blocking Shift+- ('_') or non-US letters on physical Minus.
   expect(captureKeyEvent({ ...base, key: '-', code: 'Minus', ctrlKey: true })).toBeNull();
+  expect(captureKeyEvent({ ...base, key: '-', code: 'NumpadSubtract', ctrlKey: true })).toBeNull();
+  expect(captureKeyEvent({ ...base, key: '–', code: 'Minus', altKey: true })).toBeNull();
+  expect(captureKeyEvent({ ...base, key: '—', code: 'Minus', altKey: true, shiftKey: true })).toBeNull();
+  expect(captureKeyEvent({ ...base, key: '_', code: 'Minus', ctrlKey: true, shiftKey: true })).toEqual({
+    display: 'Ctrl+Shift+_',
+    binding: '<C-S-_>',
+  });
   expect(captureKeyEvent({ ...base, key: '<', code: 'Comma', ctrlKey: true, shiftKey: true })).toBeNull();
   expect(captureKeyEvent({ ...base, key: '>', code: 'Period', shiftKey: true })).toBeNull();
+  // Dead / Unidentified keys must not fall back to physical e.code.
+  expect(captureKeyEvent({ ...base, key: 'Dead', code: 'KeyQ', altKey: true })).toBeNull();
+  expect(captureKeyEvent({ ...base, key: 'Unidentified', code: 'Digit1', ctrlKey: true })).toBeNull();
   // Non-QWERTY layout: ASCII e.key wins over physical e.code.
   expect(captureKeyEvent({ ...base, key: 'a', code: 'KeyQ', ctrlKey: true })).toEqual({
     display: 'Ctrl+A',
     binding: '<C-a>',
   });
+});
+
+test('refreshSettings and updateSetting ignore stale responses without dropping valid updates', async () => {
+  const refStart = source.indexOf('  let settingsReqSeq = 0;');
+  const refEnd = source.indexOf('\n  const submitRemap =', refStart);
+  const updStart = source.indexOf('  const updateSetting =');
+  const updEnd = source.indexOf('\n  const switchPaletteView =', updStart);
+  const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(
+    `${source.slice(refStart, refEnd)}\n${source.slice(updStart, updEnd)}`,
+  );
+
+  type Deferred<T> = { promise: Promise<T>; resolve: (v: T) => void };
+  const defer = <T,>(): Deferred<T> => {
+    let resolve!: (v: T) => void;
+    const promise = new Promise<T>((r) => {
+      resolve = r;
+    });
+    return { promise, resolve };
+  };
+
+  const getD = defer<Record<string, unknown>>();
+  const p1 = defer<{ settings?: Record<string, unknown>; error?: string }>();
+  const p2 = defer<{ settings?: Record<string, unknown>; error?: string }>();
+  const patchQueue = [p1, p2];
+  const applied: Array<{ next: Record<string, unknown>; force: unknown }> = [];
+  let savedMsg = '';
+  let errMsg = '';
+  let current: Record<string, unknown> | null = null;
+
+  const { refreshSettings, updateSetting } = new Function(
+    'window',
+    'applySettings',
+    'setSettings',
+    'setSettingsSaved',
+    'setSettingsError',
+    `${code}; return { refreshSettings, updateSetting };`,
+  )(
+    {
+      ipc: {
+        getSettings: () => getD.promise,
+        updateSettings: () => patchQueue.shift()?.promise ?? Promise.resolve({}),
+      },
+    },
+    (next: Record<string, unknown>, force: unknown) => {
+      current = next;
+      applied.push({ next, force });
+    },
+    (next: Record<string, unknown>) => {
+      current = next;
+    },
+    (v: string) => {
+      savedMsg = v;
+    },
+    (v: string) => {
+      errMsg = v;
+    },
+  ) as {
+    refreshSettings: () => void;
+    updateSetting: (patch: Record<string, unknown>) => Promise<boolean>;
+  };
+
+  refreshSettings();
+  const r1 = updateSetting({ homepage: 'example.com' });
+  const r2 = updateSetting({ designKey: 'd' });
+
+  // Stale GET resolves after both PATCHes start; must be ignored.
+  getD.resolve({ homepage: 'https://stale.example/' });
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(applied).toHaveLength(0);
+
+  // req 2 fails first with error + server snapshot (real session.ts contract);
+  // req 1 succeeds afterwards with normalized homepage and must still force-sync it.
+  p2.resolve({
+    settings: { homepage: 'https://example.com/' },
+    error: 'Add Ctrl, Alt or Meta',
+  });
+  expect(await r2).toBe(false);
+  expect(errMsg).toBe('Add Ctrl, Alt or Meta');
+
+  p1.resolve({ settings: { homepage: 'https://example.com/' } });
+  expect(await r1).toBe(true);
+  expect(current).toEqual({ homepage: 'https://example.com/' });
+  expect(applied).toEqual([
+    {
+      next: { homepage: 'https://example.com/' },
+      force: ['homepage'],
+    },
+  ]);
+  expect(errMsg).toBe('Add Ctrl, Alt or Meta');
+  expect(savedMsg).toBe('');
+});
+
+test('requestConfirmClear ignores rapid double-click within 250ms', () => {
+  const start = source.indexOf('  let confirmClearTimer:');
+  const end = source.indexOf('\n  const androidDirty =', start);
+  const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.slice(start, end));
+  let confirm: 'history' | 'downloads' | null = null;
+  let cleared = 0;
+  let now = 1000;
+  const origNow = Date.now;
+  Date.now = () => now;
+  try {
+    const requestConfirmClear = new Function(
+      'confirmClear',
+      'setConfirmClear',
+      'onCleanup',
+      `${code}; return requestConfirmClear;`,
+    )(
+      () => confirm,
+      (v: typeof confirm) => {
+        confirm = v;
+      },
+      () => {},
+    ) as (target: 'history' | 'downloads', action: () => void) => void;
+
+    requestConfirmClear('history', () => {
+      cleared++;
+    });
+    expect(confirm).toBe('history');
+    now = 1100;
+    requestConfirmClear('history', () => {
+      cleared++;
+    });
+    expect(cleared).toBe(0);
+    expect(confirm).toBe('history');
+    now = 1300;
+    requestConfirmClear('history', () => {
+      cleared++;
+    });
+    expect(cleared).toBe(1);
+    expect(confirm).toBeNull();
+  } finally {
+    Date.now = origNow;
+  }
 });
