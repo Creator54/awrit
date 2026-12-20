@@ -13,6 +13,7 @@ test('omnibox keeps Delete for editing and Shift+Delete for history', () => {
   let history = [{ title: 'Example', url: 'https://example.com/', isSearch: false }];
   const effects: Array<() => void> = [];
   let input = '';
+  let currentView = 'tabs';
   let tabs: Array<{ title: string; url: string; current: boolean }> = [];
   let selected = 0;
   let navigated = '';
@@ -22,12 +23,18 @@ test('omnibox keeps Delete for editing and Shift+Delete for history', () => {
     resolveSearchEngine,
     SEARCH_ENGINE_STORAGE_KEY,
     url: () => input,
-    paletteView: () => 'tabs',
-    setPaletteView: () => {},
+    paletteView: () => currentView,
+    setPaletteView: (v: string) => {
+      currentView = v;
+    },
+    PALETTE_ORDER: ['tabs', 'history', 'downloads', 'settings'],
+    setSiteInfoOpen: () => {},
     panelQuery: () => '',
     setPanelQuery: () => {},
     historyIndex: () => 0,
     setHistoryIndex: () => {},
+    downloadIndex: () => 0,
+    setDownloadIndex: () => {},
     setReopenStatus: () => {},
     downloads: [],
     reopenShortcutLabel: () => 'Alt+Shift+T',
@@ -40,8 +47,8 @@ test('omnibox keeps Delete for editing and Shift+Delete for history', () => {
     history: () => history,
     openTabs: () => tabs,
     selectedIndex: () => selected,
-    setSelectedIndex: (update: (value: number) => number) => {
-      selected = update(selected);
+    setSelectedIndex: (update: number | ((value: number) => number)) => {
+      selected = typeof update === 'function' ? update(selected) : update;
     },
     setHistory: (update: (value: typeof history) => typeof history) => {
       history = update(history);
@@ -148,4 +155,15 @@ test('omnibox keeps Delete for editing and Shift+Delete for history', () => {
   key('Enter', false, false, true);
   expect(navigated).toBe('https://current.com/');
   expect(history.some((item) => item.title === 'Reload this page')).toBe(false);
+  // Tab / Shift+Tab cycle palette views relative to the currently active view.
+  key('Tab');
+  expect(currentView).toBe('history');
+  key('Tab');
+  expect(currentView).toBe('downloads');
+  key('Tab', true);
+  expect(currentView).toBe('history');
+  key('Tab', true);
+  expect(currentView).toBe('tabs');
+  key('Tab', true);
+  expect(currentView).toBe('settings');
 });

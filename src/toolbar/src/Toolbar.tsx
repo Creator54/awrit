@@ -12,6 +12,7 @@ import type { AwritSettings, DownloadEntry, OpenTab, SiteInfo, SitePermissionVal
 import { connectionOf, PERMISSION_LABELS, permissionChoice } from './siteInfo';
 
 type PaletteView = 'tabs' | 'history' | 'downloads' | 'settings';
+const PALETTE_ORDER: readonly PaletteView[] = ['tabs', 'history', 'downloads', 'settings'];
 type CommandId = 'history' | 'downloads' | 'settings' | 'reopen' | 'new';
 
 interface HistoryItem {
@@ -83,6 +84,7 @@ export function Toolbar() {
   const [paletteView, setPaletteView] = createSignal<PaletteView>('tabs');
   const [panelQuery, setPanelQuery] = createSignal('');
   const [historyIndex, setHistoryIndex] = createSignal(0);
+  const [downloadIndex, setDownloadIndex] = createSignal(0);
   const [reopenStatus, setReopenStatus] = createSignal('');
   const [downloads, setDownloadsStore] = createStore<DownloadEntry[]>([]);
   const setDownloads = (list: DownloadEntry[]) => setDownloadsStore(reconcile(list, { key: 'id' }));
@@ -575,18 +577,45 @@ export function Toolbar() {
           localStorage.setItem(SEARCH_ENGINE_STORAGE_KEY, patch.searchEngine);
         } catch {}
       }
-      setSettingsSaved('Saved');
+      setSettingsSaved(
+        patch.searchEngine
+          ? 'Saved · synced to start page'
+          : patch.modifier
+            ? 'Saved · applies to new panes'
+            : 'Saved',
+      );
     } catch {
       setSettingsSaved('Save failed');
     }
   };
 
+  const switchPaletteView = (next: PaletteView) => {
+    setSiteInfoOpen(false);
+    setPaletteView(next);
+    setReopenStatus('');
+    setSettingsSaved('');
+    setDownloadError('');
+    setHistoryIndex(0);
+    setDownloadIndex(0);
+    if (next !== 'tabs') setPanelQuery('');
+    setSelectedIndex(-1);
+    if (next === 'downloads') refreshDownloads();
+    if (next === 'settings') refreshSettings();
+  };
+
   const handleKeyDown = (e: KeyboardEvent) => {
     if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      const i = PALETTE_ORDER.indexOf(paletteView());
+      const step = e.shiftKey ? PALETTE_ORDER.length - 1 : 1;
+      switchPaletteView(PALETTE_ORDER[(i + step) % PALETTE_ORDER.length]);
+      e.preventDefault();
+      return;
+    }
     if (paletteView() !== 'tabs') {
       if (e.key === 'Escape') {
         if (siteInfoOpen()) toggleSiteInfo();
-        else setPaletteView('tabs');
+        else switchPaletteView('tabs');
         e.preventDefault();
       } else if (
         paletteView() === 'history' &&
@@ -602,19 +631,62 @@ export function Toolbar() {
         const len = filteredHistoryItems().length;
         if (len) setHistoryIndex((prev) => (prev - 1 + len) % len);
         e.preventDefault();
+      } else if (e.key === 'Delete' && e.shiftKey && paletteView() === 'history') {
+        const items = filteredHistoryItems();
+        const idx = Math.min(historyIndex(), Math.max(0, items.length - 1));
+        const picked = items[idx];
+        if (picked) {
+          removeFromHistory(picked.url);
+          setHistoryIndex(Math.max(0, Math.min(idx, items.length - 2)));
+        }
+        e.preventDefault();
       } else if (e.key === 'Enter' && paletteView() === 'history') {
         const items = filteredHistoryItems();
         const picked = items[Math.min(historyIndex(), Math.max(0, items.length - 1))];
         if (picked) {
-          window.ipc.navigateTo(picked.url);
           addToHistory(picked.title, picked.url, picked.isSearch);
-          window.ipc.toggleUrlBar();
+          if (e.ctrlKey) window.ipc.openInNewWindow(picked.url);
+          else {
+            window.ipc.navigateTo(picked.url);
+            window.ipc.toggleUrlBar();
+          }
+        }
+        e.preventDefault();
+      } else if (
+        paletteView() === 'downloads' &&
+        (e.key === 'ArrowDown' || (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'n'))
+      ) {
+        const len = filteredDownloads().length;
+        if (len) setDownloadIndex((prev) => (prev + 1) % len);
+        e.preventDefault();
+      } else if (
+        paletteView() === 'downloads' &&
+        (e.key === 'ArrowUp' || (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p'))
+      ) {
+        const len = filteredDownloads().length;
+        if (len) setDownloadIndex((prev) => (prev - 1 + len) % len);
+        e.preventDefault();
+      } else if (e.key === 'Enter' && paletteView() === 'downloads') {
+        const items = filteredDownloads();
+        const picked = items[Math.min(downloadIndex(), Math.max(0, items.length - 1))];
+        if (picked?.state === 'completed') {
+          runDownloadAction(
+            window.ipc.openDownload ? () => window.ipc.openDownload(picked.id) : undefined,
+            'Could not open file',
+          );
+        } else if (picked?.state === 'progressing') {
+          runDownloadAction(
+            window.ipc.cancelDownload ? () => window.ipc.cancelDownload(picked.id) : undefined,
+            'Could not cancel download',
+          );
         }
         e.preventDefault();
       } else if (e.key === 'Enter') {
         e.preventDefault();
       } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'u') {
         setPanelQuery('');
+        setHistoryIndex(0);
+        setDownloadIndex(0);
         e.preventDefault();
       }
       return;
@@ -890,12 +962,18 @@ export function Toolbar() {
                 }
                 value={paletteView() === 'tabs' ? url() : panelQuery()}
                 onInput={(e) => {
+                  const val = e.currentTarget.value;
                   if (paletteView() === 'tabs') {
-                    setUrl(e.currentTarget.value);
-                    setSelectedIndex(e.currentTarget.value.trim() ? 0 : -1);
+                    setUrl(val);
+                    setSelectedIndex(val.trim() ? 0 : -1);
+                  } else if (paletteView() === 'settings') {
+                    switchPaletteView('tabs');
+                    setUrl(val);
+                    setSelectedIndex(val.trim() ? 0 : -1);
                   } else {
-                    setPanelQuery(e.currentTarget.value);
+                    setPanelQuery(val);
                     setHistoryIndex(0);
+                    setDownloadIndex(0);
                   }
                 }}
                 onKeyDown={handleKeyDown}
@@ -958,25 +1036,15 @@ export function Toolbar() {
                 aria-label="Browser views"
                 onKeyDown={(e) => {
                   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-                  const order: readonly PaletteView[] = ['tabs', 'history', 'downloads', 'settings'];
-                  const i = order.indexOf(paletteView());
-                  const next = order[(i + (e.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length];
+                  const i = PALETTE_ORDER.indexOf(paletteView());
+                  const next = PALETTE_ORDER[(i + (e.key === 'ArrowRight' ? 1 : PALETTE_ORDER.length - 1)) % PALETTE_ORDER.length];
                   e.preventDefault();
-                  setSiteInfoOpen(false);
-                  setPaletteView(next);
-                  setReopenStatus('');
-                  setSettingsSaved('');
-                  setDownloadError('');
-                  setHistoryIndex(0);
-                  if (next !== 'tabs') setPanelQuery('');
-                  setSelectedIndex(-1);
-                  if (next === 'downloads') refreshDownloads();
-                  if (next === 'settings') refreshSettings();
+                  switchPaletteView(next);
                   const btns = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-                  btns[order.indexOf(next)]?.focus();
+                  btns[PALETTE_ORDER.indexOf(next)]?.focus();
                 }}
               >
-                <For each={(['tabs', 'history', 'downloads', 'settings'] as const)}>
+                <For each={PALETTE_ORDER}>
                   {(tab) => (
                     <button
                       type="button"
@@ -986,14 +1054,7 @@ export function Toolbar() {
                       classList={{ active: paletteView() === tab }}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => {
-                        setSiteInfoOpen(false);
-                        setPaletteView(tab);
-                        setSettingsSaved('');
-                        setDownloadError('');
-                        if (tab !== 'tabs') setPanelQuery('');
-                        setSelectedIndex(-1);
-                        if (tab === 'downloads') refreshDownloads();
-                        if (tab === 'settings') refreshSettings();
+                        switchPaletteView(tab);
                         inputRef?.focus();
                       }}
                     >
@@ -1207,13 +1268,17 @@ export function Toolbar() {
                   }
                 >
                   <For each={filteredDownloads()}>
-                    {(item) => {
+                    {(item, idx) => {
                       const pct = () =>
                         item.totalBytes > 0
                           ? Math.min(100, Math.round((item.receivedBytes / item.totalBytes) * 100))
                           : 0;
                       return (
-                        <div class="palette-row">
+                        <div
+                          class="palette-row"
+                          classList={{ selected: idx() === downloadIndex() }}
+                          onMouseEnter={() => setDownloadIndex(idx())}
+                        >
                           <div class="palette-row-main">
                             <span class="palette-row-title truncate">{item.filename}</span>
                             <span class="palette-row-sub truncate">
@@ -1308,27 +1373,29 @@ export function Toolbar() {
                   <div class="settings-label">Search engine</div>
                   <div class="settings-pills">
                     <For each={SEARCH_ENGINES}>
-                      {(engine) => (
-                        <button
-                          type="button"
-                          class="settings-pill"
-                          classList={{
-                            active:
-                              (settings()?.searchEngine ??
-                                (() => {
-                                  try {
-                                    return localStorage.getItem(SEARCH_ENGINE_STORAGE_KEY);
-                                  } catch {
-                                    return null;
-                                  }
-                                })() ??
-                                SEARCH_ENGINES[0].id) === engine.id,
-                          }}
-                          onClick={() => updateSetting({ searchEngine: engine.id })}
-                        >
-                          {engine.label}
-                        </button>
-                      )}
+                      {(engine) => {
+                        const isSelected = () =>
+                          (settings()?.searchEngine ??
+                            (() => {
+                              try {
+                                return localStorage.getItem(SEARCH_ENGINE_STORAGE_KEY);
+                              } catch {
+                                return null;
+                              }
+                            })() ??
+                            SEARCH_ENGINES[0].id) === engine.id;
+                        return (
+                          <button
+                            type="button"
+                            class="settings-pill"
+                            aria-pressed={isSelected()}
+                            classList={{ active: isSelected() }}
+                            onClick={() => updateSetting({ searchEngine: engine.id })}
+                          >
+                            {engine.label}
+                          </button>
+                        );
+                      }}
                     </For>
                   </div>
                 </div>
@@ -1340,6 +1407,7 @@ export function Toolbar() {
                         <button
                           type="button"
                           class="settings-pill"
+                          aria-pressed={settings()?.modifier === mod}
                           classList={{ active: settings()?.modifier === mod }}
                           onClick={() => updateSetting({ modifier: mod })}
                         >
