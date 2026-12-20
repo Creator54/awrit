@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show }
 import { debounce } from '../../debounce';
 import { LOOPBACK_ADDRESS } from '../../loopback';
 import { resolveSearchEngine, SEARCH_ENGINES, SEARCH_ENGINE_STORAGE_KEY } from '../../searchEngines';
-import { groupShortcuts, type ShortcutBinding } from '../../shortcutReference';
+import { groupShortcuts, type ShortcutBinding, shortcutKeyText } from '../../shortcutReference';
 import { DesignModeOverlay } from './DesignModeOverlay';
 import type { ReviewContext } from './DesignModeOverlay';
 import { Icon } from './Icon';
@@ -33,16 +33,6 @@ const PALETTE_COMMANDS: ReadonlyArray<{ id: CommandId; title: string; subtitle: 
   { id: 'downloads', title: 'Downloads', subtitle: 'View and manage saved files' },
   { id: 'settings', title: 'Settings', subtitle: 'Search engine and shortcuts' },
 ];
-
-function formatKeyLabel(binding: string): string {
-  const m = /^<([A-Za-z-]+)>$/.exec(binding.trim());
-  if (!m) return binding;
-  const parts = m[1].split('-');
-  const map: Record<string, string> = { A: 'Alt', C: 'Ctrl', M: 'Cmd', S: 'Shift' };
-  return parts
-    .map((p) => map[p] ?? (p.length === 1 ? p.toUpperCase() : p))
-    .join('+');
-}
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
@@ -1019,7 +1009,11 @@ export function Toolbar() {
                 </div>
                 <Show
                   when={filteredHistoryItems().length > 0}
-                  fallback={<div class="palette-empty">No history entries.</div>}
+                  fallback={
+                    <div class="palette-empty">
+                      {history().length ? 'No matching history.' : 'No history entries.'}
+                    </div>
+                  }
                 >
                   <For each={filteredHistoryItems()}>
                     {(item) => (
@@ -1088,9 +1082,13 @@ export function Toolbar() {
                                 ? `${formatBytes(item.receivedBytes)}${item.totalBytes > 0 ? ` / ${formatBytes(item.totalBytes)} (${pct()}%)` : ''}`
                                 : `${item.state} · ${formatBytes(item.receivedBytes || item.totalBytes)}`}
                             </span>
-                            <Show when={item.state === 'progressing' && item.totalBytes > 0}>
+                            <Show when={item.state === 'progressing'}>
                               <div class="download-progress">
-                                <div class="download-progress-bar" style={{ width: `${pct()}%` }} />
+                                <div
+                                  class="download-progress-bar"
+                                  classList={{ indeterminate: item.totalBytes <= 0 }}
+                                  style={item.totalBytes > 0 ? { width: `${pct()}%` } : undefined}
+                                />
                               </div>
                             </Show>
                           </div>
@@ -1174,8 +1172,8 @@ export function Toolbar() {
                 <div class="settings-group">
                   <div class="settings-label">Keys</div>
                   <div class="palette-row-sub">
-                    Feedback: {formatKeyLabel(settings()?.designKey ?? '<A-d>')} · Leader:{' '}
-                    {formatKeyLabel(settings()?.leaderKey ?? '<Space>')}
+                    Feedback: {shortcutKeyText(settings()?.designKey ?? '<A-d>')} · Leader:{' '}
+                    {shortcutKeyText(settings()?.leaderKey ?? '<Space>')}
                   </div>
                 </div>
                 <div class="settings-group">

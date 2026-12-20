@@ -26,8 +26,11 @@ test('uppercase keys show held Shift, sequences remain sequential', () => {
   expect(shortcutKeyText('gg')).toBe('g g');
 });
 
-test('design feedback is listed under Page', () => {
+test('design feedback is listed under Page and reopenClosedTab under Tabs', () => {
   expect(groupShortcuts([{ action: 'toggleDesignMode', keys: ['<A-d>'] }])[0].name).toBe('Page');
+  expect(
+    groupShortcuts([{ action: 'reopenClosedTab', keys: ['<C-S-t>', '<A-S-t>'], primaryKey: '<A-S-t>' }]),
+  ).toEqual([{ name: 'Tabs', items: [{ action: 'Reopen closed tab', keys: ['Alt+Shift+T', 'Ctrl+Shift+T'] }] }]);
 });
 
 test('collapses complete tab ranges, never advertises absent numbers', () => {

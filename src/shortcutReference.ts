@@ -30,6 +30,7 @@ const actions: Record<string, [(typeof groups)[number], string]> = {
   previousWindow: ['Tabs', 'Previous tab'],
   previousTab: ['Tabs', 'Previous tab'],
   closeTab: ['Tabs', 'Close tab'],
+  reopenClosedTab: ['Tabs', 'Reopen closed tab'],
   toggleDesignMode: ['Page', 'Feedback'],
   find: ['Page', 'Find in page'],
   zoomIn: ['Page', 'Zoom in'],
