@@ -67,8 +67,28 @@ describe('startPage', () => {
       const html = readFileSync(file, 'utf8');
       expect(html).toContain('Search DuckDuckGo or enter URL');
       expect(html).toContain('window.__awritSetEngine=');
-      expect(html.indexOf('localhost|127')).toBeGreaterThan(-1);
-      expect(html.indexOf('localhost|127')).toBeLessThan(html.indexOf('^[a-zA-Z][a-zA-Z0-9+.-]*:'));
+      const match = html.match(/f\.addEventListener\('submit',e=>\{([\s\S]*?)\}\);/);
+      if (!match) throw new Error('start page submit handler missing');
+      const submit = (value: string) => {
+        const location = { href: '' };
+        new Function('e', 'q', 'location', 'active', match[1])(
+          { preventDefault() {} },
+          { value },
+          location,
+          { template: 'https://duckduckgo.com/?q=%s' },
+        );
+        return location.href;
+      };
+      expect(submit('error: failed to bind')).toBe(
+        'https://duckduckgo.com/?q=error%3A%20failed%20to%20bind',
+      );
+      expect(submit('localhost:3000')).toBe('http://localhost:3000');
+      expect(submit('data:text/html,hi world')).toBe('data:text/html,hi world');
+      expect(submit('DATA:text/html,hi')).toBe('DATA:text/html,hi');
+      expect(submit('about:blank')).toBe('about:blank');
+      expect(submit('About:blank')).toBe('About:blank');
+      expect(submit('about: something')).toBe('https://duckduckgo.com/?q=about%3A%20something');
+      expect(submit('MAILTO:a@b.com')).toBe('MAILTO:a@b.com');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

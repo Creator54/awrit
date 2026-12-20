@@ -175,7 +175,7 @@ f.addEventListener('submit',e=>{
   const v=q.value.trim();
   if(!v)return;
   if(!/\\s/.test(v)&&/^(localhost|127\\.0\\.0\\.1|\\[::1\\])(:\\d+)?(\\/|\\?|#|$)/i.test(v)){location.href='http://'+v;return;}
-  if(/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(v)){location.href=v;return;}
+  if((!/\\s/.test(v)&&/^(?:[a-z][a-z0-9+.-]*:\\/\\/|about:|mailto:)/i.test(v))||/^data:[^,]*,/i.test(v)){location.href=v;return;}
   if(!/\\s/.test(v)&&/^[\\w-]+(\\.[\\w-]+)+(:\\d+)?(\\/|$)/.test(v)){location.href='https://'+v;return;}
   location.href=active.template.replace('%s',encodeURIComponent(v));
 });
