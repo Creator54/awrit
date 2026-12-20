@@ -309,9 +309,11 @@ test('closeTabAt stops only the closed Android tab stream', async () => {
   capturedTerminal.actions?.newWindow('https://web.example');
   await settle();
 
-  // Tab 0 is the Android tab (background now); closing it stops its stream immediately.
+  // Tab 0 is the Android tab (background now); closing it stops its stream immediately
+  // and must not push its dead loopback stream URL onto the reopen stack.
   expect(capturedTerminal.actions?.closeTabAt(0)).toBe(true);
   expect(events).toEqual(['stream.stop', 'p1.destroy']);
+  expect(capturedTerminal.actions?.reopenClosedTab()).toBe(false);
 
   // Closing the session destroys only the remaining web tab and does not double-stop the stream.
   events.length = 0;

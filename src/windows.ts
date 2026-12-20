@@ -1086,6 +1086,7 @@ export async function createWindowWithToolbar(
         }
 
         const sendSignal = () => {
+          if (this.toolbar.isDestroyed?.() || this.toolbar.webContents.isDestroyed?.()) return;
           if (!this.toolbar.webContents.isLoading()) {
             this.toolbar.webContents.send('toolbar:toggle-find', this.findVisible);
           }
@@ -1256,7 +1257,9 @@ export async function createWindowWithToolbar(
           this.toolbar.focusOnWebView();
           this.toolbar.focus();
         } else {
-          this.toolbar.webContents.send('awrit:set-key-help-visible', { visible: false });
+          if (!this.toolbar.isDestroyed?.() && !this.toolbar.webContents.isDestroyed?.()) {
+            this.toolbar.webContents.send('awrit:set-key-help-visible', { visible: false });
+          }
           this.content.focusOnWebView();
           this.content.focus();
         }
@@ -1829,6 +1832,7 @@ function setupToolbarIPC(
       }
     },
     'toolbar:reopen-closed-tab': () => {
+      if (!view.omniboxVisible) return;
       view.terminal?.actions?.reopenClosedTab();
     },
     'toolbar:site-info-open': (_event: unknown, open: boolean) => {
@@ -1840,8 +1844,8 @@ function setupToolbarIPC(
       if (view.findVisible) view.toggleFind();
     },
     'toolbar:open-in-new-window': (_e: any, url: string) => {
-      if (view.terminal?.actions) view.terminal.actions.newWindow(url);
-      else createNewWindow(url);
+      if (view.terminal?.actions) view.terminal.actions.newWindow(url || undefined);
+      else createNewWindow(url || undefined);
     },
     'omnibox:escape': () => {
       if (view.omniboxVisible) view.toggleOmnibox();

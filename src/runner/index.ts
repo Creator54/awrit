@@ -185,6 +185,8 @@ const toolbarInputs = [
   join(root, 'src/runner/ports.ts'),
   join(root, 'src/runner/vite.config.ts'),
   join(root, 'src/debounce.ts'),
+  join(root, 'src/searchEngines.ts'),
+  join(root, 'src/shortcutReference.ts'),
   join(root, 'src/toolbar/index.html'),
   join(root, 'src/toolbar/tsconfig.json'),
 ];

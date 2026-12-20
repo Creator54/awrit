@@ -5,20 +5,10 @@ import {
   readLeaderKey,
   readModifier,
   readSearchEngineSetting,
-  saveDesignKey,
-  saveLeaderKey,
   saveModifier,
   saveSearchEngineSetting,
 } from './designKey';
-import {
-  cancelDownload,
-  clearCompletedDownloads,
-  downloadsFolder,
-  getCompletedDownloadPath,
-  handleDownloads,
-  listDownloads,
-  subscribeDownloads,
-} from './downloads';
+import { downloadsFolder, getDownloadStore, handleDownloads } from './downloads';
 import { permitsFileSystem } from './folderGrants';
 import { SEARCH_ENGINES } from './searchEngines';
 
@@ -325,68 +315,78 @@ export async function flushProfileSessions(): Promise<void> {
   }
 }
 
-function isToolbarSender(sender: WebContents): boolean {
+function isToolbarSender(event: { sender: WebContents; senderFrame?: unknown }): boolean {
   const { managedViews } = require('./windows');
   return managedViews.some(
-    (view: { destroyed?: boolean; toolbar: { isDestroyed: () => boolean; webContents: WebContents } }) =>
-      !view.destroyed && !view.toolbar.isDestroyed() && view.toolbar.webContents === sender,
+    (view: {
+      destroyed?: boolean;
+      toolbar: { isDestroyed: () => boolean; webContents: WebContents };
+    }) =>
+      !view.destroyed &&
+      !view.toolbar.isDestroyed() &&
+      view.toolbar.webContents === event.sender &&
+      (event.senderFrame === undefined || event.senderFrame === view.toolbar.webContents.mainFrame),
   );
 }
 
-let downloadBroadcastInstalled = false;
-function ensureDownloadBroadcast() {
-  if (downloadBroadcastInstalled) return;
-  downloadBroadcastInstalled = true;
-  subscribeDownloads((list) => {
-    const { managedViews } = require('./windows');
-    for (const view of managedViews) {
-      try {
-        if (!view.destroyed && !view.toolbar.isDestroyed() && !view.toolbar.webContents.isDestroyed()) {
-          view.toolbar.webContents.send('downloads:updated', list);
+const broadcastSessions = new WeakSet<Session>();
+function sessionDownloadStore(event: { sender: WebContents; senderFrame?: unknown }) {
+  if (!isToolbarSender(event)) return null;
+  const session = senderSession(event.sender);
+  const store = getDownloadStore(session);
+  if (!broadcastSessions.has(session)) {
+    broadcastSessions.add(session);
+    store.subscribe((list) => {
+      const { managedViews } = require('./windows');
+      for (const view of managedViews) {
+        try {
+          if (
+            !view.destroyed &&
+            !view.toolbar.isDestroyed() &&
+            !view.toolbar.webContents.isDestroyed() &&
+            !view.toolbar.webContents.isLoading() &&
+            view.content.webContents.session === session
+          ) {
+            view.toolbar.webContents.send('downloads:updated', list);
+          }
+        } catch {
+          // Ignore views mid-teardown.
         }
-      } catch {
-        // Ignore views mid-teardown.
       }
-    }
-  });
+    });
+  }
+  return store;
 }
 
-ipcMain.handle('awrit:list-downloads', (event) => {
-  if (!isToolbarSender(event.sender)) return [];
-  ensureDownloadBroadcast();
-  return listDownloads();
-});
+ipcMain.handle('awrit:list-downloads', (event) => sessionDownloadStore(event)?.list() ?? []);
 
 ipcMain.handle('awrit:cancel-download', (event, id: unknown) => {
-  if (!isToolbarSender(event.sender) || typeof id !== 'string') return false;
-  return cancelDownload(id);
+  if (typeof id !== 'string') return false;
+  return sessionDownloadStore(event)?.cancel(id) ?? false;
 });
 
 ipcMain.handle('awrit:open-download', async (event, id: unknown) => {
-  if (!isToolbarSender(event.sender) || typeof id !== 'string') return false;
-  const saved = getCompletedDownloadPath(id);
+  if (typeof id !== 'string') return false;
+  const saved = sessionDownloadStore(event)?.getCompletedPath(id);
   if (!saved) return false;
   const err = await shell.openPath(saved);
   return err === '';
 });
 
 ipcMain.handle('awrit:reveal-download', (event, id: unknown) => {
-  if (!isToolbarSender(event.sender) || typeof id !== 'string') return false;
-  const saved = getCompletedDownloadPath(id);
+  if (typeof id !== 'string') return false;
+  const saved = sessionDownloadStore(event)?.getCompletedPath(id);
   if (!saved) return false;
   shell.showItemInFolder(saved);
   return true;
 });
 
-ipcMain.handle('awrit:clear-downloads', (event) => {
-  if (!isToolbarSender(event.sender)) return [];
-  ensureDownloadBroadcast();
-  return clearCompletedDownloads();
-});
+ipcMain.handle('awrit:clear-downloads', (event) => sessionDownloadStore(event)?.clearCompleted() ?? []);
 
 function currentSettings() {
+  const searchEngine = readSearchEngineSetting();
   return {
-    searchEngine: readSearchEngineSetting() ?? SEARCH_ENGINES[0].id,
+    ...(searchEngine ? { searchEngine } : {}),
     modifier: readModifier(),
     designKey: readDesignKey(),
     leaderKey: readLeaderKey(),
@@ -394,13 +394,13 @@ function currentSettings() {
 }
 
 ipcMain.handle('awrit:get-settings', (event) => {
-  if (!isToolbarSender(event.sender)) return null;
+  if (!isToolbarSender(event)) return null;
   return currentSettings();
 });
 
 ipcMain.handle('awrit:update-settings', (event, patch: unknown) => {
-  if (!isToolbarSender(event.sender)) return null;
-  if (patch && typeof patch === 'object') {
+  if (!isToolbarSender(event)) return null;
+  if (patch && typeof patch === 'object' && !Array.isArray(patch)) {
     const rec = patch as Record<string, unknown>;
     if (
       typeof rec.searchEngine === 'string' &&
@@ -410,12 +410,6 @@ ipcMain.handle('awrit:update-settings', (event, patch: unknown) => {
     }
     if (rec.modifier === 'alt' || rec.modifier === 'ctrl' || rec.modifier === 'super') {
       saveModifier(rec.modifier);
-    }
-    if (typeof rec.designKey === 'string' && rec.designKey.trim() && rec.designKey.length <= 32) {
-      saveDesignKey(rec.designKey.trim());
-    }
-    if (typeof rec.leaderKey === 'string' && rec.leaderKey.trim() && rec.leaderKey.length <= 32) {
-      saveLeaderKey(rec.leaderKey.trim());
     }
   }
   return currentSettings();
