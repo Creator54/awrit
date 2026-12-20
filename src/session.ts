@@ -404,6 +404,37 @@ function isCanonicalStartPageUrl(rawUrl: string): boolean {
   return rawUrl.split(/[?#]/, 1)[0] === canonicalStartPageHref();
 }
 
+function listEditableShortcuts(): Array<{ key: string; label: string }> {
+  try {
+    const base = require('./browserConfig').getBaseBrowserBindings();
+    if (!base) return [];
+    const { groupShortcuts, shortcutKeyText } = require('./shortcutReference');
+    const seen = new Set<string>();
+    const entries: Array<{ key: string; label: string; isPrimary: boolean }> = [];
+    for (const [key, action] of Object.entries(base)) {
+      if (typeof action !== 'function' || /^<Mouse/i.test(key)) continue;
+      const fn = action as { displayName?: string; name?: string; primaryKey?: string };
+      const rawName = fn.displayName || fn.name || key;
+      const label = /^Go to tab [1-9]$/i.test(rawName)
+        ? rawName
+        : (groupShortcuts([{ action: rawName, keys: [key] }])[0]?.items[0]?.action ?? rawName);
+      entries.push({ key, label, isPrimary: fn.primaryKey === key });
+    }
+    // Prefer primary binding per action label so the dropdown stays concise.
+    entries.sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary));
+    const unique: Array<{ key: string; label: string }> = [];
+    for (const entry of entries) {
+      if (seen.has(entry.label)) continue;
+      seen.add(entry.label);
+      unique.push({ key: entry.key, label: `${entry.label} · ${shortcutKeyText(entry.key)}` });
+    }
+    unique.sort((a, b) => a.label.localeCompare(b.label));
+    return unique;
+  } catch {
+    return [];
+  }
+}
+
 function currentSettings() {
   const searchEngine = readSearchEngineSetting();
   const homepage = readHomepageSetting();
@@ -415,6 +446,7 @@ function currentSettings() {
     leaderKey: readLeaderKey(),
     androidKeys: readAndroidKeys(),
     bindingRemaps: readBindingRemaps(),
+    shortcuts: listEditableShortcuts(),
   };
 }
 

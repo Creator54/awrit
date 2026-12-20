@@ -39,6 +39,7 @@ export interface AwritSettings {
   leaderKey: string;
   androidKeys: Record<'controls' | 'back' | 'home' | 'rotate' | 'screenshot', string>;
   bindingRemaps: Record<string, string>;
+  shortcuts?: Array<{ key: string; label: string }>;
 }
 
 export interface SettingsUpdateResult {

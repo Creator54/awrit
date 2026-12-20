@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { validateBindingRemap } from './browserShortcutSettings';
 import { getAdbHtml } from './adb/template';
+import { groupShortcuts, shortcutKeyText } from './shortcutReference';
 import {
   ANDROID_ACTIONS,
   normalizeHomepage,
@@ -56,8 +57,11 @@ function createSessionHarness() {
     content: { isDestroyed: () => false, webContents: contentWebContents },
   };
   const baseBindings: Record<string, () => void> = {
-    '<C-r>': () => {},
-    '<A-t>': () => {},
+    '<C-r>': Object.assign(() => {}, { displayName: 'refreshPage', primaryKey: '<C-r>' }),
+    '<M-r>': Object.assign(() => {}, { displayName: 'refreshPage', primaryKey: '<C-r>' }),
+    '<A-t>': Object.assign(() => {}, { displayName: 'newTab', primaryKey: '<A-t>' }),
+    '<A-1>': Object.assign(() => {}, { displayName: 'Go to tab 1', primaryKey: '<A-1>' }),
+    '<Mouse4>': Object.assign(() => {}, { displayName: 'back' }),
   };
 
   const source = fs.readFileSync(path.join(import.meta.dir, 'session.ts'), 'utf8');
@@ -81,6 +85,7 @@ function createSessionHarness() {
         };
       }
       if (name === './keybindings') return { getAllKeyBindings: () => [] };
+      if (name === './shortcutReference') return { groupShortcuts, shortcutKeyText };
       throw new Error(`Unexpected require: ${name}`);
     },
     ipcMain: {
@@ -156,6 +161,11 @@ describe('settings IPC validation and trust boundary', () => {
     const ok = h.update({ bindingRemaps: { '<C-r>': '<A-F9>' } });
     expect(ok.error).toBeUndefined();
     expect(ok.settings?.bindingRemaps).toEqual({ '<C-r>': '<A-F9>' });
+    expect(ok.settings?.shortcuts).toEqual([
+      { key: '<A-1>', label: 'Go to tab 1 · Alt+1' },
+      { key: '<A-t>', label: 'New tab · Alt+T' },
+      { key: '<C-r>', label: 'Reload · Ctrl+R' },
+    ]);
     expect(h.getReloadCalls()).toBe(1);
     expect(h.sent.some((m) => m.channel === 'settings:updated')).toBe(true);
   });
