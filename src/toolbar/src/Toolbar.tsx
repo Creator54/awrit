@@ -201,34 +201,49 @@ export function Toolbar() {
       })
       .catch(() => setSettingsError('Could not load settings'));
   };
-  const submitRemap = () => {
+  const submitRemap = async () => {
     const orig = remapOrigDraft().trim();
     const repl = remapNewDraft().trim();
     if (!orig || !repl) {
       setSettingsError('Enter original and new shortcut bindings.');
       return;
     }
-    void updateSetting({
+    const ok = await updateSetting({
       bindingRemaps: { ...(settings()?.bindingRemaps ?? {}), [orig]: repl },
-    }).then(() => {
-      if (!settingsError()) {
-        setRemapOrigDraft('');
-        setRemapNewDraft('');
-      }
     });
+    if (ok) {
+      setRemapOrigDraft('');
+      setRemapNewDraft('');
+    }
   };
-  const handleSettingsInputKeyDown = (e: KeyboardEvent, onSave: () => void) => {
+  let cancelBlurSave = false;
+  const saveOnBlur = (fn: () => void) => {
+    if (cancelBlurSave) return;
+    fn();
+  };
+  const handleSettingsInputKeyDown = (
+    e: KeyboardEvent,
+    onSave: () => void,
+    onCancel?: () => void,
+  ) => {
     if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter') {
       e.preventDefault();
       e.stopPropagation();
+      cancelBlurSave = true;
       onSave();
+      queueMicrotask(() => {
+        cancelBlurSave = false;
+      });
       return;
     }
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
+      cancelBlurSave = true;
+      onCancel?.();
       inputRef?.focus();
+      cancelBlurSave = false;
       return;
     }
     e.stopPropagation();
@@ -449,12 +464,12 @@ export function Toolbar() {
   const handleFindInput = (e: InputEvent) => {
     const val = (e.currentTarget as HTMLInputElement).value;
     setFindText(val);
+    setActiveMatch(0);
+    setTotalMatches(null);
     if (val) {
       debouncedFindInPage(val);
     } else {
       debouncedFindInPage.cancel();
-      setActiveMatch(0);
-      setTotalMatches(null);
       window.ipc.stopFindInPage();
     }
   };
@@ -672,21 +687,27 @@ export function Toolbar() {
     if (paletteView() === 'settings') setSettingsSaved('History cleared');
   };
 
-  const updateSetting = async (patch: Partial<AwritSettings>) => {
-    if (!window.ipc.updateSettings) return;
+  let settingsReqSeq = 0;
+  const updateSetting = async (patch: Partial<AwritSettings>): Promise<boolean> => {
+    if (!window.ipc.updateSettings) return false;
+    const seq = ++settingsReqSeq;
     setSettingsError('');
     setSettingsSaved('');
     try {
       const result = await window.ipc.updateSettings(patch);
       if (result?.error) {
         if (result.settings) setSettings(result.settings);
-        setSettingsError(result.error);
-        return;
+        if (seq === settingsReqSeq) setSettingsError(result.error);
+        return false;
       }
       if (result?.settings) applySettings(result.settings, Object.keys(patch));
-      setSettingsSaved(patch.searchEngine ? 'Saved · synced live' : 'Saved · applied live');
+      if (seq === settingsReqSeq) {
+        setSettingsSaved(patch.searchEngine ? 'Saved · synced live' : 'Saved · applied live');
+      }
+      return true;
     } catch {
-      setSettingsError('Save failed');
+      if (seq === settingsReqSeq) setSettingsError('Save failed');
+      return false;
     }
   };
 
@@ -958,16 +979,17 @@ export function Toolbar() {
       <Show when={findVisible()}>
         <div class="fixed top-3 right-3 w-max max-w-[calc(100%-24px)] z-[2500] pointer-events-auto [@media(max-height:100px)]:top-1 [@media(max-height:100px)]:right-2 [@media(max-height:100px)]:max-w-[calc(100%-16px)]">
           <div
-            class="find-bar [@media(max-height:100px)]:py-1"
+            class="find-bar [@media(max-height:100px)]:gap-y-1 [@media(max-height:100px)]:px-2 [@media(max-height:100px)]:py-1"
             onClick={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
           >
-            <div class="flex min-w-0 flex-1 items-center gap-2">
+            <div class="flex min-w-0 flex-[1_1_10.375rem] items-center gap-2 sm:basis-[13rem]">
               <Icon name="search" class="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" />
               <input
                 ref={findInputRef}
                 type="text"
-                class="min-w-[8rem] w-44 grow bg-transparent text-[13px] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none sm:w-52"
+                aria-label="Find in page"
+                class="min-w-0 w-36 grow bg-transparent text-[13px] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none sm:w-48"
                 value={findText()}
                 onInput={handleFindInput}
                 onKeyDown={handleFindKeyDown}
@@ -979,16 +1001,21 @@ export function Toolbar() {
               />
             </div>
 
-            <div class="flex max-w-full flex-wrap justify-end items-center gap-1 ml-auto">
-              <Show when={findText() && totalMatches() !== null}>
-                <span
-                  class="find-count"
-                  classList={{ empty: totalMatches() === 0 }}
-                  role="status"
-                >
-                  {totalMatches() ? `${activeMatch()}/${totalMatches()}` : 'No matches'}
-                </span>
-              </Show>
+            <div class="flex max-w-full flex-wrap justify-end items-center gap-1 ml-auto [@media(max-height:100px)]:gap-y-0.5">
+              <span
+                class="find-count"
+                classList={{
+                  empty: findText().length > 0 && totalMatches() === 0,
+                  'sr-only': !(findText() && totalMatches() !== null),
+                }}
+                role="status"
+              >
+                {findText() && totalMatches() !== null
+                  ? totalMatches()
+                    ? `${activeMatch()}/${totalMatches()}`
+                    : 'No matches'
+                  : ''}
+              </span>
 
               <button
                 type="button"
@@ -1543,7 +1570,7 @@ export function Toolbar() {
                 </div>
                 <div class="settings-row">
                   <span class="settings-label">Homepage</span>
-                  <div class="settings-controls flex-1 justify-end">
+                  <div class="settings-controls grow justify-end">
                     <input
                       type="text"
                       class="settings-input url"
@@ -1551,15 +1578,19 @@ export function Toolbar() {
                       placeholder="awrit://start"
                       value={homepageDraft()}
                       onInput={(e) => setHomepageDraft(e.currentTarget.value)}
-                      onBlur={() => {
-                        const next = homepageDraft().trim();
-                        if (next !== (settings()?.homepage ?? '')) {
-                          void updateSetting({ homepage: next });
-                        }
-                      }}
+                      onBlur={() =>
+                        saveOnBlur(() => {
+                          const next = homepageDraft().trim();
+                          if (next !== (settings()?.homepage ?? '')) {
+                            void updateSetting({ homepage: next });
+                          }
+                        })
+                      }
                       onKeyDown={(e) =>
-                        handleSettingsInputKeyDown(e, () =>
-                          updateSetting({ homepage: homepageDraft().trim() }),
+                        handleSettingsInputKeyDown(
+                          e,
+                          () => updateSetting({ homepage: homepageDraft().trim() }),
+                          () => setHomepageDraft(settings()?.homepage ?? ''),
                         )
                       }
                       spellcheck={false}
@@ -1567,7 +1598,8 @@ export function Toolbar() {
                     <Show when={settings()?.homepage}>
                       <button
                         type="button"
-                        class="site-info-action"
+                        class="settings-link"
+                        onMouseDown={(e) => e.preventDefault()}
                         onClick={() => updateSetting({ homepage: '' })}
                       >
                         Reset
@@ -1604,15 +1636,22 @@ export function Toolbar() {
                         aria-label="Feedback key"
                         value={designKeyDraft()}
                         onInput={(e) => setDesignKeyDraft(e.currentTarget.value)}
-                        onBlur={() => {
-                          const saved = formatEditableKey(settings()?.designKey ?? '<A-d>');
-                          if (designKeyDraft().trim() !== saved) {
-                            void updateSetting({ designKey: designKeyDraft() });
-                          }
-                        }}
+                        onBlur={() =>
+                          saveOnBlur(() => {
+                            const saved = formatEditableKey(settings()?.designKey ?? '<A-d>');
+                            if (designKeyDraft().trim() !== saved) {
+                              void updateSetting({ designKey: designKeyDraft() });
+                            }
+                          })
+                        }
                         onKeyDown={(e) =>
-                          handleSettingsInputKeyDown(e, () =>
-                            updateSetting({ designKey: designKeyDraft() }),
+                          handleSettingsInputKeyDown(
+                            e,
+                            () => updateSetting({ designKey: designKeyDraft() }),
+                            () =>
+                              setDesignKeyDraft(
+                                formatEditableKey(settings()?.designKey ?? '<A-d>'),
+                              ),
                           )
                         }
                         spellcheck={false}
@@ -1626,15 +1665,22 @@ export function Toolbar() {
                         aria-label="Leader key"
                         value={leaderKeyDraft()}
                         onInput={(e) => setLeaderKeyDraft(e.currentTarget.value)}
-                        onBlur={() => {
-                          const saved = formatEditableKey(settings()?.leaderKey ?? '<Space>');
-                          if (leaderKeyDraft().trim() !== saved) {
-                            void updateSetting({ leaderKey: leaderKeyDraft() });
-                          }
-                        }}
+                        onBlur={() =>
+                          saveOnBlur(() => {
+                            const saved = formatEditableKey(settings()?.leaderKey ?? '<Space>');
+                            if (leaderKeyDraft().trim() !== saved) {
+                              void updateSetting({ leaderKey: leaderKeyDraft() });
+                            }
+                          })
+                        }
                         onKeyDown={(e) =>
-                          handleSettingsInputKeyDown(e, () =>
-                            updateSetting({ leaderKey: leaderKeyDraft() }),
+                          handleSettingsInputKeyDown(
+                            e,
+                            () => updateSetting({ leaderKey: leaderKeyDraft() }),
+                            () =>
+                              setLeaderKeyDraft(
+                                formatEditableKey(settings()?.leaderKey ?? '<Space>'),
+                              ),
                           )
                         }
                         spellcheck={false}
@@ -1686,7 +1732,8 @@ export function Toolbar() {
                     </For>
                     <button
                       type="button"
-                      class="site-info-action"
+                      class="settings-link"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => updateSetting({ androidKeys: androidDraft() })}
                     >
                       Save
@@ -1718,13 +1765,19 @@ export function Toolbar() {
                       onKeyDown={(e) => handleSettingsInputKeyDown(e, submitRemap)}
                       spellcheck={false}
                     />
-                    <button type="button" class="settings-btn" onClick={submitRemap}>
+                    <button
+                      type="button"
+                      class="settings-btn"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={submitRemap}
+                    >
                       Add
                     </button>
                     <Show when={Object.keys(settings()?.bindingRemaps ?? {}).length > 0}>
                       <button
                         type="button"
-                        class="site-info-action"
+                        class="settings-link"
+                        onMouseDown={(e) => e.preventDefault()}
                         onClick={() => updateSetting({ bindingRemaps: {} })}
                       >
                         Reset all
@@ -1743,7 +1796,8 @@ export function Toolbar() {
                           </span>
                           <button
                             type="button"
-                            class="site-info-action"
+                            class="settings-link"
+                            onMouseDown={(e) => e.preventDefault()}
                             onClick={() => {
                               const next = { ...(settings()?.bindingRemaps ?? {}) };
                               delete next[orig];
@@ -1760,10 +1814,20 @@ export function Toolbar() {
                 <div class="settings-row">
                   <span class="settings-label">Data</span>
                   <div class="settings-controls">
-                    <button type="button" class="settings-btn" onClick={clearAllHistory}>
+                    <button
+                      type="button"
+                      class="settings-btn"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={clearAllHistory}
+                    >
                       Clear history
                     </button>
-                    <button type="button" class="settings-btn" onClick={clearFinishedDownloads}>
+                    <button
+                      type="button"
+                      class="settings-btn"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={clearFinishedDownloads}
+                    >
                       Clear downloads
                     </button>
                   </div>

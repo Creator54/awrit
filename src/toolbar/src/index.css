@@ -550,6 +550,9 @@ body {
     gap: 6px;
     min-width: 0;
   }
+  .settings-controls.grow {
+    flex: 1 1 180px;
+  }
   .settings-input {
     min-width: 0;
     background: #1c1b22;
@@ -566,8 +569,6 @@ body {
   .settings-input.url {
     flex: 1;
     min-width: 140px;
-    width: 280px;
-    max-width: 100%;
   }
   .settings-input.key {
     width: 84px;
@@ -617,6 +618,23 @@ body {
     background: #3a3945;
   }
   .settings-btn:focus-visible {
+    outline: 2px solid #8f8f9d;
+    outline-offset: 2px;
+  }
+  .settings-link {
+    border: none;
+    background: transparent;
+    color: var(--accent);
+    font-size: 12px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .settings-link:hover {
+    background: #2b2a33;
+  }
+  .settings-link:focus-visible {
     outline: 2px solid #8f8f9d;
     outline-offset: 2px;
   }

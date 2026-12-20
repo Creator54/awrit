@@ -23,11 +23,12 @@ test('formatEditableKey round-trips Meta and Space cleanly through parseDesignKe
 });
 
 test('Android key inputs omit maxLength=1 so typing replaces immediately', () => {
-  const idx = source.indexOf('settings-keycap');
-  const androidIdx = source.indexOf('ANDROID_FIELDS', idx);
-  const snippet = source.slice(androidIdx, androidIdx + 550);
-  expect(snippet).toContain('Android');
-  expect(snippet).not.toContain('maxLength={1}');
+  const start = source.indexOf('aria-label={`Android ');
+  expect(start).toBeGreaterThan(-1);
+  const openTag = source.lastIndexOf('<input', start);
+  const closeTag = source.indexOf('/>', start);
+  const tag = source.slice(openTag, closeTag + 2);
+  expect(tag).not.toContain('maxLength={1}');
 });
 
 test('applySettings preserves dirty drafts on live broadcasts and updates forced keys', () => {
@@ -108,4 +109,14 @@ test('leader hint recognizes bracket notation and remaps expose raw notation too
   expect(source).toContain('!/^<[CASM]-/i.test(leaderKeyDraft().trim())');
   expect(source).toContain('<kbd title={orig}>{shortcutKeyText(orig)}</kbd>');
   expect(source).toContain('<kbd title={repl}>{shortcutKeyText(repl)}</kbd>');
+});
+
+test('Find resets stale match count on edit and Settings Escape cancels blur-save', () => {
+  const findStart = source.indexOf('  const handleFindInput =');
+  const findEnd = source.indexOf('\n  const navigateFind =', findStart);
+  const findCode = source.slice(findStart, findEnd);
+  expect(findCode.indexOf('setTotalMatches(null)')).toBeLessThan(findCode.indexOf('if (val)'));
+  expect(source).toContain('let cancelBlurSave = false;');
+  expect(source).toContain('let settingsReqSeq = 0;');
+  expect(source).toContain('aria-label="Find in page"');
 });
