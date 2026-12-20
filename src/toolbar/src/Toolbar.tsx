@@ -1364,13 +1364,15 @@ export function Toolbar() {
                   e.stopPropagation();
                 }}
               >
-                <Show when={settingsSaved()}>
-                  <div class="palette-panel-header">
-                    <span class="palette-row-sub">{settingsSaved()}</span>
-                  </div>
-                </Show>
                 <div class="settings-group">
-                  <div class="settings-label">Search engine</div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="settings-label">Search engine</span>
+                    <Show when={settingsSaved()}>
+                      <span class="palette-row-sub" role="status">
+                        {settingsSaved()}
+                      </span>
+                    </Show>
+                  </div>
                   <div class="settings-pills">
                     <For each={SEARCH_ENGINES}>
                       {(engine) => {
