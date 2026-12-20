@@ -14,6 +14,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { generateErrorPage, generateCrashPage, shouldIgnoreError } from './errorPage';
+import { readSearchEngineSetting } from './designKey';
 import { calculateLayout, layout, px, row, type LayoutContainer, type LayoutNode } from './layout';
 import { coverPixel, getWindowSize, registerPaintedContent, registerPaintedContentFallback } from './paint';
 import { sessionPromise } from './session';
@@ -705,7 +706,14 @@ export async function createWindowWithToolbar(
     if (!isStartPage) startSuppression();
     else {
       content.webContents.once('dom-ready', () => {
-        if (!destroyed && !content.isDestroyed() && isActive()) {
+        if (destroyed || content.isDestroyed()) return;
+        const savedEngine = readSearchEngineSetting();
+        if (savedEngine) {
+          void content.webContents
+            .executeJavaScript(`window.__awritSetEngine?.(${JSON.stringify(savedEngine)})`)
+            .catch(() => {});
+        }
+        if (isActive()) {
           content.webContents.focus();
           content.webContents.invalidate();
         }

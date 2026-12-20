@@ -153,6 +153,7 @@ for(let i=0;i<ENGINES.length;i++){
   box.appendChild(b);
 }
 apply(active,false);
+window.__awritSetEngine=function(id){apply(findEngine(id),true);};
 function focusInput(){if(!box.contains(document.activeElement))q.focus();}
 focusInput();
 requestAnimationFrame(focusInput);

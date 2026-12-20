@@ -407,6 +407,24 @@ ipcMain.handle('awrit:update-settings', (event, patch: unknown) => {
       SEARCH_ENGINES.some((e) => e.id === rec.searchEngine)
     ) {
       saveSearchEngineSetting(rec.searchEngine);
+      const { managedViews } = require('./windows');
+      const engineJson = JSON.stringify(rec.searchEngine);
+      for (const view of managedViews) {
+        try {
+          if (
+            !view.destroyed &&
+            !view.content.isDestroyed() &&
+            !view.content.webContents.isDestroyed() &&
+            /^file:\/\/.*\/start\.html(?:[?#]|$)/i.test(view.content.webContents.getURL())
+          ) {
+            void view.content.webContents
+              .executeJavaScript(`window.__awritSetEngine?.(${engineJson})`)
+              .catch(() => {});
+          }
+        } catch {
+          // Ignore views mid-teardown.
+        }
+      }
     }
     if (rec.modifier === 'alt' || rec.modifier === 'ctrl' || rec.modifier === 'super') {
       saveModifier(rec.modifier);

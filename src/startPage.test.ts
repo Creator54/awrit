@@ -66,6 +66,7 @@ describe('startPage', () => {
       writeStartPageFile(dir, 'https://duckduckgo.com/?q=%s', '#101010', 'dark');
       const html = readFileSync(file, 'utf8');
       expect(html).toContain('Search DuckDuckGo or enter URL');
+      expect(html).toContain('window.__awritSetEngine=');
       expect(html.indexOf('localhost|127')).toBeGreaterThan(-1);
       expect(html.indexOf('localhost|127')).toBeLessThan(html.indexOf('^[a-zA-Z][a-zA-Z0-9+.-]*:'));
     } finally {
