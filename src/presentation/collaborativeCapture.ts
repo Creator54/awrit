@@ -10,7 +10,7 @@ import { parseCaptureProvenance, type CaptureProvenance } from '../remote/captur
 import { loadOverlayState } from './overlayToggle';
 import { resolvePresentationTarget } from './target';
 import { normalizeTargetUrl } from './sessionOwnership';
-import { isLocalMiss, REMOTE_TIMEOUT_MS, readStatus, request } from './toolClient';
+import { currentSourceWindowId, isLocalMiss, REMOTE_TIMEOUT_MS, readStatus, request } from './toolClient';
 
 import {
   type RegionBox,
@@ -174,7 +174,7 @@ export async function createFrozenCapture(
   let targetUrl = options.target ? options.target.trim() : undefined;
 
   if (!targetDevice && !targetUrl) {
-    const windowId = options.sourceWindowId !== undefined ? String(options.sourceWindowId) : process.env.KITTY_WINDOW_ID;
+    const windowId = options.sourceWindowId !== undefined ? String(options.sourceWindowId) : currentSourceWindowId();
     const status = await readStatus(options.sourceWindowId !== undefined ? String(options.sourceWindowId) : undefined);
     if (status.viewers.length > 1) throw new Error('Several viewers are open; specify a capture target');
     const viewer = status.viewers[0];
@@ -260,7 +260,7 @@ export async function createFrozenCapture(
                 type: 'capture:request',
                 requestId: reqId,
                 target: targetUrl,
-                sourceWindowId: options.sourceWindowId !== undefined ? String(options.sourceWindowId) : process.env.KITTY_WINDOW_ID,
+                sourceWindowId: options.sourceWindowId !== undefined ? String(options.sourceWindowId) : currentSourceWindowId(),
                 ...(options.waitMs !== undefined ? { waitMs: options.waitMs } : {}),
                 ...(options.waitSelector !== undefined ? { waitSelector: options.waitSelector } : {}),
               }) + '\n',
