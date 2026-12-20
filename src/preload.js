@@ -55,13 +55,22 @@ contextBridge.exposeInMainWorld('ipc', {
   selectTab: (index) => ipcRenderer.send('toolbar:select-tab', index),
   closeTabAt: (index) => ipcRenderer.send('toolbar:close-tab-at', index),
   reopenClosedTab: () => ipcRenderer.send('toolbar:reopen-closed-tab'),
+  onReopenResult: (callback) => {
+    const handler = (_event, ok) => callback(ok);
+    ipcRenderer.on('omnibox:reopen-result', handler);
+    return () => ipcRenderer.removeListener('omnibox:reopen-result', handler);
+  },
   onSetTabs: (callback) => ipcRenderer.on('omnibox:set-tabs', (_event, tabs) => callback(tabs)),
   listDownloads: () => ipcRenderer.invoke('awrit:list-downloads'),
   cancelDownload: (id) => ipcRenderer.invoke('awrit:cancel-download', id),
   openDownload: (id) => ipcRenderer.invoke('awrit:open-download', id),
   revealDownload: (id) => ipcRenderer.invoke('awrit:reveal-download', id),
   clearCompletedDownloads: () => ipcRenderer.invoke('awrit:clear-downloads'),
-  onDownloadsUpdated: (callback) => ipcRenderer.on('downloads:updated', (_event, list) => callback(list)),
+  onDownloadsUpdated: (callback) => {
+    const handler = (_event, list) => callback(list);
+    ipcRenderer.on('downloads:updated', handler);
+    return () => ipcRenderer.removeListener('downloads:updated', handler);
+  },
   getSettings: () => ipcRenderer.invoke('awrit:get-settings'),
   updateSettings: (patch) => ipcRenderer.invoke('awrit:update-settings', patch),
   toggleFind: () => ipcRenderer.send('toolbar:toggle-find'),

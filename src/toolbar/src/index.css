@@ -458,7 +458,8 @@ body {
     padding: 6px 8px;
     border-radius: var(--row-radius);
   }
-  .palette-row:hover {
+  .palette-row:hover,
+  .palette-row.selected {
     background: var(--row-hover-bg);
   }
   .palette-row-main {

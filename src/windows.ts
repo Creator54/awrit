@@ -1833,7 +1833,10 @@ function setupToolbarIPC(
     },
     'toolbar:reopen-closed-tab': () => {
       if (!view.omniboxVisible) return;
-      view.terminal?.actions?.reopenClosedTab();
+      const ok = view.terminal?.actions?.reopenClosedTab() ?? false;
+      if (!view.toolbar.isDestroyed?.() && !view.toolbar.webContents.isDestroyed?.()) {
+        view.toolbar.webContents.send('omnibox:reopen-result', ok);
+      }
     },
     'toolbar:site-info-open': (_event: unknown, open: boolean) => {
       view.siteInfoOpen = open === true;

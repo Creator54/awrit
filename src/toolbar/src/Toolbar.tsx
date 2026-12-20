@@ -82,6 +82,8 @@ export function Toolbar() {
   window.ipc.onSetTabs((tabs) => setOpenTabs(tabs));
   const [paletteView, setPaletteView] = createSignal<PaletteView>('tabs');
   const [panelQuery, setPanelQuery] = createSignal('');
+  const [historyIndex, setHistoryIndex] = createSignal(0);
+  const [reopenStatus, setReopenStatus] = createSignal('');
   const [downloads, setDownloadsStore] = createStore<DownloadEntry[]>([]);
   const setDownloads = (list: DownloadEntry[]) => setDownloadsStore(reconcile(list, { key: 'id' }));
   const activeDownloadCount = createMemo(
@@ -90,7 +92,19 @@ export function Toolbar() {
   const [downloadError, setDownloadError] = createSignal('');
   const [settings, setSettings] = createSignal<AwritSettings | null>(null);
   const [settingsSaved, setSettingsSaved] = createSignal('');
-  window.ipc.onDownloadsUpdated?.((list) => setDownloads(list));
+  const stopDownloadsListener = window.ipc.onDownloadsUpdated?.((list) => setDownloads(list));
+  const stopReopenListener = window.ipc.onReopenResult?.((ok) => {
+    if (ok) {
+      setReopenStatus('');
+      window.ipc.toggleUrlBar();
+    } else {
+      setReopenStatus('No closed tab');
+    }
+  });
+  onCleanup(() => {
+    stopDownloadsListener?.();
+    stopReopenListener?.();
+  });
   const reopenShortcutLabel = createMemo(() => {
     const mod = settings()?.modifier ?? 'alt';
     return `${mod === 'ctrl' ? 'Ctrl' : mod === 'super' ? 'Super' : 'Alt'}+Shift+T`;
@@ -201,6 +215,8 @@ export function Toolbar() {
     if (visible) {
       setPaletteView('tabs');
       setPanelQuery('');
+      setHistoryIndex(0);
+      setReopenStatus('');
       setSettingsSaved('');
       setDownloadError('');
       // Restore URL to the current page when opening; clear on local start.html.
@@ -422,8 +438,9 @@ export function Toolbar() {
       return;
     }
     if (cmd === 'reopen') {
+      setReopenStatus('');
       window.ipc.reopenClosedTab?.();
-      window.ipc.toggleUrlBar();
+      if (!window.ipc.onReopenResult) window.ipc.toggleUrlBar();
       return;
     }
     if (cmd === 'new') {
@@ -571,11 +588,26 @@ export function Toolbar() {
         if (siteInfoOpen()) toggleSiteInfo();
         else setPaletteView('tabs');
         e.preventDefault();
+      } else if (
+        paletteView() === 'history' &&
+        (e.key === 'ArrowDown' || (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'n'))
+      ) {
+        const len = filteredHistoryItems().length;
+        if (len) setHistoryIndex((prev) => (prev + 1) % len);
+        e.preventDefault();
+      } else if (
+        paletteView() === 'history' &&
+        (e.key === 'ArrowUp' || (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p'))
+      ) {
+        const len = filteredHistoryItems().length;
+        if (len) setHistoryIndex((prev) => (prev - 1 + len) % len);
+        e.preventDefault();
       } else if (e.key === 'Enter' && paletteView() === 'history') {
-        const first = filteredHistoryItems()[0];
-        if (first) {
-          window.ipc.navigateTo(first.url);
-          addToHistory(first.title, first.url, first.isSearch);
+        const items = filteredHistoryItems();
+        const picked = items[Math.min(historyIndex(), Math.max(0, items.length - 1))];
+        if (picked) {
+          window.ipc.navigateTo(picked.url);
+          addToHistory(picked.title, picked.url, picked.isSearch);
           window.ipc.toggleUrlBar();
         }
         e.preventDefault();
@@ -863,6 +895,7 @@ export function Toolbar() {
                     setSelectedIndex(e.currentTarget.value.trim() ? 0 : -1);
                   } else {
                     setPanelQuery(e.currentTarget.value);
+                    setHistoryIndex(0);
                   }
                 }}
                 onKeyDown={handleKeyDown}
@@ -919,7 +952,30 @@ export function Toolbar() {
             </div>
 
             <div class="palette-tabs">
-              <div class="flex flex-wrap items-center gap-1" role="tablist" aria-label="Browser views">
+              <div
+                class="flex flex-wrap items-center gap-1"
+                role="tablist"
+                aria-label="Browser views"
+                onKeyDown={(e) => {
+                  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                  const order: readonly PaletteView[] = ['tabs', 'history', 'downloads', 'settings'];
+                  const i = order.indexOf(paletteView());
+                  const next = order[(i + (e.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length];
+                  e.preventDefault();
+                  setSiteInfoOpen(false);
+                  setPaletteView(next);
+                  setReopenStatus('');
+                  setSettingsSaved('');
+                  setDownloadError('');
+                  setHistoryIndex(0);
+                  if (next !== 'tabs') setPanelQuery('');
+                  setSelectedIndex(-1);
+                  if (next === 'downloads') refreshDownloads();
+                  if (next === 'settings') refreshSettings();
+                  const btns = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+                  btns[order.indexOf(next)]?.focus();
+                }}
+              >
                 <For each={(['tabs', 'history', 'downloads', 'settings'] as const)}>
                   {(tab) => (
                     <button
@@ -959,7 +1015,7 @@ export function Toolbar() {
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => runPaletteCommand('reopen')}
               >
-                Reopen
+                {reopenStatus() || 'Reopen'}
               </button>
             </div>
 
@@ -1076,8 +1132,12 @@ export function Toolbar() {
                   }
                 >
                   <For each={filteredHistoryItems()}>
-                    {(item) => (
-                      <div class="palette-row">
+                    {(item, idx) => (
+                      <div
+                        class="palette-row"
+                        classList={{ selected: idx() === historyIndex() }}
+                        onMouseEnter={() => setHistoryIndex(idx())}
+                      >
                         <button
                           type="button"
                           class="palette-row-main"

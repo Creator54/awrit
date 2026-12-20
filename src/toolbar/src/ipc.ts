@@ -125,13 +125,14 @@ export interface BrowserToolbar {
   selectTab: (index: number) => void;
   closeTabAt: (index: number) => void;
   reopenClosedTab: () => void;
+  onReopenResult?: (callback: (ok: boolean) => void) => () => void;
   onSetTabs: (callback: (tabs: OpenTab[]) => void) => void;
   listDownloads: () => Promise<DownloadEntry[]>;
   cancelDownload: (id: string) => Promise<boolean>;
   openDownload: (id: string) => Promise<boolean>;
   revealDownload: (id: string) => Promise<boolean>;
   clearCompletedDownloads: () => Promise<DownloadEntry[]>;
-  onDownloadsUpdated: (callback: (list: DownloadEntry[]) => void) => void;
+  onDownloadsUpdated: (callback: (list: DownloadEntry[]) => void) => () => void;
   getSettings: () => Promise<AwritSettings>;
   updateSettings: (patch: Partial<AwritSettings>) => Promise<AwritSettings>;
   toggleFind: () => void;
