@@ -68,6 +68,13 @@ function isMostlyWhite(buffer: Buffer, width: number, height: number): boolean {
 
 const weakPaintedContents_ = new WeakMap<BrowserWindow, PaintedContent>();
 
+function hasOpaquePixels(bitmap: Buffer): boolean {
+  for (let i = 3; i < bitmap.length; i += 4) {
+    if (bitmap[i] !== 0) return true;
+  }
+  return false;
+}
+
 // assumes animation is supported
 /** One BGRA cover pixel in the terminal background (black when Kitty did not report it); `clear` makes it see-through. */
 export function coverPixel(terminal?: TerminalContext, clear = false): Uint8Array {
@@ -102,6 +109,8 @@ export function registerPaintedContent(
   let coverFrame: AnimationFrame | undefined;
   let coverFrameNumber: number | undefined;
   let overlaySize: { width: number; height: number } | undefined;
+  let overlayHasPixels = false;
+  let contentFrameValid = false;
   let missedPaint = false;
   let missedOverlay = false;
   let fullFrameLoaded = false;
@@ -122,8 +131,22 @@ export function registerPaintedContent(
   }
 
   function drawOverlay() {
-    if (!overlay || !overlayBuffer || !overlaySize || overlayFrameNumber === undefined) return;
+    if (!overlayHasPixels || !overlay || !overlayBuffer || !overlaySize || overlayFrameNumber === undefined) return;
     overlayFrame?.composite(copyRect(overlaySize, overlay.layout), true);
+  }
+
+  function compositeCurrentFrames() {
+    if (!contentFrame || !lastImageSize || (terminal && !terminal.canPaint())) return false;
+    startBatch();
+    try {
+      setModes([Mode.pendingUpdate], true);
+      contentFrame.composite(copyRect(lastImageSize, layoutNode));
+      drawOverlay();
+    } finally {
+      setModes([Mode.pendingUpdate], false);
+      endBatch();
+    }
+    return true;
   }
 
   function submitOverlay() {
@@ -156,12 +179,25 @@ export function registerPaintedContent(
       submitOverlay();
       return;
     }
-    if (!overlayBuffer || overlaySize?.width !== size.width || overlaySize.height !== size.height) {
-      overlayBuffer = new ShmGraphicBuffer(size.width * size.height * 4);
-    }
     const startedAt = frameTrace.enabled ? frameTrace.now() : 0;
     try {
-      overlayBitmap = image.toBitmap();
+      const nextBitmap = image.toBitmap();
+      const hasPixels = hasOpaquePixels(nextBitmap);
+      if (!hasPixels) {
+        if (!overlayHasPixels) return;
+        // Overlay just cleared: release its frame so partial page dirty-rects resume.
+        overlayHasPixels = false;
+        overlayBitmap = undefined;
+        overlayFrame?.delete();
+        overlayFrame = undefined;
+        if (!contentFrameValid || !compositeCurrentFrames()) result.refresh();
+        return;
+      }
+      if (!overlayBuffer || overlaySize?.width !== size.width || overlaySize.height !== size.height) {
+        overlayBuffer = new ShmGraphicBuffer(size.width * size.height * 4);
+      }
+      overlayHasPixels = true;
+      overlayBitmap = nextBitmap;
       overlayBuffer.writeFull(overlayBitmap, size.width);
       overlaySize = size;
       // A blank page may not emit a paint after resize. Initialize its slot
@@ -170,7 +206,8 @@ export function registerPaintedContent(
       if (overlayFrameNumber !== undefined) {
         overlayFrame = containerFrame.loadFrame(overlayFrameNumber, overlayBuffer, size);
       }
-      result.refresh();
+      // Reuse the already-uploaded full page frame instead of re-copying and re-uploading it.
+      if (!contentFrameValid || !compositeCurrentFrames()) result.refresh();
     } finally {
       if (frameTrace.enabled) frameTrace.record('overlay', startedAt);
     }
@@ -201,16 +238,22 @@ export function registerPaintedContent(
         lastImageSize &&
         (!terminal || terminal.canPaint())
       ) {
-        setModes([Mode.pendingUpdate], true);
-        // The blank fill and the page share a slot; restore the retained page.
-        if (lastBitmap) {
-          result.buffer.writeFull(lastBitmap, lastImageSize.width);
-          fullFrameLoaded = true;
+        startBatch();
+        try {
+          setModes([Mode.pendingUpdate], true);
+          // The blank fill and the page share a slot; restore the retained page.
+          if (lastBitmap) {
+            result.buffer.writeFull(lastBitmap, lastImageSize.width);
+            fullFrameLoaded = true;
+          }
+          contentFrame = containerFrame.loadFrame(frameNumber, result.buffer, lastImageSize);
+          contentFrameValid = true;
+          contentFrame.composite(copyRect(lastImageSize, layoutNode));
+          drawOverlay();
+        } finally {
+          setModes([Mode.pendingUpdate], false);
+          endBatch();
         }
-        contentFrame = containerFrame.loadFrame(frameNumber, result.buffer, lastImageSize);
-        contentFrame.composite(copyRect(lastImageSize, layoutNode));
-        drawOverlay();
-        setModes([Mode.pendingUpdate], false);
       }
     },
     destroy() {
@@ -229,6 +272,8 @@ export function registerPaintedContent(
       dirtyBuffer = undefined;
       dirtyBufferSize = 0;
       fullFrameLoaded = false;
+      contentFrameValid = false;
+      overlayHasPixels = false;
       result.buffer = undefined;
       lastBitmap = undefined;
       result.frame?.delete();
@@ -265,11 +310,17 @@ export function registerPaintedContent(
     blackBuffer.writeSolid(px[2], px[1], px[0], px[3]);
     coverFrameNumber ??= frameNumber;
     fullFrameLoaded = false;
+    contentFrameValid = false;
     coverFrame = containerFrame.loadFrame(coverFrameNumber, blackBuffer, size);
-    setModes([Mode.pendingUpdate], true);
-    coverFrame?.composite(copyRect(size, layoutNode));
-    drawOverlay();
-    setModes([Mode.pendingUpdate], false);
+    startBatch();
+    try {
+      setModes([Mode.pendingUpdate], true);
+      coverFrame?.composite(copyRect(size, layoutNode));
+      drawOverlay();
+    } finally {
+      setModes([Mode.pendingUpdate], false);
+      endBatch();
+    }
   }
 
   const unsubscribeCredit = terminal?.onCredit?.(() => {
@@ -344,6 +395,7 @@ export function registerPaintedContent(
       result.buffer = new ShmGraphicBuffer(imageBufferSize);
       result.size = imageBufferSize;
       fullFrameLoaded = false;
+      contentFrameValid = false;
     }
 
     let partial:
@@ -374,6 +426,7 @@ export function registerPaintedContent(
           height: dh,
         };
         const overlapsOverlay =
+          overlayHasPixels &&
           overlayFrame !== undefined &&
           overlay !== undefined &&
           rectsOverlap(rect, overlay.layout.deviceLayout);
@@ -440,10 +493,12 @@ export function registerPaintedContent(
       setModes([Mode.pendingUpdate], true);
       lastImageSize = imageSize;
       if (partial) {
+        contentFrameValid = false;
         contentFrame = containerFrame.loadFrame(frameNumber, partial.buffer, partial.size);
         contentFrame.composite(partial.rect);
       } else if (result.buffer) {
         fullFrameLoaded = true;
+        contentFrameValid = true;
         contentFrame = containerFrame.loadFrame(frameNumber, result.buffer, imageSize);
         contentFrame.composite(copyRect(imageSize, layoutNode));
         drawOverlay();
@@ -468,7 +523,8 @@ export function registerPaintedContent(
       result.buffer.writeFull(lastBitmap, lastImageSize.width);
       contentFrame = containerFrame.loadFrame(frameNumber, result.buffer, lastImageSize);
     }
-    if (overlay && previous.overlayBitmap && previous.overlaySize) {
+    if (overlay && previous.overlayBitmap && previous.overlaySize && hasOpaquePixels(previous.overlayBitmap)) {
+      overlayHasPixels = true;
       overlaySize = previous.overlaySize;
       overlayBitmap = previous.overlayBitmap;
       overlayBuffer = new ShmGraphicBuffer(overlayBitmap.length);

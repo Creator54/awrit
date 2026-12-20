@@ -113,6 +113,15 @@ function paintFixture(noPaint: boolean, freshName = (_write: number) => true) {
       return Buffer.alloc(400);
     },
   };
+  const opaqueImage = {
+    getSize: () => ({ width: 10, height: 10 }),
+    toBitmap() {
+      counts.bitmaps++;
+      const buf = Buffer.alloc(400);
+      for (let i = 3; i < buf.length; i += 4) buf[i] = 255;
+      return buf;
+    },
+  };
   return {
     context,
     counts,
@@ -123,6 +132,7 @@ function paintFixture(noPaint: boolean, freshName = (_write: number) => true) {
     compositedNames,
     compositeRects,
     image,
+    opaqueImage,
     transfers,
   };
 }
@@ -155,11 +165,15 @@ test('toolbar blends into the restored page on every update and removes its list
     fixture.context,
   );
   await fixture.handlers.get('paint')?.({}, {}, fixture.image);
-  fixture.overlayHandlers.get('paint')?.({}, {}, fixture.image);
+  const pubsBeforeOverlay = fixture.counts.publications;
+  fixture.overlayHandlers.get('paint')?.({}, {}, fixture.opaqueImage);
+  // Only the overlay frame is uploaded; the already-loaded full page frame is reused.
+  expect(fixture.counts.publications).toBe(pubsBeforeOverlay + 1);
   expect(fixture.composites).toEqual([false, false, true]);
   const allocations = fixture.counts.allocations;
-  fixture.overlayHandlers.get('paint')?.({}, {}, fixture.image);
+  fixture.overlayHandlers.get('paint')?.({}, {}, fixture.opaqueImage);
   expect(fixture.counts.allocations).toBe(allocations);
+  expect(fixture.counts.publications).toBe(pubsBeforeOverlay + 2);
   await fixture.handlers.get('paint')?.({}, {}, fixture.image);
   expect(fixture.composites.slice(-2)).toEqual([false, true]);
   vm.runInContext('painted.refresh(); painted.refresh(); painted.destroy()', fixture.context);
@@ -311,7 +325,7 @@ test('replacement painter restores page and review before the next Chromium pain
   const fixture = paintFixture(false);
   vm.runInContext('painted = registerPaintedContent(container, window, layout, undefined, undefined, undefined, {window: overlay, layout});', fixture.context);
   await fixture.handlers.get('paint')?.({}, {}, fixture.image);
-  fixture.overlayHandlers.get('paint')?.({}, {}, fixture.image);
+  fixture.overlayHandlers.get('paint')?.({}, {}, fixture.opaqueImage);
   const publications = fixture.counts.publications;
   vm.runInContext('layout.deviceLayout.width = 20; replacement = registerPaintedContent(container, window, layout, undefined, undefined, undefined, {window: overlay, layout}); painted.destroy();', fixture.context);
   expect(fixture.counts.publications).toBeGreaterThan(publications);
@@ -335,7 +349,7 @@ test('toolbar repaint composites without waiting for a page paint after resize',
     'globalThis.result = registerPaintedContent(container, window, layout, undefined, undefined, undefined, {window: overlay, layout});',
     fixture.context,
   );
-  fixture.overlayHandlers.get('paint')?.({}, {}, fixture.image);
+  fixture.overlayHandlers.get('paint')?.({}, {}, fixture.opaqueImage);
   expect(fixture.composites).toEqual([false, false, true]);
   expect(fixture.handlers.has('paint')).toBe(true);
 });
@@ -479,10 +493,19 @@ test('dirty rects upload cropped SHM sub-buffers at 1x scale and fall back on Hi
   expect(fixture.compositeRects.at(-1)).toEqual({ x: 10, y: 20, width: 10, height: 10 });
 
   fixture.context.window.getContentSize = () => [10, 10];
-  fixture.overlayHandlers.get('paint')?.({}, {}, fixture.image);
+  fixture.overlayHandlers.get('paint')?.({}, {}, fixture.opaqueImage);
   await paint({}, { x: 2, y: 3, width: 4, height: 2 }, img);
   expect(written.at(-1)).toEqual({ len: 400, width: 10, firstByte: 1 });
   expect(fixture.compositeRects.at(-1)).toEqual({ x: 10, y: 20, width: 10, height: 10 });
+
+  // Closing the overlay (all-zero alpha) clears its frame and re-enables partial dirty rects.
+  const pubsBeforeClear = fixture.counts.publications;
+  fixture.overlayHandlers.get('paint')?.({}, {}, fixture.image);
+  expect(fixture.counts.publications).toBe(pubsBeforeClear);
+  fixture.overlayHandlers.get('paint')?.({}, {}, fixture.image);
+  expect(fixture.counts.publications).toBe(pubsBeforeClear);
+  await paint({}, { x: 2, y: 3, width: 4, height: 2 }, img);
+  expect(written.at(-1)).toEqual({ len: 32, width: 4, firstByte: 77, rect: { x: 2, y: 3, width: 4, height: 2 } });
 });
 
 test('non-overlapping overlay keeps partial dirty-rect upload and skips overlay re-blend', async () => {
@@ -492,7 +515,11 @@ test('non-overlapping overlay keeps partial dirty-rect upload and skips overlay 
   fixture.context.overlayLayout = overlayLayout;
   const overlayImg = {
     getSize: () => ({ width: 10, height: 2 }),
-    toBitmap: () => Buffer.alloc(80),
+    toBitmap: () => {
+      const buf = Buffer.alloc(80);
+      for (let i = 3; i < buf.length; i += 4) buf[i] = 255;
+      return buf;
+    },
   };
   vm.runInContext(
     'registerPaintedContent(container, window, layout, undefined, undefined, undefined, {window: overlay, layout: overlayLayout})',
