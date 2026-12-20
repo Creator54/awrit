@@ -10,20 +10,25 @@ test('pane wheel scrolls the visible address panel', () => {
   const suggestions = { scrollTop: 0 };
   const panel = { scrollTop: 0 };
   const siteInfo = { scrollTop: 0 };
+  const shortcuts = { scrollTop: 0 };
   let open = false;
+  let helpOpen = false;
   let view = 'tabs';
-  const scroll = new Function('window', 'suggestionsContainerRef', 'palettePanelRef', 'paletteView', 'siteInfoPanelRef', 'siteInfoOpen', `${code}; return window.ipc.scroll;`)(
+  const scroll = new Function('window', 'suggestionsContainerRef', 'palettePanelRef', 'paletteView', 'siteInfoPanelRef', 'siteInfoOpen', 'shortcutResultsRef', 'keyHelp', `${code}; return window.ipc.scroll;`)(
     { ipc: { onScrollSuggestions(this: { scroll?: (delta: number) => void }, handler: (delta: number) => void) { this.scroll = handler; } } },
-    suggestions, panel, () => view, siteInfo, () => open,
+    suggestions, panel, () => view, siteInfo, () => open, shortcuts, () => ({ visible: helpOpen }),
   );
   scroll(12);
   view = 'history';
   scroll(20);
   open = true;
   scroll(35);
+  helpOpen = true;
+  scroll(40);
   expect(suggestions.scrollTop).toBe(12);
   expect(panel.scrollTop).toBe(20);
   expect(siteInfo.scrollTop).toBe(35);
+  expect(shortcuts.scrollTop).toBe(40);
 });
 
 test('site details refresh on navigation and reject closed or superseded replies', async () => {

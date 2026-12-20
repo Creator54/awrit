@@ -522,6 +522,14 @@ describe('handleInput', () => {
     expect(toolbarWebContents.events).toContainEqual(expect.objectContaining({ type: 'mouseWheel', deltaY: -100 }));
   });
 
+  test('wheel scrolling forwards to key help overlay via IPC', () => {
+    const { view, toolbarWebContents } = createView();
+    focusedView.current = view;
+    view.keyHelpVisible = true;
+    handleInput({ eventType: 'mouse', mouseEvent: { kind: 'scrollDown', x: 20, y: 30, modifiers: [] } });
+    expect(toolbarWebContents.send).toHaveBeenCalledWith('toolbar:scroll-suggestions', 100);
+  });
+
   test('a pending permission prompt receives Escape instead of dismissing the overlay', () => {
     const { view, toolbarWebContents } = createView();
     focusedView.current = view;

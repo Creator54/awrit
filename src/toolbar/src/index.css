@@ -425,11 +425,17 @@ body {
   }
   .palette-panel-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: 4px 8px;
     font-size: 12px;
     color: var(--text-muted);
     padding: 2px 4px;
+  }
+  .download-error {
+    font-size: 12px;
+    color: #e0a64a;
   }
   .palette-link-btn {
     border: 0;

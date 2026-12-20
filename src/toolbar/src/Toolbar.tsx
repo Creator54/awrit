@@ -181,6 +181,7 @@ export function Toolbar() {
   let suggestionsContainerRef: HTMLDivElement | undefined;
   let palettePanelRef: HTMLDivElement | undefined;
   let siteInfoPanelRef: HTMLDivElement | undefined;
+  let shortcutResultsRef: HTMLDivElement | undefined;
   let leavingReview = false;
 
   // IPC Listeners
@@ -218,6 +219,7 @@ export function Toolbar() {
       setPaletteView('tabs');
       setPanelQuery('');
       setHistoryIndex(0);
+      setDownloadIndex(0);
       setReopenStatus('');
       setSettingsSaved('');
       setDownloadError('');
@@ -265,11 +267,13 @@ export function Toolbar() {
   // event forwarded from the main process (offscreen webviews don't reliably
   // scroll from synthetic mouseWheel sendInputEvent).
   window.ipc.onScrollSuggestions((deltaY: number) => {
-    const el = siteInfoOpen()
-      ? siteInfoPanelRef
-      : paletteView() === 'tabs'
-        ? suggestionsContainerRef
-        : palettePanelRef;
+    const el = keyHelp().visible
+      ? shortcutResultsRef
+      : siteInfoOpen()
+        ? siteInfoPanelRef
+        : paletteView() === 'tabs'
+          ? suggestionsContainerRef
+          : palettePanelRef;
     if (el) {
       // Pure scroll only — do NOT move the keyboard selection or call
       // scrollIntoView, otherwise the list snaps back to keep the selected
@@ -603,6 +607,7 @@ export function Toolbar() {
     if (next === 'settings') refreshSettings();
   };
 
+  let keyboardPanelNav = false;
   const handleKeyDown = (e: KeyboardEvent) => {
     if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
@@ -622,23 +627,26 @@ export function Toolbar() {
         (e.key === 'ArrowDown' || (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'n'))
       ) {
         const len = filteredHistoryItems().length;
-        if (len) setHistoryIndex((prev) => (prev + 1) % len);
+        if (len) {
+          keyboardPanelNav = true;
+          setHistoryIndex((prev) => (prev + 1) % len);
+        }
         e.preventDefault();
       } else if (
         paletteView() === 'history' &&
         (e.key === 'ArrowUp' || (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p'))
       ) {
         const len = filteredHistoryItems().length;
-        if (len) setHistoryIndex((prev) => (prev - 1 + len) % len);
+        if (len) {
+          keyboardPanelNav = true;
+          setHistoryIndex((prev) => (prev - 1 + len) % len);
+        }
         e.preventDefault();
       } else if (e.key === 'Delete' && e.shiftKey && paletteView() === 'history') {
         const items = filteredHistoryItems();
         const idx = Math.min(historyIndex(), Math.max(0, items.length - 1));
         const picked = items[idx];
-        if (picked) {
-          removeFromHistory(picked.url);
-          setHistoryIndex(Math.max(0, Math.min(idx, items.length - 2)));
-        }
+        if (picked) removeFromHistory(picked.url);
         e.preventDefault();
       } else if (e.key === 'Enter' && paletteView() === 'history') {
         const items = filteredHistoryItems();
@@ -657,14 +665,20 @@ export function Toolbar() {
         (e.key === 'ArrowDown' || (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'n'))
       ) {
         const len = filteredDownloads().length;
-        if (len) setDownloadIndex((prev) => (prev + 1) % len);
+        if (len) {
+          keyboardPanelNav = true;
+          setDownloadIndex((prev) => (prev + 1) % len);
+        }
         e.preventDefault();
       } else if (
         paletteView() === 'downloads' &&
         (e.key === 'ArrowUp' || (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p'))
       ) {
         const len = filteredDownloads().length;
-        if (len) setDownloadIndex((prev) => (prev - 1 + len) % len);
+        if (len) {
+          keyboardPanelNav = true;
+          setDownloadIndex((prev) => (prev - 1 + len) % len);
+        }
         e.preventDefault();
       } else if (e.key === 'Enter' && paletteView() === 'downloads') {
         const items = filteredDownloads();
@@ -768,6 +782,32 @@ export function Toolbar() {
         selectedElement.scrollIntoView({ block: 'nearest' });
       }
     }
+  });
+
+  createEffect(() => {
+    const count = filteredHistoryItems().length;
+    const index = historyIndex();
+    const clamped = Math.max(0, Math.min(index, Math.max(0, count - 1)));
+    if (index !== clamped) setHistoryIndex(clamped);
+  });
+
+  createEffect(() => {
+    const count = filteredDownloads().length;
+    const index = downloadIndex();
+    const clamped = Math.max(0, Math.min(index, Math.max(0, count - 1)));
+    if (index !== clamped) setDownloadIndex(clamped);
+  });
+
+  createEffect(() => {
+    const view = paletteView();
+    if (!omniboxVisible() || siteInfoOpen() || (view !== 'history' && view !== 'downloads')) return;
+    const index = view === 'history' ? historyIndex() : downloadIndex();
+    if (view === 'history') filteredHistoryItems();
+    else filteredDownloads();
+    if (!keyboardPanelNav) return;
+    keyboardPanelNav = false;
+    const row = palettePanelRef?.querySelectorAll<HTMLElement>('.palette-row')[index];
+    row?.scrollIntoView({ block: 'nearest' });
   });
 
   // Global Escape handler for permission popup
@@ -1197,7 +1237,10 @@ export function Toolbar() {
                       <div
                         class="palette-row"
                         classList={{ selected: idx() === historyIndex() }}
-                        onMouseEnter={() => setHistoryIndex(idx())}
+                        onMouseEnter={() => {
+                          keyboardPanelNav = false;
+                          setHistoryIndex(idx());
+                        }}
                       >
                         <button
                           type="button"
@@ -1245,7 +1288,7 @@ export function Toolbar() {
                     {filteredDownloads().length === 1 ? 'file' : 'files'}
                   </span>
                   <Show when={downloadError()}>
-                    <span class="palette-row-sub" role="status">
+                    <span class="download-error" role="alert">
                       {downloadError()}
                     </span>
                   </Show>
@@ -1277,13 +1320,16 @@ export function Toolbar() {
                         <div
                           class="palette-row"
                           classList={{ selected: idx() === downloadIndex() }}
-                          onMouseEnter={() => setDownloadIndex(idx())}
+                          onMouseEnter={() => {
+                            keyboardPanelNav = false;
+                            setDownloadIndex(idx());
+                          }}
                         >
                           <div class="palette-row-main">
                             <span class="palette-row-title truncate">{item.filename}</span>
                             <span class="palette-row-sub truncate">
                               {item.state === 'progressing'
-                                ? `${formatBytes(item.receivedBytes)}${item.totalBytes > 0 ? ` / ${formatBytes(item.totalBytes)} (${pct()}%)` : ''}`
+                                ? `${formatBytes(item.receivedBytes)}${item.totalBytes > 0 ? ` / ${formatBytes(item.totalBytes)} (${pct()}%)` : ' · downloading'}`
                                 : `${item.state} · ${formatBytes(item.receivedBytes || item.totalBytes)}`}
                             </span>
                             <Show when={item.state === 'progressing'}>
@@ -1365,7 +1411,7 @@ export function Toolbar() {
                 }}
               >
                 <div class="settings-group">
-                  <div class="flex items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                     <span class="settings-label">Search engine</span>
                     <Show when={settingsSaved()}>
                       <span class="palette-row-sub" role="status">
@@ -1639,7 +1685,7 @@ export function Toolbar() {
               </button>
             </div>
             <input ref={shortcutSearch} type="search" value={shortcutQuery()} onInput={e => setShortcutQuery(e.currentTarget.value)} aria-label="Search shortcuts" placeholder="Search shortcuts" class="w-full shrink-0 bg-[#222228] border border-[#30303a] rounded-lg px-3 py-2 mb-3 [@media(max-height:200px)]:mb-1 [@media(max-height:200px)]:py-1 text-sm text-[#fbfbfe] placeholder-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-[#a0a0b0]" />
-            <div class="shortcut-results awrit-feedback-input min-h-0 overflow-y-auto overscroll-contain max-h-[60vh] pr-2 pb-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#a0a0b0]" role="region" aria-label="Shortcut results" tabIndex={0}>
+            <div ref={shortcutResultsRef} class="shortcut-results awrit-feedback-input min-h-0 overflow-y-auto overscroll-contain max-h-[60vh] pr-2 pb-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#a0a0b0]" role="region" aria-label="Shortcut results" tabIndex={0}>
               <Show when={shortcutGroups().length} fallback={<p class="text-sm text-[#c8c7d4] py-3">No matching shortcuts</p>}>
                 <For each={shortcutGroups()}>
                   {group => (

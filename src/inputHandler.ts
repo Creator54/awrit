@@ -401,7 +401,7 @@ export function createInputHandler(
         // reliably scroll an offscreen webview, so we scroll the container
         // programmatically in the toolbar. (Vertical wheel only; horizontal
         // wheel still drives page navigation below.)
-        if (view.omniboxVisible && !view.permissionPending && (kind === 'scrollUp' || kind === 'scrollDown')) {
+        if ((view.omniboxVisible || view.keyHelpVisible) && !view.permissionPending && (kind === 'scrollUp' || kind === 'scrollDown')) {
           const direction = kind === 'scrollDown' ? 1 : -1;
           view.toolbar.webContents.send('toolbar:scroll-suggestions', direction * WHEEL_DELTA);
           return true;
