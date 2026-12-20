@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { createStore, reconcile } from 'solid-js/store';
 import { debounce } from '../../debounce';
 import { LOOPBACK_ADDRESS } from '../../loopback';
 import { resolveSearchEngine, SEARCH_ENGINES, SEARCH_ENGINE_STORAGE_KEY } from '../../searchEngines';
@@ -81,10 +82,62 @@ export function Toolbar() {
   window.ipc.onSetTabs((tabs) => setOpenTabs(tabs));
   const [paletteView, setPaletteView] = createSignal<PaletteView>('tabs');
   const [panelQuery, setPanelQuery] = createSignal('');
-  const [downloads, setDownloads] = createSignal<DownloadEntry[]>([]);
+  const [downloads, setDownloadsStore] = createStore<DownloadEntry[]>([]);
+  const setDownloads = (list: DownloadEntry[]) => setDownloadsStore(reconcile(list, { key: 'id' }));
+  const activeDownloadCount = createMemo(
+    () => downloads.filter((d) => d.state === 'progressing').length,
+  );
+  const [downloadError, setDownloadError] = createSignal('');
   const [settings, setSettings] = createSignal<AwritSettings | null>(null);
   const [settingsSaved, setSettingsSaved] = createSignal('');
   window.ipc.onDownloadsUpdated?.((list) => setDownloads(list));
+  const reopenShortcutLabel = createMemo(() => {
+    const mod = settings()?.modifier ?? 'alt';
+    return `${mod === 'ctrl' ? 'Ctrl' : mod === 'super' ? 'Super' : 'Alt'}+Shift+T`;
+  });
+  const refreshDownloads = () => {
+    setDownloadError('');
+    window.ipc
+      .listDownloads?.()
+      .then(setDownloads)
+      .catch(() => setDownloadError('Could not load downloads'));
+  };
+  const refreshSettings = () => {
+    window.ipc
+      .getSettings?.()
+      .then((next) => {
+        if (!next) return;
+        setSettings(next);
+        if (next.searchEngine) {
+          try {
+            localStorage.setItem(SEARCH_ENGINE_STORAGE_KEY, next.searchEngine);
+          } catch {}
+        }
+      })
+      .catch(() => setSettingsSaved('Could not load settings'));
+  };
+  const clearFinishedDownloads = () => {
+    setDownloadError('');
+    window.ipc
+      .clearCompletedDownloads?.()
+      .then((list) => {
+        setDownloads(list);
+        if (paletteView() === 'settings') setSettingsSaved('Downloads cleared');
+      })
+      .catch(() => setDownloadError('Could not clear downloads'));
+  };
+  const runDownloadAction = (
+    action: (() => Promise<boolean>) | undefined,
+    errorMessage: string,
+  ) => {
+    if (!action) return;
+    setDownloadError('');
+    action()
+      .then((ok) => {
+        if (!ok) setDownloadError(errorMessage);
+      })
+      .catch(() => setDownloadError(errorMessage));
+  };
   const [history, setHistory] = createSignal<HistoryItem[]>([]);
   const [selectedIndex, setSelectedIndex] = createSignal(-1);
   const [permissionReq, setPermissionReq] = createSignal<{
@@ -149,23 +202,14 @@ export function Toolbar() {
       setPaletteView('tabs');
       setPanelQuery('');
       setSettingsSaved('');
+      setDownloadError('');
       // Restore URL to the current page when opening; clear on local start.html.
       const committed = lastCommittedUrl();
       const isLocalStart = committed.startsWith('file://') && /\/start\.html(?:[?#]|$)/.test(committed);
       setUrl(isLocalStart ? '' : committed);
       setSelectedIndex(-1);
-      window.ipc.listDownloads?.().then(setDownloads).catch(() => {});
-      window.ipc
-        .getSettings?.()
-        .then((next) => {
-          setSettings(next);
-          if (next?.searchEngine) {
-            try {
-              localStorage.setItem(SEARCH_ENGINE_STORAGE_KEY, next.searchEngine);
-            } catch {}
-          }
-        })
-        .catch(() => {});
+      refreshDownloads();
+      refreshSettings();
       urlFocusTimer = setTimeout(() => {
         if (!omniboxVisible() || permissionReq()) return;
         inputRef?.focus();
@@ -313,7 +357,7 @@ export function Toolbar() {
     if (!trimmed) return { url: '', title: '', isSearch: false };
     if (/^[a-z]+:\/\//i.test(trimmed))
       return { url: trimmed, title: `Go to ${trimmed}`, isSearch: false };
-    if (/^data:[^,\s]*,/i.test(trimmed))
+    if (/^data:[^,]*,/i.test(trimmed) && !trimmed.includes('\n'))
       return { url: trimmed, title: 'Open data URL', isSearch: false };
     if (LOOPBACK_ADDRESS.test(trimmed) && !/\s/.test(trimmed)) {
       try {
@@ -349,6 +393,7 @@ export function Toolbar() {
   };
 
   const addToHistory = (title: string, url: string, isSearch: boolean) => {
+    if (/^data:/i.test(url)) return;
     setHistory((prev) => {
       const filtered = prev.filter((item) => item.url !== url);
       const newHistory = [{ title, url, isSearch }, ...filtered].slice(0, 50);
@@ -369,9 +414,11 @@ export function Toolbar() {
     if (cmd === 'history' || cmd === 'downloads' || cmd === 'settings') {
       setPaletteView(cmd);
       setPanelQuery('');
+      setSettingsSaved('');
+      setDownloadError('');
       setSelectedIndex(-1);
-      if (cmd === 'downloads') window.ipc.listDownloads?.().then(setDownloads).catch(() => {});
-      if (cmd === 'settings') window.ipc.getSettings?.().then(setSettings).catch(() => {});
+      if (cmd === 'downloads') refreshDownloads();
+      if (cmd === 'settings') refreshSettings();
       return;
     }
     if (cmd === 'reopen') {
@@ -395,7 +442,7 @@ export function Toolbar() {
         (c) => !cmdNeedle || c.title.toLowerCase().includes(cmdNeedle) || c.id.includes(cmdNeedle),
       ).map((c) => ({
         title: c.title,
-        url: c.subtitle,
+        url: c.id === 'reopen' ? reopenShortcutLabel() : c.subtitle,
         isSearch: false,
         type: 'command' as const,
         command: c.id,
@@ -487,9 +534,8 @@ export function Toolbar() {
 
   const filteredDownloads = createMemo(() => {
     const q = panelQuery().trim().toLowerCase();
-    const list = downloads();
-    if (!q) return list;
-    return list.filter(
+    if (!q) return downloads;
+    return downloads.filter(
       (d) => d.filename.toLowerCase().includes(q) || d.url.toLowerCase().includes(q),
     );
   });
@@ -529,6 +575,7 @@ export function Toolbar() {
         const first = filteredHistoryItems()[0];
         if (first) {
           window.ipc.navigateTo(first.url);
+          addToHistory(first.title, first.url, first.isSearch);
           window.ipc.toggleUrlBar();
         }
         e.preventDefault();
@@ -737,7 +784,7 @@ export function Toolbar() {
       </Show>
 
       <Show when={omniboxVisible()}>
-        <div class="zen-fixed-wrapper">
+        <div class="zen-fixed-wrapper omnibox-wrapper">
           {/* Transparent layer to catch clicks outside the palette */}
           <div class="zen-backdrop" onMouseDown={() => window.ipc.toggleUrlBar()} />
 
@@ -803,9 +850,9 @@ export function Toolbar() {
                 aria-label="Search or enter address"
                 aria-autocomplete="list"
                 aria-expanded={omniboxVisible()}
-                aria-controls="awrit-suggestions"
+                aria-controls={paletteView() === 'tabs' ? 'awrit-suggestions' : undefined}
                 aria-activedescendant={
-                  selectedIndex() >= 0 && getSuggestions().length
+                  paletteView() === 'tabs' && selectedIndex() >= 0 && getSuggestions().length
                     ? `awrit-suggestion-${selectedIndex()}`
                     : undefined
                 }
@@ -871,40 +918,44 @@ export function Toolbar() {
               </Show>
             </div>
 
-            <div class="palette-tabs" role="tablist" aria-label="Browser views">
-              <For each={(['tabs', 'history', 'downloads', 'settings'] as const)}>
-                {(tab) => (
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={paletteView() === tab}
-                    class="palette-tab-btn"
-                    classList={{ active: paletteView() === tab }}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => {
-                      setSiteInfoOpen(false);
-                      setPaletteView(tab);
-                      if (tab !== 'tabs') setPanelQuery('');
-                      setSelectedIndex(-1);
-                      if (tab === 'downloads') window.ipc.listDownloads?.().then(setDownloads).catch(() => {});
-                      if (tab === 'settings') window.ipc.getSettings?.().then(setSettings).catch(() => {});
-                      inputRef?.focus();
-                    }}
-                  >
-                    {tab === 'tabs'
-                      ? `Tabs${openTabs().length ? ` (${openTabs().length})` : ''}`
-                      : tab === 'history'
-                        ? 'History'
-                        : tab === 'downloads'
-                          ? `Downloads${downloads().filter((d) => d.state === 'progressing').length ? ` (${downloads().filter((d) => d.state === 'progressing').length})` : ''}`
-                          : 'Settings'}
-                  </button>
-                )}
-              </For>
+            <div class="palette-tabs">
+              <div class="flex flex-wrap items-center gap-1" role="tablist" aria-label="Browser views">
+                <For each={(['tabs', 'history', 'downloads', 'settings'] as const)}>
+                  {(tab) => (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={paletteView() === tab}
+                      class="palette-tab-btn"
+                      classList={{ active: paletteView() === tab }}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        setSiteInfoOpen(false);
+                        setPaletteView(tab);
+                        setSettingsSaved('');
+                        setDownloadError('');
+                        if (tab !== 'tabs') setPanelQuery('');
+                        setSelectedIndex(-1);
+                        if (tab === 'downloads') refreshDownloads();
+                        if (tab === 'settings') refreshSettings();
+                        inputRef?.focus();
+                      }}
+                    >
+                      {tab === 'tabs'
+                        ? `Tabs${openTabs().length ? ` (${openTabs().length})` : ''}`
+                        : tab === 'history'
+                          ? 'History'
+                          : tab === 'downloads'
+                            ? `Downloads${activeDownloadCount() ? ` (${activeDownloadCount()})` : ''}`
+                            : 'Settings'}
+                    </button>
+                  )}
+                </For>
+              </div>
               <button
                 type="button"
                 class="palette-tab-btn palette-tab-action"
-                title="Reopen closed tab (Ctrl+Shift+T)"
+                title={`Reopen closed tab (${reopenShortcutLabel()})`}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => runPaletteCommand('reopen')}
               >
@@ -995,7 +1046,16 @@ export function Toolbar() {
 
             {/* History Panel */}
             <Show when={!siteInfoOpen() && paletteView() === 'history'}>
-              <div ref={palettePanelRef} class="palette-panel" role="region" aria-label="Browsing history">
+              <div
+                ref={palettePanelRef}
+                class="palette-panel"
+                role="tabpanel"
+                aria-label="Browsing history"
+                onWheel={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+              >
                 <div class="palette-panel-header">
                   <span>
                     {filteredHistoryItems().length}{' '}
@@ -1023,6 +1083,7 @@ export function Toolbar() {
                           class="palette-row-main"
                           onClick={() => {
                             window.ipc.navigateTo(item.url);
+                            addToHistory(item.title, item.url, item.isSearch);
                             window.ipc.toggleUrlBar();
                           }}
                         >
@@ -1047,17 +1108,31 @@ export function Toolbar() {
 
             {/* Downloads Panel */}
             <Show when={!siteInfoOpen() && paletteView() === 'downloads'}>
-              <div ref={palettePanelRef} class="palette-panel" role="region" aria-label="Downloads">
+              <div
+                ref={palettePanelRef}
+                class="palette-panel"
+                role="tabpanel"
+                aria-label="Downloads"
+                onWheel={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+              >
                 <div class="palette-panel-header">
                   <span>
                     {filteredDownloads().length}{' '}
                     {filteredDownloads().length === 1 ? 'file' : 'files'}
                   </span>
-                  <Show when={downloads().some((d) => d.state !== 'progressing')}>
+                  <Show when={downloadError()}>
+                    <span class="palette-row-sub" role="status">
+                      {downloadError()}
+                    </span>
+                  </Show>
+                  <Show when={downloads.some((d) => d.state !== 'progressing')}>
                     <button
                       type="button"
                       class="palette-link-btn"
-                      onClick={() => window.ipc.clearCompletedDownloads?.().then(setDownloads).catch(() => {})}
+                      onClick={clearFinishedDownloads}
                     >
                       Clear finished
                     </button>
@@ -1065,7 +1140,11 @@ export function Toolbar() {
                 </div>
                 <Show
                   when={filteredDownloads().length > 0}
-                  fallback={<div class="palette-empty">{downloads().length ? 'No matching downloads.' : 'No downloads yet.'}</div>}
+                  fallback={
+                    <div class="palette-empty">
+                      {downloads.length ? 'No matching downloads.' : 'No downloads yet.'}
+                    </div>
+                  }
                 >
                   <For each={filteredDownloads()}>
                     {(item) => {
@@ -1097,7 +1176,14 @@ export function Toolbar() {
                               <button
                                 type="button"
                                 class="palette-row-action"
-                                onClick={() => window.ipc.cancelDownload?.(item.id)}
+                                onClick={() =>
+                                  runDownloadAction(
+                                    window.ipc.cancelDownload
+                                      ? () => window.ipc.cancelDownload(item.id)
+                                      : undefined,
+                                    'Could not cancel download',
+                                  )
+                                }
                               >
                                 Cancel
                               </button>
@@ -1106,14 +1192,28 @@ export function Toolbar() {
                               <button
                                 type="button"
                                 class="palette-row-action"
-                                onClick={() => window.ipc.openDownload?.(item.id)}
+                                onClick={() =>
+                                  runDownloadAction(
+                                    window.ipc.openDownload
+                                      ? () => window.ipc.openDownload(item.id)
+                                      : undefined,
+                                    'Could not open file',
+                                  )
+                                }
                               >
                                 Open
                               </button>
                               <button
                                 type="button"
                                 class="palette-row-action"
-                                onClick={() => window.ipc.revealDownload?.(item.id)}
+                                onClick={() =>
+                                  runDownloadAction(
+                                    window.ipc.revealDownload
+                                      ? () => window.ipc.revealDownload(item.id)
+                                      : undefined,
+                                    'Could not reveal file',
+                                  )
+                                }
                               >
                                 Folder
                               </button>
@@ -1129,7 +1229,16 @@ export function Toolbar() {
 
             {/* Settings Panel */}
             <Show when={!siteInfoOpen() && paletteView() === 'settings'}>
-              <div ref={palettePanelRef} class="palette-panel" role="region" aria-label="Settings">
+              <div
+                ref={palettePanelRef}
+                class="palette-panel"
+                role="tabpanel"
+                aria-label="Settings"
+                onWheel={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+              >
                 <Show when={settingsSaved()}>
                   <div class="palette-panel-header">
                     <span class="palette-row-sub">{settingsSaved()}</span>
@@ -1143,7 +1252,18 @@ export function Toolbar() {
                         <button
                           type="button"
                           class="settings-pill"
-                          classList={{ active: (settings()?.searchEngine ?? SEARCH_ENGINES[0].id) === engine.id }}
+                          classList={{
+                            active:
+                              (settings()?.searchEngine ??
+                                (() => {
+                                  try {
+                                    return localStorage.getItem(SEARCH_ENGINE_STORAGE_KEY);
+                                  } catch {
+                                    return null;
+                                  }
+                                })() ??
+                                SEARCH_ENGINES[0].id) === engine.id,
+                          }}
                           onClick={() => updateSetting({ searchEngine: engine.id })}
                         >
                           {engine.label}
@@ -1185,7 +1305,7 @@ export function Toolbar() {
                     <button
                       type="button"
                       class="settings-pill"
-                      onClick={() => window.ipc.clearCompletedDownloads?.().then(setDownloads).catch(() => {})}
+                      onClick={clearFinishedDownloads}
                     >
                       Clear downloads
                     </button>
@@ -1288,7 +1408,13 @@ export function Toolbar() {
                       <span class="suggestion-title truncate">
                         {formatSuggestionTitle(item.title)}
                       </span>
-                      <Show when={!item.isSearch && !item.title.includes(item.url)}>
+                      <Show
+                        when={
+                          !item.isSearch &&
+                          !item.title.includes(item.url) &&
+                          Boolean(getDomain(item.url))
+                        }
+                      >
                         <span class="suggestion-domain text-[12px] truncate">
                           — {getDomain(item.url)}
                         </span>

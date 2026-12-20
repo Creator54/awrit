@@ -174,8 +174,16 @@ body {
     animation: palette-in var(--duration-fast) var(--ease-decelerate);
   }
 
+  .omnibox-wrapper {
+    align-items: flex-start;
+    padding-top: clamp(12px, 14vh, 100px);
+  }
   .floating-palette {
     width: min(620px, calc(100% - 32px));
+    height: min(420px, calc(100dvh - clamp(12px, 14vh, 100px) - 16px));
+    max-height: calc(100dvh - clamp(12px, 14vh, 100px) - 16px);
+    display: flex;
+    flex-direction: column;
     box-shadow: 0 20px 60px rgba(0, 0, 0, 0.68), 0 4px 16px rgba(0, 0, 0, 0.4);
   }
   .permission-palette { width: min(400px, calc(100% - 24px)); max-height: calc(100dvh - 16px); }
@@ -269,12 +277,11 @@ body {
     flex-direction: column;
     padding: 6px;
     gap: 2px;
-    max-height: 280px;
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
-    flex-grow: 1;
+    flex: 1;
     scrollbar-width: none;
   }
   .suggestions-container::-webkit-scrollbar { display: none; }
@@ -384,6 +391,7 @@ body {
 
   .palette-tabs {
     display: flex;
+    flex: none;
     flex-wrap: wrap;
     align-items: center;
     gap: 4px;
@@ -406,10 +414,17 @@ body {
   .palette-tab-action {
     margin-left: auto;
   }
+  @media (max-width: 390px) {
+    .palette-tab-action {
+      margin-left: 0;
+    }
+  }
 
   .palette-panel {
-    max-height: min(56vh, 360px);
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 6px 10px 10px;
     display: flex;
     flex-direction: column;

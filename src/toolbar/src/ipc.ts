@@ -23,7 +23,6 @@ export interface OpenTab {
 export interface DownloadEntry {
   id: string;
   filename: string;
-  savePath: string;
   url: string;
   totalBytes: number;
   receivedBytes: number;
@@ -33,7 +32,7 @@ export interface DownloadEntry {
 }
 
 export interface AwritSettings {
-  searchEngine: string;
+  searchEngine?: string;
   modifier: 'alt' | 'ctrl' | 'super';
   designKey: string;
   leaderKey: string;

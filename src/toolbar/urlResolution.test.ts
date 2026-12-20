@@ -33,4 +33,9 @@ test('domain navigation and ordinary searches keep their meaning', () => {
     title: 'Open data URL',
     isSearch: false,
   });
+  expect(resolve('data:text/html; charset=utf-8,<h1>Hi</h1>')).toEqual({
+    url: 'data:text/html; charset=utf-8,<h1>Hi</h1>',
+    title: 'Open data URL',
+    isSearch: false,
+  });
 });
