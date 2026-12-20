@@ -34,6 +34,16 @@ const PALETTE_COMMANDS: ReadonlyArray<{ id: CommandId; title: string; subtitle: 
   { id: 'settings', title: 'Settings', subtitle: 'Search engine and shortcuts' },
 ];
 
+function formatKeyLabel(binding: string): string {
+  const m = /^<([A-Za-z-]+)>$/.exec(binding.trim());
+  if (!m) return binding;
+  const parts = m[1].split('-');
+  const map: Record<string, string> = { A: 'Alt', C: 'Ctrl', M: 'Cmd', S: 'Shift' };
+  return parts
+    .map((p) => map[p] ?? (p.length === 1 ? p.toUpperCase() : p))
+    .join('+');
+}
+
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
   if (bytes < 1024) return `${bytes} B`;
@@ -80,6 +90,7 @@ export function Toolbar() {
   const [openTabs, setOpenTabs] = createSignal<OpenTab[]>([]);
   window.ipc.onSetTabs((tabs) => setOpenTabs(tabs));
   const [paletteView, setPaletteView] = createSignal<PaletteView>('tabs');
+  const [panelQuery, setPanelQuery] = createSignal('');
   const [downloads, setDownloads] = createSignal<DownloadEntry[]>([]);
   const [settings, setSettings] = createSignal<AwritSettings | null>(null);
   const [settingsSaved, setSettingsSaved] = createSignal('');
@@ -146,6 +157,7 @@ export function Toolbar() {
     setSiteInfoOpen(false);
     if (visible) {
       setPaletteView('tabs');
+      setPanelQuery('');
       setSettingsSaved('');
       // Restore URL to the current page when opening; clear on local start.html.
       const committed = lastCommittedUrl();
@@ -311,6 +323,8 @@ export function Toolbar() {
     if (!trimmed) return { url: '', title: '', isSearch: false };
     if (/^[a-z]+:\/\//i.test(trimmed))
       return { url: trimmed, title: `Go to ${trimmed}`, isSearch: false };
+    if (/^data:[^,\s]*,/i.test(trimmed))
+      return { url: trimmed, title: 'Open data URL', isSearch: false };
     if (LOOPBACK_ADDRESS.test(trimmed) && !/\s/.test(trimmed)) {
       try {
         new URL(`http://${trimmed}`);
@@ -364,7 +378,7 @@ export function Toolbar() {
   const runPaletteCommand = (cmd: CommandId) => {
     if (cmd === 'history' || cmd === 'downloads' || cmd === 'settings') {
       setPaletteView(cmd);
-      setUrl('');
+      setPanelQuery('');
       setSelectedIndex(-1);
       if (cmd === 'downloads') window.ipc.listDownloads?.().then(setDownloads).catch(() => {});
       if (cmd === 'settings') window.ipc.getSettings?.().then(setSettings).catch(() => {});
@@ -475,14 +489,14 @@ export function Toolbar() {
   };
 
   const filteredHistoryItems = createMemo(() => {
-    const q = url().trim().toLowerCase();
+    const q = panelQuery().trim().toLowerCase();
     const list = history();
     if (!q) return list;
     return list.filter((h) => h.title.toLowerCase().includes(q) || h.url.toLowerCase().includes(q));
   });
 
   const filteredDownloads = createMemo(() => {
-    const q = url().trim().toLowerCase();
+    const q = panelQuery().trim().toLowerCase();
     const list = downloads();
     if (!q) return list;
     return list.filter(
@@ -531,7 +545,7 @@ export function Toolbar() {
       } else if (e.key === 'Enter') {
         e.preventDefault();
       } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'u') {
-        setUrl('');
+        setPanelQuery('');
         e.preventDefault();
       }
       return;
@@ -805,10 +819,14 @@ export function Toolbar() {
                     ? `awrit-suggestion-${selectedIndex()}`
                     : undefined
                 }
-                value={url()}
+                value={paletteView() === 'tabs' ? url() : panelQuery()}
                 onInput={(e) => {
-                  setUrl(e.currentTarget.value);
-                  setSelectedIndex(e.currentTarget.value.trim() ? 0 : -1);
+                  if (paletteView() === 'tabs') {
+                    setUrl(e.currentTarget.value);
+                    setSelectedIndex(e.currentTarget.value.trim() ? 0 : -1);
+                  } else {
+                    setPanelQuery(e.currentTarget.value);
+                  }
                 }}
                 onKeyDown={handleKeyDown}
                 placeholder={
@@ -825,7 +843,7 @@ export function Toolbar() {
                 autocorrect="off"
                 autocapitalize="off"
               />
-              <Show when={url()}>
+              <Show when={paletteView() === 'tabs' ? url() : panelQuery()}>
                 <button
                   type="button"
                   class="omnibox-clear-btn"
@@ -834,8 +852,12 @@ export function Toolbar() {
                   tabindex={-1}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => {
-                    setUrl('');
-                    setSelectedIndex(-1);
+                    if (paletteView() === 'tabs') {
+                      setUrl('');
+                      setSelectedIndex(-1);
+                    } else {
+                      setPanelQuery('');
+                    }
                     inputRef?.focus();
                   }}
                 >
@@ -872,6 +894,7 @@ export function Toolbar() {
                     onClick={() => {
                       setSiteInfoOpen(false);
                       setPaletteView(tab);
+                      if (tab !== 'tabs') setPanelQuery('');
                       setSelectedIndex(-1);
                       if (tab === 'downloads') window.ipc.listDownloads?.().then(setDownloads).catch(() => {});
                       if (tab === 'settings') window.ipc.getSettings?.().then(setSettings).catch(() => {});
@@ -984,7 +1007,10 @@ export function Toolbar() {
             <Show when={!siteInfoOpen() && paletteView() === 'history'}>
               <div ref={palettePanelRef} class="palette-panel" role="region" aria-label="Browsing history">
                 <div class="palette-panel-header">
-                  <span>{filteredHistoryItems().length} items</span>
+                  <span>
+                    {filteredHistoryItems().length}{' '}
+                    {filteredHistoryItems().length === 1 ? 'item' : 'items'}
+                  </span>
                   <Show when={history().length > 0}>
                     <button type="button" class="palette-link-btn" onClick={clearAllHistory}>
                       Clear all
@@ -1029,7 +1055,10 @@ export function Toolbar() {
             <Show when={!siteInfoOpen() && paletteView() === 'downloads'}>
               <div ref={palettePanelRef} class="palette-panel" role="region" aria-label="Downloads">
                 <div class="palette-panel-header">
-                  <span>{filteredDownloads().length} files</span>
+                  <span>
+                    {filteredDownloads().length}{' '}
+                    {filteredDownloads().length === 1 ? 'file' : 'files'}
+                  </span>
                   <Show when={downloads().some((d) => d.state !== 'progressing')}>
                     <button
                       type="button"
@@ -1103,12 +1132,11 @@ export function Toolbar() {
             {/* Settings Panel */}
             <Show when={!siteInfoOpen() && paletteView() === 'settings'}>
               <div ref={palettePanelRef} class="palette-panel" role="region" aria-label="Settings">
-                <div class="palette-panel-header">
-                  <span>Settings</span>
-                  <Show when={settingsSaved()}>
+                <Show when={settingsSaved()}>
+                  <div class="palette-panel-header">
                     <span class="palette-row-sub">{settingsSaved()}</span>
-                  </Show>
-                </div>
+                  </div>
+                </Show>
                 <div class="settings-group">
                   <div class="settings-label">Search engine</div>
                   <div class="settings-pills">
@@ -1146,7 +1174,8 @@ export function Toolbar() {
                 <div class="settings-group">
                   <div class="settings-label">Keys</div>
                   <div class="palette-row-sub">
-                    Feedback: {settings()?.designKey ?? 'Alt+D'} · Leader: {settings()?.leaderKey ?? 'Space'}
+                    Feedback: {formatKeyLabel(settings()?.designKey ?? '<A-d>')} · Leader:{' '}
+                    {formatKeyLabel(settings()?.leaderKey ?? '<Space>')}
                   </div>
                 </div>
                 <div class="settings-group">

@@ -171,12 +171,6 @@ export function createPaneSession(deps: PaneSessionDeps) {
       throw error;
     }
   };
-  const closeOverlays = (target: WindowView | undefined) => {
-    if (!target) return;
-    if (target.keyHelpVisible) target.toggleKeyHelp();
-    if (target.omniboxVisible) target.toggleOmnibox();
-    if (target.findVisible) target.toggleFind();
-  };
   const stopPageStream = (target: WindowView) => {
     const stream = pageStreams.get(target);
     if (!stream) return;
@@ -186,14 +180,18 @@ export function createPaneSession(deps: PaneSessionDeps) {
   };
   const showPage = (next: WindowView | undefined) => {
     if (!next) return false;
-    if (view && view !== next) closeOverlays(view);
+    if (view && view !== next) {
+      if (view.keyHelpVisible) view.toggleKeyHelp();
+      if (view.omniboxVisible) view.toggleOmnibox();
+      if (view.findVisible) view.toggleFind();
+    }
     view = next;
     const pane = agentPanes.get(connectionId);
     if (pane) pane.view = next;
     next.relayout(true);
     next.focusedContent?.focus?.();
-    const wc = next.content.webContents;
-    if (typeof wc.getTitle === 'function' && !wc.isDestroyed?.()) {
+    const wc = next.content?.webContents;
+    if (typeof wc?.getTitle === 'function' && !wc.isDestroyed?.()) {
       const title = wc.getTitle();
       if (title) terminal.output?.setTitle?.(title);
     }

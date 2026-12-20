@@ -28,4 +28,9 @@ test('domain navigation and ordinary searches keep their meaning', () => {
   for (const query of ['localhost tutorial', 'localhostevil', 'localhost:abc', 'localhost:99999']) {
     expect(resolve(query).isSearch).toBe(true);
   }
+  expect(resolve('data:text/html,<h1>Hi</h1>')).toEqual({
+    url: 'data:text/html,<h1>Hi</h1>',
+    title: 'Open data URL',
+    isSearch: false,
+  });
 });

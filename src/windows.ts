@@ -1044,7 +1044,7 @@ export async function createWindowWithToolbar(
         }
 
         const sendSignal = () => {
-          if (destroyed || this.toolbar.isDestroyed() || this.toolbar.webContents.isDestroyed()) return;
+          if (this.toolbar.isDestroyed?.() || this.toolbar.webContents.isDestroyed?.()) return;
           if (!this.toolbar.webContents.isLoading()) {
             this.toolbar.webContents.send('omnibox:set-visible', this.omniboxVisible);
             sendTabs();
@@ -1239,7 +1239,7 @@ export async function createWindowWithToolbar(
           const bindings = getAllKeyBindings();
 
           const sendSignal = () => {
-            if (destroyed || this.toolbar.isDestroyed() || this.toolbar.webContents.isDestroyed()) return;
+            if (this.toolbar.isDestroyed?.() || this.toolbar.webContents.isDestroyed?.()) return;
             this.toolbar.webContents.send('awrit:set-key-help-visible', {
               visible: this.keyHelpVisible,
               bindings,

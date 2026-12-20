@@ -118,102 +118,6 @@ ipcMain.handle('awrit:clear-site-cookies', async (event, url: string) => {
   }
 });
 
-function isToolbarSender(sender: WebContents): boolean {
-  const { managedViews } = require('./windows');
-  return managedViews.some(
-    (view: { destroyed?: boolean; toolbar: { isDestroyed: () => boolean; webContents: WebContents } }) =>
-      !view.destroyed && !view.toolbar.isDestroyed() && view.toolbar.webContents === sender,
-  );
-}
-
-let downloadBroadcastInstalled = false;
-function ensureDownloadBroadcast() {
-  if (downloadBroadcastInstalled) return;
-  downloadBroadcastInstalled = true;
-  subscribeDownloads((list) => {
-    const { managedViews } = require('./windows');
-    for (const view of managedViews) {
-      try {
-        if (!view.destroyed && !view.toolbar.isDestroyed() && !view.toolbar.webContents.isDestroyed()) {
-          view.toolbar.webContents.send('downloads:updated', list);
-        }
-      } catch {
-        // Ignore views mid-teardown.
-      }
-    }
-  });
-}
-
-ipcMain.handle('awrit:list-downloads', (event) => {
-  if (!isToolbarSender(event.sender)) return [];
-  ensureDownloadBroadcast();
-  return listDownloads();
-});
-
-ipcMain.handle('awrit:cancel-download', (event, id: unknown) => {
-  if (!isToolbarSender(event.sender) || typeof id !== 'string') return false;
-  return cancelDownload(id);
-});
-
-ipcMain.handle('awrit:open-download', async (event, id: unknown) => {
-  if (!isToolbarSender(event.sender) || typeof id !== 'string') return false;
-  const saved = getCompletedDownloadPath(id);
-  if (!saved) return false;
-  const err = await shell.openPath(saved);
-  return err === '';
-});
-
-ipcMain.handle('awrit:reveal-download', (event, id: unknown) => {
-  if (!isToolbarSender(event.sender) || typeof id !== 'string') return false;
-  const saved = getCompletedDownloadPath(id);
-  if (!saved) return false;
-  shell.showItemInFolder(saved);
-  return true;
-});
-
-ipcMain.handle('awrit:clear-downloads', (event) => {
-  if (!isToolbarSender(event.sender)) return [];
-  ensureDownloadBroadcast();
-  return clearCompletedDownloads();
-});
-
-function currentSettings() {
-  return {
-    searchEngine: readSearchEngineSetting() ?? SEARCH_ENGINES[0].id,
-    modifier: readModifier(),
-    designKey: readDesignKey(),
-    leaderKey: readLeaderKey(),
-  };
-}
-
-ipcMain.handle('awrit:get-settings', (event) => {
-  if (!isToolbarSender(event.sender)) return null;
-  return currentSettings();
-});
-
-ipcMain.handle('awrit:update-settings', (event, patch: unknown) => {
-  if (!isToolbarSender(event.sender)) return null;
-  if (patch && typeof patch === 'object') {
-    const rec = patch as Record<string, unknown>;
-    if (
-      typeof rec.searchEngine === 'string' &&
-      SEARCH_ENGINES.some((e) => e.id === rec.searchEngine)
-    ) {
-      saveSearchEngineSetting(rec.searchEngine);
-    }
-    if (rec.modifier === 'alt' || rec.modifier === 'ctrl' || rec.modifier === 'super') {
-      saveModifier(rec.modifier);
-    }
-    if (typeof rec.designKey === 'string' && rec.designKey.trim() && rec.designKey.length <= 32) {
-      saveDesignKey(rec.designKey.trim());
-    }
-    if (typeof rec.leaderKey === 'string' && rec.leaderKey.trim() && rec.leaderKey.length <= 32) {
-      saveLeaderKey(rec.leaderKey.trim());
-    }
-  }
-  return currentSettings();
-});
-
 ipcMain.on(
   'awrit:set-site-permission',
   (event, url: string, permission: string, choice: 'ask' | 'allow' | 'block') => {
@@ -420,3 +324,99 @@ export async function flushProfileSessions(): Promise<void> {
     await session.cookies.flushStore();
   }
 }
+
+function isToolbarSender(sender: WebContents): boolean {
+  const { managedViews } = require('./windows');
+  return managedViews.some(
+    (view: { destroyed?: boolean; toolbar: { isDestroyed: () => boolean; webContents: WebContents } }) =>
+      !view.destroyed && !view.toolbar.isDestroyed() && view.toolbar.webContents === sender,
+  );
+}
+
+let downloadBroadcastInstalled = false;
+function ensureDownloadBroadcast() {
+  if (downloadBroadcastInstalled) return;
+  downloadBroadcastInstalled = true;
+  subscribeDownloads((list) => {
+    const { managedViews } = require('./windows');
+    for (const view of managedViews) {
+      try {
+        if (!view.destroyed && !view.toolbar.isDestroyed() && !view.toolbar.webContents.isDestroyed()) {
+          view.toolbar.webContents.send('downloads:updated', list);
+        }
+      } catch {
+        // Ignore views mid-teardown.
+      }
+    }
+  });
+}
+
+ipcMain.handle('awrit:list-downloads', (event) => {
+  if (!isToolbarSender(event.sender)) return [];
+  ensureDownloadBroadcast();
+  return listDownloads();
+});
+
+ipcMain.handle('awrit:cancel-download', (event, id: unknown) => {
+  if (!isToolbarSender(event.sender) || typeof id !== 'string') return false;
+  return cancelDownload(id);
+});
+
+ipcMain.handle('awrit:open-download', async (event, id: unknown) => {
+  if (!isToolbarSender(event.sender) || typeof id !== 'string') return false;
+  const saved = getCompletedDownloadPath(id);
+  if (!saved) return false;
+  const err = await shell.openPath(saved);
+  return err === '';
+});
+
+ipcMain.handle('awrit:reveal-download', (event, id: unknown) => {
+  if (!isToolbarSender(event.sender) || typeof id !== 'string') return false;
+  const saved = getCompletedDownloadPath(id);
+  if (!saved) return false;
+  shell.showItemInFolder(saved);
+  return true;
+});
+
+ipcMain.handle('awrit:clear-downloads', (event) => {
+  if (!isToolbarSender(event.sender)) return [];
+  ensureDownloadBroadcast();
+  return clearCompletedDownloads();
+});
+
+function currentSettings() {
+  return {
+    searchEngine: readSearchEngineSetting() ?? SEARCH_ENGINES[0].id,
+    modifier: readModifier(),
+    designKey: readDesignKey(),
+    leaderKey: readLeaderKey(),
+  };
+}
+
+ipcMain.handle('awrit:get-settings', (event) => {
+  if (!isToolbarSender(event.sender)) return null;
+  return currentSettings();
+});
+
+ipcMain.handle('awrit:update-settings', (event, patch: unknown) => {
+  if (!isToolbarSender(event.sender)) return null;
+  if (patch && typeof patch === 'object') {
+    const rec = patch as Record<string, unknown>;
+    if (
+      typeof rec.searchEngine === 'string' &&
+      SEARCH_ENGINES.some((e) => e.id === rec.searchEngine)
+    ) {
+      saveSearchEngineSetting(rec.searchEngine);
+    }
+    if (rec.modifier === 'alt' || rec.modifier === 'ctrl' || rec.modifier === 'super') {
+      saveModifier(rec.modifier);
+    }
+    if (typeof rec.designKey === 'string' && rec.designKey.trim() && rec.designKey.length <= 32) {
+      saveDesignKey(rec.designKey.trim());
+    }
+    if (typeof rec.leaderKey === 'string' && rec.leaderKey.trim() && rec.leaderKey.length <= 32) {
+      saveLeaderKey(rec.leaderKey.trim());
+    }
+  }
+  return currentSettings();
+});

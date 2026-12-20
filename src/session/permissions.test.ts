@@ -41,7 +41,7 @@ async function permissionHarness() {
   const source = fs.readFileSync(path.join(import.meta.dir, '..', 'session.ts'), 'utf8');
   const isolatedSource = source
     .replace(/^import .* from 'electron';$/m, "const { app, session: ElectronSession, ipcMain } = require('electron');")
-    .replace(/^import \{(.*)\} from '(\.[^']+)';$/gm, "const {$1} = require('$2');")
+    .replace(/^import \{([\s\S]*?)\} from '(\.[^']+)';$/gm, "const {$1} = require('$2');")
     .replace(/^export /gm, '');
   const compiled = new Bun.Transpiler({ loader: 'ts', target: 'node' }).transformSync(isolatedSource);
   const getProfileSession = vm.runInNewContext(`${compiled}\ngetProfileSession;`, {
@@ -52,6 +52,8 @@ async function permissionHarness() {
         return { profilePartition: () => 'test-partition', legacyPartitionExists: () => false };
       if (name === './downloads') return { downloadsFolder: () => '/tmp', handleDownloads: () => {} };
       if (name === './folderGrants') return { permitsFileSystem: () => false };
+      if (name === './designKey') return {};
+      if (name === './searchEngines') return { SEARCH_ENGINES: [{ id: 'google' }] };
       throw new Error(`Unexpected import: ${name}`);
     },
     URL,
