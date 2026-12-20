@@ -556,36 +556,36 @@ export async function createWindowWithToolbar(
           borderRadius: '2px',
           zIndex: '2147483647',
           pointerEvents: 'none',
-          transition: 'opacity 0.8s ease-out',
           opacity: '0'
         });
         (document.body || document.documentElement).appendChild(scrollbar);
 
         var t;
-        window.addEventListener('scroll', function () {
-          // Toggle class for nested scrollbars (legacy instant behavior)
-          document.documentElement.classList.add('awrit-scrolling');
-          
-          // Smooth DOM scrollbar for root window
+        var rafPending = false;
+        function updateScrollbar() {
+          rafPending = false;
           var docHeight = document.documentElement.scrollHeight;
           var winHeight = window.innerHeight;
           if (docHeight > winHeight) {
             var heightRatio = winHeight / docHeight;
             var scrollbarHeight = Math.max(winHeight * heightRatio, 20);
             var scrollbarTop = (window.scrollY / (docHeight - winHeight)) * (winHeight - scrollbarHeight);
-            
             scrollbar.style.height = scrollbarHeight + 'px';
             scrollbar.style.transform = 'translateY(' + scrollbarTop + 'px)';
-            scrollbar.style.transition = 'opacity 0.1s ease-in';
             scrollbar.style.opacity = '1';
           }
-          
+        }
+        window.addEventListener('scroll', function () {
+          document.documentElement.classList.add('awrit-scrolling');
+          if (!rafPending) {
+            rafPending = true;
+            requestAnimationFrame(updateScrollbar);
+          }
           clearTimeout(t);
           t = setTimeout(function () {
             document.documentElement.classList.remove('awrit-scrolling');
-            scrollbar.style.transition = 'opacity 0.8s ease-out';
             scrollbar.style.opacity = '0';
-          }, 1500);
+          }, 900);
         }, { capture: true, passive: true });
       })();
     `);

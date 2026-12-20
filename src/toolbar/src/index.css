@@ -139,8 +139,6 @@ body {
   :root { --duration-fast: 0ms; }
 }
 
-@keyframes palette-in { from { opacity: 0; transform: translateY(-4px); } }
-
 @layer components {
   /* Rigid Centering & Scroll Capture */
   .zen-fixed-wrapper {
@@ -171,7 +169,6 @@ body {
     pointer-events: auto;
     max-height: calc(100dvh - 32px);
     min-width: 0;
-    animation: palette-in var(--duration-fast) var(--ease-decelerate);
   }
 
   .floating-palette {
