@@ -174,14 +174,10 @@ body {
     animation: palette-in var(--duration-fast) var(--ease-decelerate);
   }
 
-  .omnibox-wrapper {
-    align-items: flex-start;
-    padding-top: clamp(12px, 14vh, 100px);
-  }
   .floating-palette {
     width: min(620px, calc(100% - 32px));
-    height: min(420px, calc(100dvh - clamp(12px, 14vh, 100px) - 16px));
-    max-height: calc(100dvh - clamp(12px, 14vh, 100px) - 16px);
+    height: min(360px, calc(100dvh - 32px));
+    max-height: calc(100dvh - 32px);
     display: flex;
     flex-direction: column;
     box-shadow: 0 20px 60px rgba(0, 0, 0, 0.68), 0 4px 16px rgba(0, 0, 0, 0.4);

@@ -816,7 +816,7 @@ export function Toolbar() {
       </Show>
 
       <Show when={omniboxVisible()}>
-        <div class="zen-fixed-wrapper omnibox-wrapper">
+        <div class="zen-fixed-wrapper">
           {/* Transparent layer to catch clicks outside the palette */}
           <div class="zen-backdrop" onMouseDown={() => window.ipc.toggleUrlBar()} />
 
