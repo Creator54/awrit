@@ -135,9 +135,10 @@ function findEngine(id){
   return ENGINES.find(e=>e.id===id)||ENGINES.find(e=>e.id===DEFAULT_ID)||ENGINES[0];
 }
 let active=findEngine(readSaved());
-function apply(next,persist){
+function apply(next,persist,notify){
   active=next;
   if(persist)writeSaved(next.id);
+  if(notify)window.postMessage({type:'awrit:set-search-engine',id:next.id},'*');
   q.placeholder='Search '+next.label+' or enter URL';
   for(const btn of box.children){
     btn.setAttribute('aria-pressed',btn.dataset.id===next.id?'true':'false');
@@ -149,11 +150,11 @@ for(let i=0;i<ENGINES.length;i++){
   b.type='button';
   b.dataset.id=e.id;
   b.textContent=e.label;
-  b.addEventListener('click',()=>{apply(e,true);q.focus();});
+  b.addEventListener('click',()=>{apply(e,true,true);q.focus();});
   box.appendChild(b);
 }
-apply(active,false);
-window.__awritSetEngine=function(id){apply(findEngine(id),true);};
+apply(active,false,false);
+window.__awritSetEngine=function(id){apply(findEngine(id),true,false);};
 function focusInput(){if(!box.contains(document.activeElement))q.focus();}
 focusInput();
 requestAnimationFrame(focusInput);
@@ -166,7 +167,7 @@ box.addEventListener('keydown',e=>{
   const i=ENGINES.indexOf(active);
   const next=ENGINES[(i+(e.key==='ArrowRight'?1:ENGINES.length-1))%ENGINES.length];
   e.preventDefault();
-  apply(next,true);
+  apply(next,true,true);
   box.children[ENGINES.indexOf(next)]?.focus();
 });
 

@@ -89,6 +89,8 @@ describe('startPage', () => {
       expect(submit('About:blank')).toBe('About:blank');
       expect(submit('about: something')).toBe('https://duckduckgo.com/?q=about%3A%20something');
       expect(submit('MAILTO:a@b.com')).toBe('MAILTO:a@b.com');
+      expect(html).toContain('apply(e,true,true)');
+      expect(html).toContain('window.__awritSetEngine=function(id){apply(findEngine(id),true,false);};');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

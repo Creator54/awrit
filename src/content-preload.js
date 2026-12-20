@@ -100,9 +100,17 @@ document.addEventListener('copy', (event) => {
 // The page can post this message itself, so it is honored only while the user's
 // own click or key is active: the same rule browsers apply to writeText.
 window.addEventListener('message', (event) => {
-  if (event.source !== window || event.data?.type !== 'awrit:write-text') return;
-  if (typeof event.data.text !== 'string' || !event.data.text || !navigator.userActivation?.isActive) return;
-  ipcRenderer.send('awrit:copy-to-clipboard', event.data.text);
+  if (event.source !== window || !navigator.userActivation?.isActive) return;
+  if (event.data?.type === 'awrit:write-text' && typeof event.data.text === 'string' && event.data.text) {
+    ipcRenderer.send('awrit:copy-to-clipboard', event.data.text);
+  } else if (
+    event.data?.type === 'awrit:set-search-engine' &&
+    typeof event.data.id === 'string' &&
+    location.protocol === 'file:' &&
+    /\/start\.html(?:[?#]|$)/i.test(location.href)
+  ) {
+    ipcRenderer.send('awrit:set-search-engine', event.data.id);
+  }
 });
 
 /**
