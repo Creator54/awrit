@@ -5,6 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { validateBindingRemap } from './browserShortcutSettings';
+import { getAdbHtml } from './adb/template';
 import {
   ANDROID_ACTIONS,
   normalizeHomepage,
@@ -172,5 +173,24 @@ describe('settings IPC validation and trust boundary', () => {
     h.setEngine('kagi', h.contentEvent(h.mainFrame));
     expect(readSearchEngineSetting(h.settingsFile)).toBe('kagi');
     expect(h.sent.some((m) => m.channel === 'settings:updated')).toBe(true);
+  });
+
+  test('Android template applyAndroidKeys replaces leader and action lookup live', () => {
+    const html = getAdbHtml(1080, 2400);
+    const match = html.match(/function applyAndroidKeys\(cfg\) \{([\s\S]*?)\n\}/);
+    if (!match) throw new Error('applyAndroidKeys missing');
+    const ANDROID: { leader: string; keys: Record<string, string> } = {
+      leader: '<Space>',
+      keys: { controls: 'c' },
+    };
+    const LEADER_ACTIONS: Record<string, string> = { c: 'controls' };
+    new Function('ANDROID', 'LEADER_ACTIONS', 'cfg', match[1])(ANDROID, LEADER_ACTIONS, {
+      leader: '<A-b>',
+      keys: { controls: 'z', back: 'x', home: 'h', rotate: 'r', screenshot: 's' },
+    });
+    expect(ANDROID.leader).toBe('<A-b>');
+    expect(LEADER_ACTIONS.c).toBeUndefined();
+    expect(LEADER_ACTIONS.z).toBe('controls');
+    expect(LEADER_ACTIONS.x).toBe('back');
   });
 });

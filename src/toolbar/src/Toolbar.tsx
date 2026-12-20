@@ -1642,7 +1642,9 @@ export function Toolbar() {
                   <Show
                     when={
                       !leaderKeyDraft().includes('+') &&
-                      !/^F([1-9]|1[0-2])$/i.test(leaderKeyDraft().trim())
+                      !/^F([1-9]|1[0-2])$/i.test(leaderKeyDraft().trim()) &&
+                      !/^<[CASM]-/i.test(leaderKeyDraft().trim()) &&
+                      !/^<F([1-9]|1[0-2])>$/i.test(leaderKeyDraft().trim())
                     }
                   >
                     <div class="palette-row-sub">
@@ -1672,7 +1674,11 @@ export function Toolbar() {
                             aria-label={`Android ${label} key`}
                             value={androidDraft()[key]}
                             onInput={(e) => {
-                              const nextChar = e.currentTarget.value.slice(-1);
+                              const typed = (e as InputEvent).data;
+                              const nextChar =
+                                typed && typed.length === 1
+                                  ? typed
+                                  : e.currentTarget.value.slice(-1);
                               setAndroidDraft((prev) => ({ ...prev, [key]: nextChar }));
                               e.currentTarget.value = nextChar;
                             }}
@@ -1731,7 +1737,8 @@ export function Toolbar() {
                     {([orig, repl]) => (
                       <div class="settings-remap-row">
                         <span>
-                          <kbd>{shortcutKeyText(orig)}</kbd> → <kbd>{shortcutKeyText(repl)}</kbd>
+                          <kbd title={orig}>{shortcutKeyText(orig)}</kbd> →{' '}
+                          <kbd title={repl}>{shortcutKeyText(repl)}</kbd>
                         </span>
                         <button
                           type="button"

@@ -582,7 +582,10 @@ ipcMain.handle('awrit:update-settings', (event, patch: unknown) => {
       return { settings: currentSettings(), error: 'Invalid key remaps' };
     }
     const { validateBindingRemap } = require('./browserShortcutSettings');
-    const baseBindings = require('./browserConfig').getBaseBrowserBindings();
+    const baseBindings = require('./browserConfig').getBaseBrowserBindings(
+      undefined,
+      staged.modifier,
+    );
     const effective = baseBindings ? { ...baseBindings } : {};
     const clean: Record<string, string> = {};
     for (const [orig, repl] of Object.entries(rec.bindingRemaps as Record<string, unknown>)) {

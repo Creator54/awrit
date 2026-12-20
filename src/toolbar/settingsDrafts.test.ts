@@ -102,3 +102,9 @@ test('applySettings preserves dirty drafts on live broadcasts and updates forced
   applySettings(next, ['homepage']);
   expect(homepage).toBe('https://b.example/');
 });
+
+test('leader hint recognizes bracket notation and remaps expose raw notation tooltips', () => {
+  expect(source).toContain('!/^<[CASM]-/i.test(leaderKeyDraft().trim())');
+  expect(source).toContain('<kbd title={orig}>{shortcutKeyText(orig)}</kbd>');
+  expect(source).toContain('<kbd title={repl}>{shortcutKeyText(repl)}</kbd>');
+});

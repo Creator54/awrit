@@ -1,14 +1,16 @@
 import { buildBrowserBindings } from './browserBindings';
+import type { ModifierName } from './designKey';
 import { loadKeyBindings } from './keybindings';
 import { loadSessionConfig } from './session';
 import { createNewWindow, cycleFocus } from './windows';
 
 let activeConfig: typeof import('../config.js') | undefined;
 
-export function getBaseBrowserBindings(config = activeConfig) {
+export function getBaseBrowserBindings(config = activeConfig, modifier?: ModifierName) {
   if (!config?.keybindings) return undefined;
   return buildBrowserBindings(config, {
     bindingRemaps: {},
+    ...(modifier ? { modifier } : {}),
     createNewWindow,
     cycleFocus,
   });

@@ -508,8 +508,8 @@ export async function createWindowWithToolbar(
       ::-webkit-scrollbar-thumb { background-color: transparent !important; border-radius: 2px !important; }
       ::-webkit-scrollbar-button { display: none !important; }
       ::-webkit-scrollbar-corner { background: transparent !important; }
-      html.awrit-scrolling * { scrollbar-color: rgba(255,255,255,.20) transparent !important; }
-      html.awrit-scrolling *::-webkit-scrollbar-thumb { background-color: rgba(255,255,255,.20) !important; }
+      html.awrit-scrolling * { scrollbar-color: rgba(128,128,128,.40) transparent !important; }
+      html.awrit-scrolling *::-webkit-scrollbar-thumb { background-color: rgba(128,128,128,.40) !important; }
     `,
         { cssOrigin: 'user' },
       );
