@@ -173,8 +173,9 @@ f.addEventListener('submit',e=>{
   e.preventDefault();
   const v=q.value.trim();
   if(!v)return;
+  if(!/\\s/.test(v)&&/^(localhost|127\\.0\\.0\\.1|\\[::1\\])(:\\d+)?(\\/|\\?|#|$)/i.test(v)){location.href='http://'+v;return;}
   if(/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(v)){location.href=v;return;}
-  if(!/\\s/.test(v)&&(/^localhost(:\\d+)?(\\/|$)/i.test(v)||/^[\\w-]+(\\.[\\w-]+)+(:\\d+)?(\\/|$)/.test(v))){location.href='https://'+v;return;}
+  if(!/\\s/.test(v)&&/^[\\w-]+(\\.[\\w-]+)+(:\\d+)?(\\/|$)/.test(v)){location.href='https://'+v;return;}
   location.href=active.template.replace('%s',encodeURIComponent(v));
 });
 </script>

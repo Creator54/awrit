@@ -64,7 +64,10 @@ describe('startPage', () => {
       expect(url2).toBe(url1);
       expect(statSync(file).mtimeMs).toBe(mtime1);
       writeStartPageFile(dir, 'https://duckduckgo.com/?q=%s', '#101010', 'dark');
-      expect(readFileSync(file, 'utf8')).toContain('Search DuckDuckGo or enter URL');
+      const html = readFileSync(file, 'utf8');
+      expect(html).toContain('Search DuckDuckGo or enter URL');
+      expect(html.indexOf('localhost|127')).toBeGreaterThan(-1);
+      expect(html.indexOf('localhost|127')).toBeLessThan(html.indexOf('^[a-zA-Z][a-zA-Z0-9+.-]*:'));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
