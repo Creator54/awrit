@@ -1,12 +1,19 @@
 import { app, session as ElectronSession, type Session, type WebContents, ipcMain, shell } from 'electron';
 import { legacyPartitionExists, profilePartition } from './browserOwner/profile';
+import type { AndroidAction } from './designKey';
 import {
+  ANDROID_ACTIONS,
+  normalizeHomepage,
+  parseDesignKey,
+  readAndroidKeys,
+  readBindingRemaps,
   readDesignKey,
+  readHomepageSetting,
   readLeaderKey,
   readModifier,
   readSearchEngineSetting,
-  saveModifier,
   saveSearchEngineSetting,
+  saveSettings,
 } from './designKey';
 import { downloadsFolder, getDownloadStore, handleDownloads } from './downloads';
 import { permitsFileSystem } from './folderGrants';
@@ -383,14 +390,89 @@ ipcMain.handle('awrit:reveal-download', (event, id: unknown) => {
 
 ipcMain.handle('awrit:clear-downloads', (event) => sessionDownloadStore(event)?.clearCompleted() ?? []);
 
+const ANDROID_KEY_POOL = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+function canonicalStartPageHref(): string {
+  const nodePath = require('node:path');
+  const { pathToFileURL } = require('node:url');
+  const { getAppDataPath } = require('./paths');
+  return pathToFileURL(nodePath.join(getAppDataPath(), 'start.html')).href;
+}
+
+function isCanonicalStartPageUrl(rawUrl: string): boolean {
+  if (!rawUrl.startsWith('file://')) return false;
+  return rawUrl.split(/[?#]/, 1)[0] === canonicalStartPageHref();
+}
+
 function currentSettings() {
   const searchEngine = readSearchEngineSetting();
+  const homepage = readHomepageSetting();
   return {
     ...(searchEngine ? { searchEngine } : {}),
+    ...(homepage ? { homepage } : {}),
     modifier: readModifier(),
     designKey: readDesignKey(),
     leaderKey: readLeaderKey(),
+    androidKeys: readAndroidKeys(),
+    bindingRemaps: readBindingRemaps(),
   };
+}
+
+function broadcastSettings(
+  settings: ReturnType<typeof currentSettings>,
+  flags: {
+    searchEngine?: string;
+    skipContent?: WebContents;
+    reloadKeys?: boolean;
+    reloadAndroid?: boolean;
+  } = {},
+) {
+  if (flags.reloadKeys) {
+    require('./browserConfig').reloadKeyBindings();
+  }
+  const { managedViews } = require('./windows');
+  const bindings = flags.reloadKeys ? require('./keybindings').getAllKeyBindings() : undefined;
+  const engineJson = flags.searchEngine ? JSON.stringify(flags.searchEngine) : undefined;
+  const androidJson = flags.reloadAndroid
+    ? JSON.stringify({ leader: settings.leaderKey, keys: settings.androidKeys })
+    : undefined;
+  for (const view of managedViews) {
+    try {
+      if (view.destroyed) continue;
+      if (!view.toolbar.isDestroyed() && !view.toolbar.webContents.isDestroyed()) {
+        view.toolbar.webContents.send('settings:updated', settings);
+        if (bindings && view.keyHelpVisible) {
+          view.toolbar.webContents.send('awrit:set-key-help-visible', {
+            visible: true,
+            bindings,
+          });
+        }
+      }
+      if (
+        engineJson &&
+        view.content.webContents !== flags.skipContent &&
+        !view.content.isDestroyed() &&
+        !view.content.webContents.isDestroyed() &&
+        isCanonicalStartPageUrl(view.content.webContents.getURL())
+      ) {
+        void view.content.webContents
+          .executeJavaScript(`window.__awritSetEngine?.(${engineJson})`)
+          .catch(() => {});
+      }
+      if (
+        androidJson &&
+        view.adbMode &&
+        !view.content.isDestroyed() &&
+        !view.content.webContents.isDestroyed()
+      ) {
+        void view.content.webContents
+          .executeJavaScript(`window.__awritSetAndroidKeys?.(${androidJson})`)
+          .catch(() => {});
+      }
+    } catch {
+      // Ignore views mid-teardown.
+    }
+  }
 }
 
 ipcMain.handle('awrit:get-settings', (event) => {
@@ -399,36 +481,160 @@ ipcMain.handle('awrit:get-settings', (event) => {
 });
 
 ipcMain.handle('awrit:update-settings', (event, patch: unknown) => {
-  if (!isToolbarSender(event)) return null;
-  if (patch && typeof patch === 'object' && !Array.isArray(patch)) {
-    const rec = patch as Record<string, unknown>;
+  if (!isToolbarSender(event)) return { settings: null, error: 'Unauthorized sender' };
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+    return { settings: currentSettings(), error: 'Invalid settings update' };
+  }
+  const rec = patch as Record<string, unknown>;
+  const staged: Record<string, unknown> = {};
+  let searchEngine: string | undefined;
+  let reloadKeys = false;
+  let reloadAndroid = false;
+  let nextDesignKey = readDesignKey();
+  let nextLeaderKey = readLeaderKey();
+
+  if (rec.searchEngine !== undefined) {
     if (
-      typeof rec.searchEngine === 'string' &&
-      SEARCH_ENGINES.some((e) => e.id === rec.searchEngine)
+      typeof rec.searchEngine !== 'string' ||
+      !SEARCH_ENGINES.some((e) => e.id === rec.searchEngine)
     ) {
-      saveSearchEngineSetting(rec.searchEngine);
-      const { managedViews } = require('./windows');
-      const engineJson = JSON.stringify(rec.searchEngine);
-      for (const view of managedViews) {
-        try {
-          if (
-            !view.destroyed &&
-            !view.content.isDestroyed() &&
-            !view.content.webContents.isDestroyed() &&
-            /^file:\/\/.*\/start\.html(?:[?#]|$)/i.test(view.content.webContents.getURL())
-          ) {
-            void view.content.webContents
-              .executeJavaScript(`window.__awritSetEngine?.(${engineJson})`)
-              .catch(() => {});
-          }
-        } catch {
-          // Ignore views mid-teardown.
-        }
-      }
+      return { settings: currentSettings(), error: 'Unknown search engine' };
     }
-    if (rec.modifier === 'alt' || rec.modifier === 'ctrl' || rec.modifier === 'super') {
-      saveModifier(rec.modifier);
+    staged.searchEngine = rec.searchEngine;
+    searchEngine = rec.searchEngine;
+  }
+  if (rec.homepage !== undefined) {
+    if (rec.homepage === null || (typeof rec.homepage === 'string' && !rec.homepage.trim())) {
+      staged.homepage = undefined;
+    } else if (typeof rec.homepage === 'string') {
+      const normalized = normalizeHomepage(rec.homepage);
+      if (!normalized) {
+        return { settings: currentSettings(), error: 'Use awrit://start, http(s)://, or data: URL' };
+      }
+      staged.homepage = normalized;
+    } else {
+      return { settings: currentSettings(), error: 'Invalid homepage URL' };
     }
   }
-  return currentSettings();
+  if (rec.modifier !== undefined) {
+    if (rec.modifier !== 'alt' && rec.modifier !== 'ctrl' && rec.modifier !== 'super') {
+      return { settings: currentSettings(), error: 'Invalid modifier key' };
+    }
+    staged.modifier = rec.modifier;
+    reloadKeys = true;
+  }
+  if (rec.designKey !== undefined) {
+    if (typeof rec.designKey !== 'string') {
+      return { settings: currentSettings(), error: 'Invalid feedback key' };
+    }
+    const parsed = parseDesignKey(rec.designKey);
+    if ('error' in parsed) {
+      return { settings: currentSettings(), error: parsed.error };
+    }
+    staged.designKey = parsed.key;
+    nextDesignKey = parsed.key;
+    reloadKeys = true;
+  }
+  if (rec.leaderKey !== undefined) {
+    if (typeof rec.leaderKey !== 'string') {
+      return { settings: currentSettings(), error: 'Invalid leader key' };
+    }
+    const parsed = parseDesignKey(rec.leaderKey, { allowSingleKey: true });
+    if ('error' in parsed) {
+      return { settings: currentSettings(), error: parsed.error };
+    }
+    staged.leaderKey = parsed.key;
+    nextLeaderKey = parsed.key;
+    reloadKeys = true;
+    reloadAndroid = true;
+  }
+  if ((rec.designKey !== undefined || rec.leaderKey !== undefined) && nextDesignKey === nextLeaderKey) {
+    return { settings: currentSettings(), error: 'Feedback key and leader key must differ' };
+  }
+  if (rec.androidKeys !== undefined) {
+    if (!rec.androidKeys || typeof rec.androidKeys !== 'object' || Array.isArray(rec.androidKeys)) {
+      return { settings: currentSettings(), error: 'Invalid Android keys' };
+    }
+    const input = rec.androidKeys as Record<string, unknown>;
+    const used = new Set<string>();
+    const next = {} as Record<AndroidAction, string>;
+    for (const action of ANDROID_ACTIONS) {
+      const raw = input[action];
+      const ch = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+      if (ch.length !== 1 || !ANDROID_KEY_POOL.includes(ch)) {
+        return { settings: currentSettings(), error: `Use one letter or digit for Android ${action}` };
+      }
+      if (used.has(ch)) {
+        return { settings: currentSettings(), error: `Android key "${ch}" is used more than once` };
+      }
+      used.add(ch);
+      next[action] = ch;
+    }
+    staged.androidKeys = next;
+    reloadAndroid = true;
+  }
+  if (rec.bindingRemaps !== undefined) {
+    if (
+      !rec.bindingRemaps ||
+      typeof rec.bindingRemaps !== 'object' ||
+      Array.isArray(rec.bindingRemaps)
+    ) {
+      return { settings: currentSettings(), error: 'Invalid key remaps' };
+    }
+    const { validateBindingRemap } = require('./browserShortcutSettings');
+    const baseBindings = require('./browserConfig').getBaseBrowserBindings();
+    const effective = baseBindings ? { ...baseBindings } : {};
+    const clean: Record<string, string> = {};
+    for (const [orig, repl] of Object.entries(rec.bindingRemaps as Record<string, unknown>)) {
+      if (
+        !orig.trim() ||
+        orig === '__proto__' ||
+        orig === 'constructor' ||
+        orig === 'prototype' ||
+        typeof repl !== 'string' ||
+        !repl.trim()
+      ) {
+        return { settings: currentSettings(), error: 'Invalid key remap entry' };
+      }
+      const trimmedOrig = orig.trim();
+      const trimmedRepl = repl.trim();
+      if (baseBindings && !Object.hasOwn(baseBindings, trimmedOrig)) {
+        return { settings: currentSettings(), error: `Unknown shortcut "${trimmedOrig}"` };
+      }
+      const err = validateBindingRemap(effective, trimmedOrig, trimmedRepl);
+      if (err) {
+        return { settings: currentSettings(), error: err };
+      }
+      if (baseBindings && trimmedOrig !== trimmedRepl) {
+        const action = effective[trimmedOrig];
+        delete effective[trimmedOrig];
+        effective[trimmedRepl] = action;
+      }
+      if (trimmedOrig !== trimmedRepl) clean[trimmedOrig] = trimmedRepl;
+    }
+    staged.bindingRemaps = clean;
+    reloadKeys = true;
+  }
+
+  const changed = Object.keys(staged).length > 0;
+  if (changed) saveSettings(staged);
+  const settings = currentSettings();
+  if (changed) broadcastSettings(settings, { searchEngine, reloadKeys, reloadAndroid });
+  return { settings };
+});
+
+ipcMain.on('awrit:set-search-engine', (event, id: unknown) => {
+  if (typeof id !== 'string' || !SEARCH_ENGINES.some((e) => e.id === id)) return;
+  const { managedViews } = require('./windows');
+  const view = managedViews.find(
+    (v: any) =>
+      !v.destroyed &&
+      !v.content.isDestroyed() &&
+      v.content.webContents === event.sender &&
+      event.senderFrame === v.content.webContents.mainFrame &&
+      isCanonicalStartPageUrl(v.content.webContents.getURL()),
+  );
+  if (!view) return;
+  saveSearchEngineSetting(id);
+  broadcastSettings(currentSettings(), { searchEngine: id, skipContent: event.sender });
 });

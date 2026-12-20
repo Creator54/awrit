@@ -222,7 +222,15 @@ const ANDROID = ${androidConfig};
 // Long enough to press the action letter after the leader, matching the browser.
 const LEADER_TIMEOUT_MS = 1500;
 const LEADER_ACTIONS = {};
-for (const [action, key] of Object.entries(ANDROID.keys)) LEADER_ACTIONS[String(key).toLowerCase()] = action;
+function applyAndroidKeys(cfg) {
+    if (!cfg || !cfg.keys) return;
+    if (typeof cfg.leader === 'string') ANDROID.leader = cfg.leader;
+    ANDROID.keys = cfg.keys;
+    for (const k in LEADER_ACTIONS) delete LEADER_ACTIONS[k];
+    for (const [action, key] of Object.entries(ANDROID.keys)) LEADER_ACTIONS[String(key).toLowerCase()] = action;
+}
+applyAndroidKeys(ANDROID);
+window.__awritSetAndroidKeys = applyAndroidKeys;
 let leaderPending = false;
 let leaderTimer = null;
 

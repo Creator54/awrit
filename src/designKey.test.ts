@@ -16,8 +16,12 @@ import {
   askDesignKey,
   DEFAULT_ANDROID_KEYS,
   keyLabel,
+  normalizeHomepage,
   parseDesignKey,
   readAndroidKeys,
+  readHomepageSetting,
+  saveHomepageSetting,
+  saveSettings,
   readDesignKey,
   readLeaderKey,
   saveAndroidKeys,
@@ -164,5 +168,32 @@ describe('android action keys', () => {
     saveAndroidKeys({ ...DEFAULT_ANDROID_KEYS, screenshot: 'p' }, f);
     expect(readAndroidKeys(f)).toEqual({ ...DEFAULT_ANDROID_KEYS, screenshot: 'p' });
     expect(JSON.parse(readFileSync(f, 'utf8')).other).toBe(1);
+  });
+});
+
+describe('homepage setting', () => {
+  test('validates, saves, and clears homepage without disturbing other keys', () => {
+    const f = makeTempFile('awrit-home-');
+    writeFileSync(f, '{"other":1}');
+    expect(normalizeHomepage('awrit://start')).toBe('awrit://start');
+    expect(normalizeHomepage('https://example.com')).toBe('https://example.com/');
+    expect(normalizeHomepage('javascript:alert(1)')).toBeUndefined();
+    expect(normalizeHomepage('http://bad host')).toBeUndefined();
+    expect(normalizeHomepage('data:text/html,hi\rworld')).toBeUndefined();
+    saveHomepageSetting('https://example.com', f);
+    expect(readHomepageSetting(f)).toBe('https://example.com/');
+    saveHomepageSetting(null, f);
+    expect(readHomepageSetting(f)).toBeUndefined();
+    expect(JSON.parse(readFileSync(f, 'utf8'))).toEqual({ other: 1 });
+  });
+
+  test('saveSettings handles corrupt JSON and applies atomic patch', () => {
+    const f = makeTempFile('awrit-corrupt-');
+    writeFileSync(f, 'null');
+    saveSettings({ modifier: 'ctrl', designKey: '<C-g>' }, f);
+    expect(JSON.parse(readFileSync(f, 'utf8'))).toEqual({ modifier: 'ctrl', designKey: '<C-g>' });
+    writeFileSync(f, '["bad"]');
+    saveSettings({ modifier: 'super', designKey: undefined }, f);
+    expect(JSON.parse(readFileSync(f, 'utf8'))).toEqual({ modifier: 'super' });
   });
 });

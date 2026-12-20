@@ -1,6 +1,6 @@
 import type { TermEvent } from 'awrit-native-rs';
 import { options } from './args';
-import { readLeaderKey } from './designKey';
+import { readDesignKey, readLeaderKey } from './designKey';
 import { createKeyBindingHandler, startsBinding } from './keybindings';
 import { focusedView, managedViews, type WindowView } from './windows';
 import { debuggerManager } from './browserOwner/debugger.js';
@@ -218,9 +218,7 @@ export function createInputHandler(
         const phoneTyping = adbInput && (phoneCopy || mods.every((m) => m === 'shift'));
         // In designMode, allow Alt+D (or design toggle key) to toggle design mode off
         const isDesignToggle =
-          mods.length === 1 &&
-          mods[0] === 'alt' &&
-          (keyCode === 'd' || evt.keyEvent?.code.toLowerCase() === 'd');
+          evt.keyEvent !== undefined && startsBinding(evt.keyEvent, readDesignKey());
         if (view?.designMode && isDesignToggle && evt.keyEvent?.down) {
           view.toggleDesignMode();
           return true;

@@ -6,7 +6,7 @@ import { type AndroidTools, createAndroidHttpTools } from '../remote/androidTool
 import type { createCompanionHtmlFile } from '../presentation/companion';
 import { computeHorizontalFitDelta, resizeKittyWindowHorizontal } from '../presentation/kitty';
 import { resolvePresentationTarget } from '../presentation/target';
-import { readSearchEngineSetting } from '../designKey';
+import { readHomepageSetting, readSearchEngineSetting } from '../designKey';
 import { resolveSearchEngine } from '../searchEngines';
 import type { getProfileSession } from '../session';
 import { createSyntheticInputGuard } from '../syntheticInput';
@@ -202,12 +202,13 @@ export function createPaneSession(deps: PaneSessionDeps) {
     }
     return true;
   };
+  const effectiveHomepage = () => readHomepageSetting() || getConfig().homepage;
   terminal.actions = {
     close: () => {
       socket.end();
     },
     newWindow: (url) => {
-      void createPage(url || getConfig().homepage, undefined).catch((error) =>
+      void createPage(url || effectiveHomepage(), undefined).catch((error) =>
         console.error('Cannot create page:', error),
       );
     },
@@ -257,7 +258,7 @@ export function createPaneSession(deps: PaneSessionDeps) {
       return true;
     },
   };
-  createPage(request.url || getConfig().homepage, request.android)
+  createPage(request.url || effectiveHomepage(), request.android)
     .then((created) => {
       if (!created || closed || socket.destroyed) {
         created?.destroy();

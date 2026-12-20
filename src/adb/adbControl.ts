@@ -807,14 +807,15 @@ export async function createAdbControl(
     recorder.on('error', () => cleanupSubprocesses(1));
   }
 
-  const html = getAdbHtml(
-    resolution.width,
-    resolution.height,
-    device,
-    streamOpts.companion,
-    streamOpts.overlay,
-    readAndroidKeyConfig(),
-  );
+  const renderHtml = () =>
+    getAdbHtml(
+      resolution.width,
+      resolution.height,
+      device,
+      streamOpts.companion,
+      streamOpts.overlay,
+      readAndroidKeyConfig(),
+    );
 
   const controls = new AbortController();
   const uiDumper = createUiDumper(adbBin, device, controls.signal);
@@ -1040,7 +1041,7 @@ export async function createAdbControl(
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-cache, no-store, must-revalidate',
       });
-      res.end(html);
+      res.end(renderHtml());
       return;
     }
 

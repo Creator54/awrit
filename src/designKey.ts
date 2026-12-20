@@ -172,16 +172,61 @@ export function readModifier(file = settingsFile()): ModifierName {
   return DEFAULT_MODIFIER;
 }
 
-function saveKey(name: string, value: unknown, file: string): void {
-  let settings: Record<string, unknown> = {};
+function readSettingsObject(file: string): Record<string, unknown> {
   try {
-    settings = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
   } catch {
     // Start fresh when there is nothing valid to keep.
   }
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${JSON.stringify({ ...settings, [name]: value }, null, 2)}\n`);
+  return {};
 }
+
+export function saveSettings(patch: Record<string, unknown>, file = settingsFile()): void {
+  const next = readSettingsObject(file);
+  for (const [name, value] of Object.entries(patch)) {
+    if (name === '__proto__' || name === 'constructor' || name === 'prototype') continue;
+    if (value === undefined) delete next[name];
+    else next[name] = value;
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify(next, null, 2)}\n`);
+}
+
+function saveKey(name: string, value: unknown, file: string): void {
+  saveSettings({ [name]: value }, file);
+}
+
+export function normalizeHomepage(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (trimmed === 'awrit://start' || trimmed.startsWith('awrit://start/') || trimmed.startsWith('awrit://start?')) {
+    return 'awrit://start';
+  }
+  if (/^data:[^,]*,/i.test(trimmed) && !/[\r\n]/.test(trimmed)) return trimmed;
+  if (!/\s/.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.href;
+    } catch {}
+  }
+  return undefined;
+}
+
+export function readHomepageSetting(file = settingsFile()): string | undefined {
+  try {
+    const saved: unknown = JSON.parse(fs.readFileSync(file, 'utf8')).homepage;
+    if (typeof saved === 'string') return normalizeHomepage(saved);
+  } catch {
+    // Missing or invalid settings
+  }
+  return undefined;
+}
+
+export const saveHomepageSetting = (url: string | null | undefined, file = settingsFile()) =>
+  saveKey('homepage', url ? normalizeHomepage(url) : undefined, file);
 
 export const saveDesignKey = (key: string, file = settingsFile()) => saveKey('designKey', key, file);
 export const saveLeaderKey = (key: string, file = settingsFile()) => saveKey('leaderKey', key, file);
