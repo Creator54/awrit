@@ -350,7 +350,9 @@ test('toolbar repaint composites without waiting for a page paint after resize',
     fixture.context,
   );
   fixture.overlayHandlers.get('paint')?.({}, {}, fixture.opaqueImage);
-  expect(fixture.composites).toEqual([false, false, true]);
+  // 1 loadFrame for cover + 1 loadFrame for overlay (no duplicate drawCover upload).
+  expect(fixture.counts.publications).toBe(2);
+  expect(fixture.composites).toEqual([false, true]);
   expect(fixture.handlers.has('paint')).toBe(true);
 });
 

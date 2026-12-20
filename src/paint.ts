@@ -108,6 +108,7 @@ export function registerPaintedContent(
   let contentFrame: AnimationFrame | undefined;
   let coverFrame: AnimationFrame | undefined;
   let coverFrameNumber: number | undefined;
+  let coverSize: { width: number; height: number } | undefined;
   let overlaySize: { width: number; height: number } | undefined;
   let overlayHasPixels = false;
   let contentFrameValid = false;
@@ -202,12 +203,15 @@ export function registerPaintedContent(
       overlaySize = size;
       // A blank page may not emit a paint after resize. Initialize its slot
       // before uploading the toolbar so frame numbers remain contiguous.
-      if (!contentFrame && !coverFrame) drawCover();
+      if (!contentFrame && !coverFrame) drawCover(false);
       if (overlayFrameNumber !== undefined) {
         overlayFrame = containerFrame.loadFrame(overlayFrameNumber, overlayBuffer, size);
       }
       // Reuse the already-uploaded full page frame instead of re-copying and re-uploading it.
-      if (!contentFrameValid || !compositeCurrentFrames()) result.refresh();
+      if (!contentFrameValid || !compositeCurrentFrames()) {
+        if (!lastImageSize && coverFrame) compositeCover();
+        else result.refresh();
+      }
     } finally {
       if (frameTrace.enabled) frameTrace.record('overlay', startedAt);
     }
@@ -298,7 +302,20 @@ export function registerPaintedContent(
     });
   }
 
-  function drawCover() {
+  function compositeCover() {
+    if (!coverFrame || !coverSize || (terminal && !terminal.canPaint())) return;
+    startBatch();
+    try {
+      setModes([Mode.pendingUpdate], true);
+      coverFrame.composite(copyRect(coverSize, layoutNode));
+      drawOverlay();
+    } finally {
+      setModes([Mode.pendingUpdate], false);
+      endBatch();
+    }
+  }
+
+  function drawCover(shouldComposite = true) {
     const size = lastImageSize ?? layoutNode.deviceLayout;
     if (!isActive() || destroyed || !size || (terminal && !terminal.canPaint())) return;
     const bytes = size.width * size.height * 4;
@@ -309,18 +326,11 @@ export function registerPaintedContent(
     const px = coverPixel(terminal);
     blackBuffer.writeSolid(px[2], px[1], px[0], px[3]);
     coverFrameNumber ??= frameNumber;
+    coverSize = size;
     fullFrameLoaded = false;
     contentFrameValid = false;
     coverFrame = containerFrame.loadFrame(coverFrameNumber, blackBuffer, size);
-    startBatch();
-    try {
-      setModes([Mode.pendingUpdate], true);
-      coverFrame?.composite(copyRect(size, layoutNode));
-      drawOverlay();
-    } finally {
-      setModes([Mode.pendingUpdate], false);
-      endBatch();
-    }
+    if (shouldComposite) compositeCover();
   }
 
   const unsubscribeCredit = terminal?.onCredit?.(() => {

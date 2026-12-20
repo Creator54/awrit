@@ -552,7 +552,7 @@ export async function createWindowWithToolbar(
           right: '0',
           top: '0',
           width: '4px',
-          backgroundColor: 'rgba(255, 255, 255, 0.4)',
+          backgroundColor: 'rgba(128, 128, 128, 0.55)',
           borderRadius: '2px',
           zIndex: '2147483647',
           pointerEvents: 'none',
@@ -562,8 +562,10 @@ export async function createWindowWithToolbar(
 
         var t;
         var rafPending = false;
+        var scrolling = false;
         function updateScrollbar() {
           rafPending = false;
+          if (!scrolling) return;
           var docHeight = document.documentElement.scrollHeight;
           var winHeight = window.innerHeight;
           if (docHeight > winHeight) {
@@ -573,16 +575,22 @@ export async function createWindowWithToolbar(
             scrollbar.style.height = scrollbarHeight + 'px';
             scrollbar.style.transform = 'translateY(' + scrollbarTop + 'px)';
             scrollbar.style.opacity = '1';
+          } else {
+            scrollbar.style.opacity = '0';
           }
         }
         window.addEventListener('scroll', function () {
-          document.documentElement.classList.add('awrit-scrolling');
+          if (!scrolling) {
+            scrolling = true;
+            document.documentElement.classList.add('awrit-scrolling');
+          }
           if (!rafPending) {
             rafPending = true;
             requestAnimationFrame(updateScrollbar);
           }
           clearTimeout(t);
           t = setTimeout(function () {
+            scrolling = false;
             document.documentElement.classList.remove('awrit-scrolling');
             scrollbar.style.opacity = '0';
           }, 900);
