@@ -1828,6 +1828,9 @@ function setupToolbarIPC(
         view.toolbar.webContents.send('omnibox:set-tabs', tabs);
       }
     },
+    'toolbar:reopen-closed-tab': () => {
+      view.terminal?.actions?.reopenClosedTab();
+    },
     'toolbar:site-info-open': (_event: unknown, open: boolean) => {
       view.siteInfoOpen = open === true;
     },

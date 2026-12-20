@@ -188,6 +188,19 @@ export const saveLeaderKey = (key: string, file = settingsFile()) => saveKey('le
 export const saveModifier = (mod: ModifierName, file = settingsFile()) => saveKey('modifier', mod, file);
 export const saveAndroidKeys = (keys: Record<AndroidAction, string>, file = settingsFile()) => saveKey('androidKeys', keys, file);
 
+export function readSearchEngineSetting(file = settingsFile()): string | undefined {
+  try {
+    const saved: unknown = JSON.parse(fs.readFileSync(file, 'utf8')).searchEngine;
+    if (typeof saved === 'string' && saved.trim()) return saved.trim();
+  } catch {
+    // Missing or invalid settings
+  }
+  return undefined;
+}
+
+export const saveSearchEngineSetting = (id: string, file = settingsFile()) =>
+  saveKey('searchEngine', id, file);
+
 export function readBindingRemaps(file = settingsFile()): Record<string, string> {
   try {
     const value: unknown = JSON.parse(fs.readFileSync(file, 'utf8')).bindingRemaps;

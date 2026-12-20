@@ -318,3 +318,57 @@ test('closeTabAt stops only the closed Android tab stream', async () => {
   session.close();
   expect(events).toEqual(['handle.dispose', 'p2.destroy', 'terminal.dispose']);
 });
+
+test('reopenClosedTab restores closed http tabs in LIFO order and ignores blank URLs', async () => {
+  const opened: string[] = [];
+  let pageSeq = 0;
+  let capturedTerminal!: TerminalContext;
+  const urls = ['', 'https://first.example/', 'about:blank', 'https://second.example/'];
+
+  const { session } = harness([], {
+    createWindow: async (_size, url, options) => {
+      const idx = pageSeq++;
+      opened.push(url);
+      if (options.terminal) capturedTerminal = options.terminal;
+      const pageUrl = urls[idx] ?? url;
+      return {
+        content: {
+          webContents: {
+            id: idx + 1,
+            on: () => {},
+            getTitle: () => `Page ${idx + 1}`,
+            getURL: () => pageUrl,
+            isDestroyed: () => false,
+          },
+        },
+        toolbar: { webContents: { send: () => {} }, focusOnWebView: () => {} },
+        focusedContent: { focus: () => {} },
+        relayout: () => {},
+        destroy: () => {},
+      } as unknown as WindowView;
+    },
+  });
+  await settle();
+  expect(capturedTerminal.actions?.reopenClosedTab()).toBe(false);
+
+  capturedTerminal.actions?.newWindow('https://first.example/');
+  await settle();
+  capturedTerminal.actions?.newWindow('about:blank');
+  await settle();
+  capturedTerminal.actions?.newWindow('https://second.example/');
+  await settle();
+
+  // Close second (http), about:blank (ignored), and first (http).
+  capturedTerminal.actions?.closeTabAt(3);
+  capturedTerminal.actions?.closeTabAt(2);
+  capturedTerminal.actions?.closeTabAt(1);
+
+  expect(capturedTerminal.actions?.reopenClosedTab()).toBe(true);
+  await settle();
+  expect(capturedTerminal.actions?.reopenClosedTab()).toBe(true);
+  await settle();
+  expect(capturedTerminal.actions?.reopenClosedTab()).toBe(false);
+
+  expect(opened.slice(-2)).toEqual(['https://first.example/', 'https://second.example/']);
+  session.close();
+});

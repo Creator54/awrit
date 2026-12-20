@@ -61,6 +61,17 @@ export function createPaneSession(deps: PaneSessionDeps) {
   const writer = deps.output;
   let view: WindowView | undefined;
   const pages = new PanePages<WindowView>();
+  const closedTabs: Array<{ url: string; title: string }> = [];
+  const MAX_CLOSED_TABS = 20;
+  const rememberClosedTab = (target: WindowView) => {
+    const wc = target.content.webContents;
+    if (typeof wc.getURL !== 'function' || wc.isDestroyed?.()) return;
+    const url = wc.getURL();
+    if (!url || !/^(?:https?|file):/i.test(url)) return;
+    const title = typeof wc.getTitle === 'function' ? wc.getTitle() : '';
+    closedTabs.push({ url, title });
+    if (closedTabs.length > MAX_CLOSED_TABS) closedTabs.shift();
+  };
   const androidStreams = new Set<AdbServerInstance>();
   const pageStreams = new WeakMap<WindowView, AdbServerInstance>();
   const androidTools = new WeakMap<WindowView, AndroidTools>();
@@ -212,6 +223,7 @@ export function createPaneSession(deps: PaneSessionDeps) {
       if (!closing) return false;
       const result = pages.closeAt(index);
       if (!result) return false;
+      rememberClosedTab(result.closed);
       if (result.next && result.next !== view) showPage(result.next);
       stopPageStream(result.closed);
       result.closed.destroy();
@@ -221,11 +233,20 @@ export function createPaneSession(deps: PaneSessionDeps) {
     closeTab: () => {
       const result = pages.closeCurrent();
       if (!result) return false;
+      rememberClosedTab(result.closed);
       if (result.next) showPage(result.next);
       stopPageStream(result.closed);
       result.closed.destroy();
       // Closing the last tab ends the pane, like closing the last window.
       if (!result.next) socket.end();
+      return true;
+    },
+    reopenClosedTab: () => {
+      const last = closedTabs.pop();
+      if (!last) return false;
+      void createPage(last.url, undefined).catch((error) =>
+        console.error('Cannot reopen closed tab:', error),
+      );
       return true;
     },
   };

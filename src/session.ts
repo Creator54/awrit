@@ -1,7 +1,26 @@
-import { app, session as ElectronSession, type Session, type WebContents, ipcMain } from 'electron';
+import { app, session as ElectronSession, type Session, type WebContents, ipcMain, shell } from 'electron';
 import { legacyPartitionExists, profilePartition } from './browserOwner/profile';
-import { downloadsFolder, handleDownloads } from './downloads';
+import {
+  readDesignKey,
+  readLeaderKey,
+  readModifier,
+  readSearchEngineSetting,
+  saveDesignKey,
+  saveLeaderKey,
+  saveModifier,
+  saveSearchEngineSetting,
+} from './designKey';
+import {
+  cancelDownload,
+  clearCompletedDownloads,
+  downloadsFolder,
+  getCompletedDownloadPath,
+  handleDownloads,
+  listDownloads,
+  subscribeDownloads,
+} from './downloads';
 import { permitsFileSystem } from './folderGrants';
+import { SEARCH_ENGINES } from './searchEngines';
 
 const sessionConfig = {
   profile: null as string | null,
@@ -97,6 +116,88 @@ ipcMain.handle('awrit:clear-site-cookies', async (event, url: string) => {
   } catch {
     throw new Error('Could not clear cookies');
   }
+});
+
+let downloadBroadcastInstalled = false;
+function ensureDownloadBroadcast() {
+  if (downloadBroadcastInstalled) return;
+  downloadBroadcastInstalled = true;
+  subscribeDownloads((list) => {
+    const { managedViews } = require('./windows');
+    for (const view of managedViews) {
+      try {
+        if (!view.destroyed && !view.toolbar.isDestroyed() && !view.toolbar.webContents.isDestroyed()) {
+          view.toolbar.webContents.send('downloads:updated', list);
+        }
+      } catch {
+        // Ignore views mid-teardown.
+      }
+    }
+  });
+}
+
+ipcMain.handle('awrit:list-downloads', () => {
+  ensureDownloadBroadcast();
+  return listDownloads();
+});
+
+ipcMain.handle('awrit:cancel-download', (_event, id: unknown) => {
+  if (typeof id !== 'string') return false;
+  return cancelDownload(id);
+});
+
+ipcMain.handle('awrit:open-download', async (_event, id: unknown) => {
+  if (typeof id !== 'string') return false;
+  const saved = getCompletedDownloadPath(id);
+  if (!saved) return false;
+  const err = await shell.openPath(saved);
+  return err === '';
+});
+
+ipcMain.handle('awrit:reveal-download', (_event, id: unknown) => {
+  if (typeof id !== 'string') return false;
+  const saved = getCompletedDownloadPath(id);
+  if (!saved) return false;
+  shell.showItemInFolder(saved);
+  return true;
+});
+
+ipcMain.handle('awrit:clear-downloads', () => {
+  ensureDownloadBroadcast();
+  return clearCompletedDownloads();
+});
+
+function currentSettings() {
+  return {
+    searchEngine: readSearchEngineSetting() ?? SEARCH_ENGINES[0].id,
+    modifier: readModifier(),
+    designKey: readDesignKey(),
+    leaderKey: readLeaderKey(),
+  };
+}
+
+ipcMain.handle('awrit:get-settings', () => currentSettings());
+
+ipcMain.handle('awrit:update-settings', (_event, patch: unknown) => {
+  if (patch && typeof patch === 'object') {
+    const rec = patch as Record<string, unknown>;
+    if (
+      typeof rec.searchEngine === 'string' &&
+      SEARCH_ENGINES.some((e) => e.id === rec.searchEngine)
+    ) {
+      saveSearchEngineSetting(rec.searchEngine);
+    }
+    if (rec.modifier === 'alt' || rec.modifier === 'ctrl' || rec.modifier === 'super') {
+      saveModifier(rec.modifier);
+    }
+    if (typeof rec.designKey === 'string' && rec.designKey.trim() && rec.designKey.length <= 32) {
+      saveDesignKey(rec.designKey.trim());
+    }
+    if (typeof rec.leaderKey === 'string' && rec.leaderKey.trim() && rec.leaderKey.length <= 32) {
+      saveLeaderKey(rec.leaderKey.trim());
+    }
+  }
+  return currentSettings();
 });
 
 ipcMain.on(

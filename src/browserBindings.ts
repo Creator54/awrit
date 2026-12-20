@@ -145,13 +145,24 @@ export function buildBrowserBindings(
   bindings['<C-PageUp>'] = bindings[`<${M}-p>`];
   bindings['<A-p>'] = bindings[`<${M}-p>`];
 
-  // Tab closing
+  // Tab closing & reopening
   bindings[`<${M}-w>`] = function closeTab({ view }: { isMac?: boolean; view?: WindowView }) {
     return view?.terminal?.actions?.closeTab() ?? false;
   };
   bindings['<C-w>'] = bindings[`<${M}-w>`];
   bindings['<A-w>'] = bindings[`<${M}-w>`];
   bindings['<C-S-w>'] = bindings[`<${M}-w>`];
+
+  bindings[`<${M}-S-t>`] = function reopenClosedTab({
+    view,
+  }: {
+    isMac?: boolean;
+    view?: WindowView;
+  }) {
+    return view?.terminal?.actions?.reopenClosedTab() ?? false;
+  };
+  bindings['<C-S-t>'] = bindings[`<${M}-S-t>`];
+  bindings['<A-S-t>'] = bindings[`<${M}-S-t>`];
 
   // Tab jump: 1..9 with the chosen modifier, plus Ctrl and Alt
   const primaryTabJumps: string[] = [];
@@ -173,6 +184,9 @@ export function buildBrowserBindings(
         if (tabs(view)) tabs(view)?.newWindow();
         else createNewWindow?.();
         return true;
+      },
+      T: function reopenClosedTab({ view }) {
+        return tabs(view)?.reopenClosedTab() ?? false;
       },
       n: function nextTab({ view }) {
         return tabs(view)?.cycle(1) ?? false;
@@ -232,6 +246,7 @@ export function buildBrowserBindings(
     `<${M}-n>`,
     `<${M}-p>`,
     `<${M}-w>`,
+    `<${M}-S-t>`,
     ...primaryTabJumps,
   ];
 

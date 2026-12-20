@@ -30,6 +30,7 @@ export function createTerminalContext(
           list: () => Array<{ id?: number; title: string; url: string; current: boolean; thumbnail?: string }>;
           closeTab: () => boolean;
           closeTabAt: (index: number) => boolean;
+          reopenClosedTab: () => boolean;
           close: () => void;
         }
       | undefined,
