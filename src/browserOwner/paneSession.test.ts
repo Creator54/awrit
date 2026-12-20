@@ -46,6 +46,7 @@ function harness(events: string[], options: { extra?: Record<string, unknown>; d
     id: 'pane',
     identity: options.identity ?? {},
     size: request.size,
+    output: {},
     acknowledgeGraphics: () => {},
     dispose: () => events.push('terminal.dispose'),
   };
@@ -206,4 +207,114 @@ test('Android split fits pane width to phone aspect ratio and skips overlays', a
   });
   await settle();
   expect(resizes).toHaveLength(1);
+});
+
+test('newWindow closes previous tab overlays, focuses new tab, and updates pane title on switch', async () => {
+  const events: string[] = [];
+  const titles: string[] = [];
+  let pageSeq = 0;
+  let capturedTerminal!: TerminalContext;
+  const pageState: Array<{
+    omniboxVisible: boolean;
+    keyHelpVisible: boolean;
+    findVisible: boolean;
+    title: string;
+  }> = [];
+
+  const { session, agentPanes } = harness(events, {
+    createWindow: async (_size, _url, options) => {
+      const idx = ++pageSeq;
+      if (options.terminal) capturedTerminal = options.terminal;
+      const state = {
+        omniboxVisible: idx === 1,
+        keyHelpVisible: idx === 1,
+        findVisible: idx === 1,
+        title: `Tab ${idx}`,
+      };
+      pageState.push(state);
+      return {
+        get omniboxVisible() { return state.omniboxVisible; },
+        get keyHelpVisible() { return state.keyHelpVisible; },
+        get findVisible() { return state.findVisible; },
+        toggleOmnibox: () => { state.omniboxVisible = !state.omniboxVisible; events.push(`p${idx}.toggleOmnibox`); },
+        toggleKeyHelp: () => { state.keyHelpVisible = !state.keyHelpVisible; events.push(`p${idx}.toggleKeyHelp`); },
+        toggleFind: () => { state.findVisible = !state.findVisible; events.push(`p${idx}.toggleFind`); },
+        content: {
+          webContents: {
+            id: idx,
+            on: () => {},
+            getTitle: () => state.title,
+            getURL: () => `https://tab${idx}.example`,
+            isDestroyed: () => false,
+          },
+        },
+        toolbar: { webContents: { send: () => {} }, focusOnWebView: () => {} },
+        focusedContent: { focus: () => events.push(`p${idx}.focus`) },
+        relayout: () => events.push(`p${idx}.relayout`),
+        destroy: () => events.push(`p${idx}.destroy`),
+      } as unknown as WindowView;
+    },
+  });
+  await settle();
+  capturedTerminal.output.setTitle = (title: string) => titles.push(title);
+
+  // Open a second tab while overlays are open on tab 1.
+  capturedTerminal.actions?.newWindow('https://tab2.example');
+  await settle();
+
+  expect(pageState[0].omniboxVisible).toBe(false);
+  expect(pageState[0].keyHelpVisible).toBe(false);
+  expect(pageState[0].findVisible).toBe(false);
+  expect(events).toContain('p2.focus');
+  expect(agentPanes.get('pane-1')?.view.content.webContents.id).toBe(2);
+  expect(titles).toEqual(['Tab 2']);
+
+  // Switching back to tab 1 updates terminal title to Tab 1.
+  capturedTerminal.actions?.select(0);
+  expect(titles).toEqual(['Tab 2', 'Tab 1']);
+  expect(agentPanes.get('pane-1')?.view.content.webContents.id).toBe(1);
+
+  session.close();
+});
+
+test('closeTabAt stops only the closed Android tab stream', async () => {
+  const events: string[] = [];
+  let pageSeq = 0;
+  let capturedTerminal!: TerminalContext;
+
+  const { session } = harness(events, {
+    extra: { android: { maxSize: 720 } },
+    createWindow: async (_size, _url, options) => {
+      const idx = ++pageSeq;
+      if (options.terminal) capturedTerminal = options.terminal;
+      return {
+        content: {
+          webContents: {
+            id: idx,
+            on: () => {},
+            getTitle: () => `Tab ${idx}`,
+            getURL: () => `https://tab${idx}.example`,
+            isDestroyed: () => false,
+          },
+        },
+        toolbar: { webContents: { send: () => {} }, focusOnWebView: () => {} },
+        focusedContent: { focus: () => {} },
+        relayout: () => {},
+        destroy: () => events.push(`p${idx}.destroy`),
+      } as unknown as WindowView;
+    },
+  });
+  await settle();
+
+  capturedTerminal.actions?.newWindow('https://web.example');
+  await settle();
+
+  // Tab 0 is the Android tab (background now); closing it stops its stream immediately.
+  expect(capturedTerminal.actions?.closeTabAt(0)).toBe(true);
+  expect(events).toEqual(['stream.stop', 'p1.destroy']);
+
+  // Closing the session destroys only the remaining web tab and does not double-stop the stream.
+  events.length = 0;
+  session.close();
+  expect(events).toEqual(['handle.dispose', 'p2.destroy', 'terminal.dispose']);
 });

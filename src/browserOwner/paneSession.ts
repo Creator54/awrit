@@ -62,6 +62,7 @@ export function createPaneSession(deps: PaneSessionDeps) {
   let view: WindowView | undefined;
   const pages = new PanePages<WindowView>();
   const androidStreams = new Set<AdbServerInstance>();
+  const pageStreams = new WeakMap<WindowView, AdbServerInstance>();
   const androidTools = new WeakMap<WindowView, AndroidTools>();
   const companionCleanups = new Set<() => void>();
   let handle: ReturnType<PaneSessionDeps['createInputHandler']> | undefined;
@@ -135,6 +136,7 @@ export function createPaneSession(deps: PaneSessionDeps) {
       }
       pages.add(page);
       if (stream) {
+        pageStreams.set(page, stream);
         const control = stream;
         const shown = page.content.webContents;
         androidTools.set(
@@ -149,11 +151,8 @@ export function createPaneSession(deps: PaneSessionDeps) {
           ),
         );
       }
-      view = page;
-      const pane = agentPanes.get(connectionId);
-      if (pane) pane.view = page;
       // createWindow runs registerPaints before pages.add(page), while isActive() is still false.
-      page.relayout(true);
+      showPage(page);
       return page;
     } catch (error) {
       stream?.stop();
@@ -161,15 +160,32 @@ export function createPaneSession(deps: PaneSessionDeps) {
       throw error;
     }
   };
+  const closeOverlays = (target: WindowView | undefined) => {
+    if (!target) return;
+    if (target.keyHelpVisible) target.toggleKeyHelp();
+    if (target.omniboxVisible) target.toggleOmnibox();
+    if (target.findVisible) target.toggleFind();
+  };
+  const stopPageStream = (target: WindowView) => {
+    const stream = pageStreams.get(target);
+    if (!stream) return;
+    pageStreams.delete(target);
+    androidStreams.delete(stream);
+    stream.stop();
+  };
   const showPage = (next: WindowView | undefined) => {
     if (!next) return false;
-    if (view?.keyHelpVisible) view.toggleKeyHelp();
-    if (view?.omniboxVisible) view.toggleOmnibox();
+    if (view && view !== next) closeOverlays(view);
     view = next;
     const pane = agentPanes.get(connectionId);
     if (pane) pane.view = next;
     next.relayout(true);
-    next.focusedContent.focus();
+    next.focusedContent?.focus?.();
+    const wc = next.content.webContents;
+    if (typeof wc.getTitle === 'function' && !wc.isDestroyed?.()) {
+      const title = wc.getTitle();
+      if (title) terminal.output?.setTitle?.(title);
+    }
     return true;
   };
   terminal.actions = {
@@ -197,6 +213,7 @@ export function createPaneSession(deps: PaneSessionDeps) {
       const result = pages.closeAt(index);
       if (!result) return false;
       if (result.next && result.next !== view) showPage(result.next);
+      stopPageStream(result.closed);
       result.closed.destroy();
       if (!result.next) socket.end();
       return true;
@@ -205,6 +222,7 @@ export function createPaneSession(deps: PaneSessionDeps) {
       const result = pages.closeCurrent();
       if (!result) return false;
       if (result.next) showPage(result.next);
+      stopPageStream(result.closed);
       result.closed.destroy();
       // Closing the last tab ends the pane, like closing the last window.
       if (!result.next) socket.end();
@@ -217,7 +235,7 @@ export function createPaneSession(deps: PaneSessionDeps) {
         created?.destroy();
         return;
       }
-      view = created;
+      view = pages.current ?? created;
       if (request.sourceWindowId) {
         view.binding = { state: 'orphaned', sourceWindowId: request.sourceWindowId };
       }

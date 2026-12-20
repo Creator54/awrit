@@ -534,7 +534,7 @@ export async function createWindowWithToolbar(
     // Reflect the page title in the terminal window title so Kitty tabs show the current site.
     if (terminal?.output.setTitle) {
       content.webContents.on('page-title-updated', (_event, title) => {
-        terminal.output.setTitle(title);
+        if (isActive()) terminal.output.setTitle?.(title);
       });
     }
 
@@ -731,7 +731,10 @@ export async function createWindowWithToolbar(
 
     content.webContents.setMaxListeners(30);
 
-    const cursorHandler = createCursorUpdater(out.write);
+    const rawCursorHandler = createCursorUpdater(out.write);
+    const cursorHandler: typeof rawCursorHandler = (...args) => {
+      if (isActive()) rawCursorHandler(...args);
+    };
     toolbar.webContents.on('cursor-changed', cursorHandler);
     content.webContents.on('cursor-changed', cursorHandler);
 
@@ -1041,6 +1044,7 @@ export async function createWindowWithToolbar(
         }
 
         const sendSignal = () => {
+          if (destroyed || this.toolbar.isDestroyed() || this.toolbar.webContents.isDestroyed()) return;
           if (!this.toolbar.webContents.isLoading()) {
             this.toolbar.webContents.send('omnibox:set-visible', this.omniboxVisible);
             sendTabs();
@@ -1235,6 +1239,7 @@ export async function createWindowWithToolbar(
           const bindings = getAllKeyBindings();
 
           const sendSignal = () => {
+            if (destroyed || this.toolbar.isDestroyed() || this.toolbar.webContents.isDestroyed()) return;
             this.toolbar.webContents.send('awrit:set-key-help-visible', {
               visible: this.keyHelpVisible,
               bindings,
@@ -1814,7 +1819,14 @@ function setupToolbarIPC(
       if (!view.omniboxVisible || !actions || !Number.isInteger(index) || index < 0) return;
       actions.closeTabAt(index);
       const tabs = actions.list();
-      if (view.omniboxVisible && tabs.length) view.toolbar.webContents.send('omnibox:set-tabs', tabs);
+      if (
+        view.omniboxVisible &&
+        !view.toolbar.isDestroyed() &&
+        !view.toolbar.webContents.isDestroyed() &&
+        tabs.length
+      ) {
+        view.toolbar.webContents.send('omnibox:set-tabs', tabs);
+      }
     },
     'toolbar:site-info-open': (_event: unknown, open: boolean) => {
       view.siteInfoOpen = open === true;
