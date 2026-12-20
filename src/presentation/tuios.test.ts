@@ -42,6 +42,7 @@ test('launchTuiosSplit passes direct argv and returns a split receipt', async ()
     '--',
     '/bin/awrit',
     'https://example.com',
+    '--source-window-id=pane-1',
   ]);
   expect(receipt).toEqual({
     backend: 'tuios',
@@ -50,4 +51,20 @@ test('launchTuiosSplit passes direct argv and returns a split receipt', async ()
     mode: 'split',
     readiness: 'launched',
   });
+});
+
+test('launchTuiosSplit preserves explicit --source-window-id', async () => {
+  let seenArgs: string[] = [];
+  const fakeExec = ((_bin: string, args: string[], _opts: unknown, cb: (err: Error | null, stdout: string, stderr: string) => void) => {
+    seenArgs = args;
+    cb(null, JSON.stringify({ success: true, window_id: 'win-456' }), '');
+  }) as unknown as typeof import('node:child_process').execFile;
+
+  await launchTuiosSplit({
+    context: { session: 'kitty-1', paneId: 'pane-1' },
+    launchSpec: { binary: '/bin/awrit', argv: ['https://example.com', '--source-window-id=custom'] },
+    execFn: fakeExec,
+  });
+
+  expect(seenArgs.slice(-2)).toEqual(['https://example.com', '--source-window-id=custom']);
 });

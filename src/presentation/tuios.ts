@@ -30,6 +30,9 @@ export function tuiosPaneContext(env: NodeJS.ProcessEnv = process.env): TuiosPan
 export function launchTuiosSplit(options: LaunchTuiosSplitOptions): Promise<TuiosSplitReceipt> {
   const { context, launchSpec, ratio = 50, execFn = execFile } = options;
   const clampedRatio = Math.max(15, Math.min(85, Math.round(ratio)));
+  const launchArgv = launchSpec.argv.some((a) => a.startsWith('--source-window-id'))
+    ? launchSpec.argv
+    : [...launchSpec.argv, `--source-window-id=${context.paneId}`];
   const args = [
     'split-window',
     'right',
@@ -43,7 +46,7 @@ export function launchTuiosSplit(options: LaunchTuiosSplitOptions): Promise<Tuio
     '--json',
     '--',
     launchSpec.binary,
-    ...launchSpec.argv,
+    ...launchArgv,
   ];
   return new Promise((resolve, reject) => {
     execFn('tuios', args, { timeout: 5000 }, (error, stdout, stderr) => {

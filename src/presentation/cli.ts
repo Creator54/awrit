@@ -524,7 +524,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
       const { resolveKittyContext } = await import('./kittyDiscovery');
       const ctx = await resolveKittyContext({ timeoutMs: 40 });
       const resolvedEndpoint = ctx?.endpoint ?? process.env.KITTY_LISTEN_ON;
-      const explicitWindowId = process.env.KITTY_WINDOW_ID;
+      const explicitWindowId = process.env.TUIOS_PANE_ID?.trim() || process.env.KITTY_WINDOW_ID;
       const resolvedSourceWindowId = explicitWindowId
         ? explicitWindowId
         : ctx?.sourceWindowId

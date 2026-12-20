@@ -157,6 +157,11 @@ function callRemoteTool(
   return request(entry.socket, 'tool:call', { name, arguments: input, agent: detectAgentName() }, REMOTE_TIMEOUT_MS);
 }
 
+/** Active terminal pane/window identity: TUIOS pane wins over outer Kitty window. */
+export function currentSourceWindowId(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  return env.TUIOS_PANE_ID?.trim() || env.KITTY_WINDOW_ID?.trim() || undefined;
+}
+
 /** CLI entry: prints a compact result and returns the process exit code. */
 export async function runToolCommand(args: string[]): Promise<number> {
   let parsed: ParsedToolArgs;
@@ -169,11 +174,11 @@ export async function runToolCommand(args: string[]): Promise<number> {
   const { name, input, target } = parsed;
   try {
     const socketPath = getSocketPath();
-    const fromKitty = process.env.KITTY_WINDOW_ID;
-    const scoped: ToolTarget = { ...(fromKitty ? { sourceWindowId: fromKitty } : {}), ...target };
+    const fromWindow = currentSourceWindowId();
+    const scoped: ToolTarget = { ...(fromWindow ? { sourceWindowId: fromWindow } : {}), ...target };
     const remotePane = () =>
       findRemotePane({
-        ...(fromKitty ? { windowId: fromKitty } : {}),
+        ...(fromWindow ? { windowId: fromWindow } : {}),
         ...(target.paneId ? { paneId: target.paneId } : {}),
       });
     if (name === 'list') {
@@ -309,7 +314,7 @@ async function remoteViewer(entry: RemotePaneEntry): Promise<WindowViewer> {
 }
 
 /** Viewer state for this terminal window. Never reports another window's viewers. */
-export async function readStatus(windowId = process.env.KITTY_WINDOW_ID): Promise<ViewerStatus> {
+export async function readStatus(windowId = currentSourceWindowId()): Promise<ViewerStatus> {
   if (!windowId) return describeStatus([]);
   const socketPath = getSocketPath();
   if (await isSocketAlive(socketPath, 200)) {

@@ -6,6 +6,7 @@ import { startIpcServer, stopIpcServer } from '../ipc/socketServer';
 import { startRemotePane } from '../remote/registry';
 import {
   callOwnerTool,
+  currentSourceWindowId,
   describeStatus,
   parseToolArgs,
   readStatus,
@@ -21,9 +22,10 @@ afterEach(async () => {
 const savedEnv: [string, string | undefined][] = [];
 
 /** Points the registry and socket lookup at temp paths; restored after each test. */
-function setEnv(name: string, value: string) {
+function setEnv(name: string, value: string | undefined) {
   if (!savedEnv.some(([key]) => key === name)) savedEnv.push([name, process.env[name]]);
-  process.env[name] = value;
+  if (value === undefined) delete process.env[name];
+  else process.env[name] = value;
 }
 
 afterEach(() => {
@@ -40,6 +42,34 @@ async function serverWith(handler: (req: Record<string, unknown>) => unknown) {
   server.onRequest('tool:call', async (req) => handler(req as Record<string, unknown>));
   return socketPath;
 }
+
+test('currentSourceWindowId prefers TUIOS_PANE_ID over KITTY_WINDOW_ID', () => {
+  expect(currentSourceWindowId({})).toBeUndefined();
+  expect(currentSourceWindowId({ KITTY_WINDOW_ID: '12' })).toBe('12');
+  expect(currentSourceWindowId({ TUIOS_PANE_ID: 'pane-uuid', KITTY_WINDOW_ID: '12' })).toBe(
+    'pane-uuid',
+  );
+  expect(currentSourceWindowId({ TUIOS_PANE_ID: '  ', KITTY_WINDOW_ID: '12' })).toBe('12');
+});
+
+test('runToolCommand scopes to TUIOS_PANE_ID when KITTY_WINDOW_ID is unset', async () => {
+  const asked: unknown[] = [];
+  const socketPath = await serverWith((req) => {
+    asked.push(req.sourceWindowId);
+    return { ok: true, result: { url: 'https://tuios.example/' } };
+  });
+  setEnv('AWRIT_IPC_SOCKET', socketPath);
+  setEnv('TUIOS_PANE_ID', '0a848acb-458e-4da6-9ed9-789d25bfe384');
+  const prevKitty = process.env.KITTY_WINDOW_ID;
+  delete process.env.KITTY_WINDOW_ID;
+  try {
+    expect(await runToolCommand(['text'])).toBe(0);
+  } finally {
+    if (prevKitty === undefined) delete process.env.KITTY_WINDOW_ID;
+    else process.env.KITTY_WINDOW_ID = prevKitty;
+  }
+  expect(asked).toEqual(['0a848acb-458e-4da6-9ed9-789d25bfe384']);
+});
 
 test('sends tool:call and returns the owner response', async () => {
   let seen: Record<string, unknown> = {};
@@ -82,12 +112,17 @@ test('never falls back to a viewer opened from another terminal window', async (
     if (req.sourceWindowId === '86') throw new Error('No matching active viewer pane');
     return { ok: true, result: { url: 'https://other-window.example/' } };
   });
-  const prev = { sock: process.env.AWRIT_IPC_SOCKET, win: process.env.KITTY_WINDOW_ID };
+  const prev = {
+    sock: process.env.AWRIT_IPC_SOCKET,
+    win: process.env.KITTY_WINDOW_ID,
+    tuios: process.env.TUIOS_PANE_ID,
+  };
   const errors: string[] = [];
   const originalError = console.error;
   console.error = (message: unknown) => errors.push(String(message));
   process.env.AWRIT_IPC_SOCKET = socketPath;
   process.env.KITTY_WINDOW_ID = '86';
+  delete process.env.TUIOS_PANE_ID;
   try {
     expect(await runToolCommand(['snapshot'])).toBe(1);
   } finally {
@@ -96,6 +131,8 @@ test('never falls back to a viewer opened from another terminal window', async (
     else process.env.AWRIT_IPC_SOCKET = prev.sock;
     if (prev.win === undefined) delete process.env.KITTY_WINDOW_ID;
     else process.env.KITTY_WINDOW_ID = prev.win;
+    if (prev.tuios === undefined) delete process.env.TUIOS_PANE_ID;
+    else process.env.TUIOS_PANE_ID = prev.tuios;
   }
   expect(asked).toEqual(['86']);
   expect(errors.join('\n')).toBe(
@@ -197,6 +234,7 @@ describe('remote panes', () => {
     setEnv('XDG_RUNTIME_DIR', runtime);
     setEnv('AWRIT_IPC_SOCKET', path.join(runtime, 'none.sock'));
     setEnv('KITTY_WINDOW_ID', windowId);
+    setEnv('TUIOS_PANE_ID', undefined);
     const pane = await startRemotePane({
       session: 's1',
       host: 'laptop',
