@@ -109,6 +109,7 @@ export function Toolbar() {
   let inputRef: HTMLInputElement | undefined;
   let findInputRef: HTMLInputElement | undefined;
   let suggestionsContainerRef: HTMLDivElement | undefined;
+  let palettePanelRef: HTMLDivElement | undefined;
   let siteInfoPanelRef: HTMLDivElement | undefined;
   let leavingReview = false;
 
@@ -152,7 +153,17 @@ export function Toolbar() {
       setUrl(isLocalStart ? '' : committed);
       setSelectedIndex(-1);
       window.ipc.listDownloads?.().then(setDownloads).catch(() => {});
-      window.ipc.getSettings?.().then(setSettings).catch(() => {});
+      window.ipc
+        .getSettings?.()
+        .then((next) => {
+          setSettings(next);
+          if (next?.searchEngine) {
+            try {
+              localStorage.setItem(SEARCH_ENGINE_STORAGE_KEY, next.searchEngine);
+            } catch {}
+          }
+        })
+        .catch(() => {});
       urlFocusTimer = setTimeout(() => {
         if (!omniboxVisible() || permissionReq()) return;
         inputRef?.focus();
@@ -190,7 +201,11 @@ export function Toolbar() {
   // event forwarded from the main process (offscreen webviews don't reliably
   // scroll from synthetic mouseWheel sendInputEvent).
   window.ipc.onScrollSuggestions((deltaY: number) => {
-    const el = siteInfoOpen() ? siteInfoPanelRef : suggestionsContainerRef;
+    const el = siteInfoOpen()
+      ? siteInfoPanelRef
+      : paletteView() === 'tabs'
+        ? suggestionsContainerRef
+        : palettePanelRef;
     if (el) {
       // Pure scroll only — do NOT move the keyboard selection or call
       // scrollIntoView, otherwise the list snaps back to keep the selected
@@ -466,11 +481,21 @@ export function Toolbar() {
     return list.filter((h) => h.title.toLowerCase().includes(q) || h.url.toLowerCase().includes(q));
   });
 
+  const filteredDownloads = createMemo(() => {
+    const q = url().trim().toLowerCase();
+    const list = downloads();
+    if (!q) return list;
+    return list.filter(
+      (d) => d.filename.toLowerCase().includes(q) || d.url.toLowerCase().includes(q),
+    );
+  });
+
   const clearAllHistory = () => {
     setHistory([]);
     try {
       localStorage.removeItem('awrit:history');
     } catch {}
+    if (paletteView() === 'settings') setSettingsSaved('History cleared');
   };
 
   const updateSetting = async (patch: Partial<AwritSettings>) => {
@@ -491,12 +516,32 @@ export function Toolbar() {
 
   const handleKeyDown = (e: KeyboardEvent) => {
     if (e.isComposing || e.keyCode === 229) return;
+    if (paletteView() !== 'tabs') {
+      if (e.key === 'Escape') {
+        if (siteInfoOpen()) toggleSiteInfo();
+        else setPaletteView('tabs');
+        e.preventDefault();
+      } else if (e.key === 'Enter' && paletteView() === 'history') {
+        const first = filteredHistoryItems()[0];
+        if (first) {
+          window.ipc.navigateTo(first.url);
+          window.ipc.toggleUrlBar();
+        }
+        e.preventDefault();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+      } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'u') {
+        setUrl('');
+        e.preventDefault();
+      }
+      return;
+    }
     const suggestions = getSuggestions();
     const selected = suggestions[selectedIndex()] ?? (url().trim() ? suggestions[0] : undefined);
     if (e.key === 'Enter') {
       if (e.ctrlKey) {
         // Ctrl+Enter opens in a new browser window without closing the omnibox
-        if (selected?.type === 'tab') {
+        if (selected?.type === 'tab' || selected?.type === 'command') {
           openSuggestion(selected);
         } else if (selected) {
           if (selected.type !== 'action' || selected.url !== lastCommittedUrl()) {
@@ -770,7 +815,7 @@ export function Toolbar() {
                   paletteView() === 'history'
                     ? 'Search history'
                     : paletteView() === 'downloads'
-                      ? 'Downloads'
+                      ? 'Search downloads'
                       : paletteView() === 'settings'
                         ? 'Settings'
                         : 'Search, enter address, or type > for commands'
@@ -825,6 +870,7 @@ export function Toolbar() {
                     classList={{ active: paletteView() === tab }}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
+                      setSiteInfoOpen(false);
                       setPaletteView(tab);
                       setSelectedIndex(-1);
                       if (tab === 'downloads') window.ipc.listDownloads?.().then(setDownloads).catch(() => {});
@@ -936,7 +982,7 @@ export function Toolbar() {
 
             {/* History Panel */}
             <Show when={!siteInfoOpen() && paletteView() === 'history'}>
-              <div class="palette-panel" role="region" aria-label="Browsing history">
+              <div ref={palettePanelRef} class="palette-panel" role="region" aria-label="Browsing history">
                 <div class="palette-panel-header">
                   <span>{filteredHistoryItems().length} items</span>
                   <Show when={history().length > 0}>
@@ -981,9 +1027,9 @@ export function Toolbar() {
 
             {/* Downloads Panel */}
             <Show when={!siteInfoOpen() && paletteView() === 'downloads'}>
-              <div class="palette-panel" role="region" aria-label="Downloads">
+              <div ref={palettePanelRef} class="palette-panel" role="region" aria-label="Downloads">
                 <div class="palette-panel-header">
-                  <span>{downloads().length} files</span>
+                  <span>{filteredDownloads().length} files</span>
                   <Show when={downloads().some((d) => d.state !== 'progressing')}>
                     <button
                       type="button"
@@ -995,10 +1041,10 @@ export function Toolbar() {
                   </Show>
                 </div>
                 <Show
-                  when={downloads().length > 0}
-                  fallback={<div class="palette-empty">No downloads yet.</div>}
+                  when={filteredDownloads().length > 0}
+                  fallback={<div class="palette-empty">{downloads().length ? 'No matching downloads.' : 'No downloads yet.'}</div>}
                 >
-                  <For each={downloads()}>
+                  <For each={filteredDownloads()}>
                     {(item) => {
                       const pct = () =>
                         item.totalBytes > 0
@@ -1056,7 +1102,7 @@ export function Toolbar() {
 
             {/* Settings Panel */}
             <Show when={!siteInfoOpen() && paletteView() === 'settings'}>
-              <div class="palette-panel" role="region" aria-label="Settings">
+              <div ref={palettePanelRef} class="palette-panel" role="region" aria-label="Settings">
                 <div class="palette-panel-header">
                   <span>Settings</span>
                   <Show when={settingsSaved()}>

@@ -204,7 +204,7 @@ export function createPaneSession(deps: PaneSessionDeps) {
       socket.end();
     },
     newWindow: (url) => {
-      void createPage(url ?? getConfig().homepage, undefined).catch((error) =>
+      void createPage(url || getConfig().homepage, undefined).catch((error) =>
         console.error('Cannot create page:', error),
       );
     },

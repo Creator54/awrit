@@ -384,6 +384,7 @@ body {
 
   .palette-tabs {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 4px;
     padding: 0 10px 8px;
@@ -469,6 +470,7 @@ body {
     display: flex;
     align-items: center;
     gap: 4px;
+    flex-shrink: 0;
   }
   .palette-row-action {
     border: 1px solid var(--palette-border);
@@ -477,6 +479,7 @@ body {
     font-size: 11px;
     padding: 2px 6px;
     border-radius: var(--row-radius);
+    white-space: nowrap;
     cursor: pointer;
   }
   .palette-row-action:hover {

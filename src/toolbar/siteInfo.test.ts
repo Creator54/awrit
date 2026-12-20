@@ -8,16 +8,21 @@ test('pane wheel scrolls the visible address panel', () => {
   const end = source.indexOf('\n  });', start) + '\n  });'.length;
   const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.slice(start, end));
   const suggestions = { scrollTop: 0 };
+  const panel = { scrollTop: 0 };
   const siteInfo = { scrollTop: 0 };
   let open = false;
-  const scroll = new Function('window', 'suggestionsContainerRef', 'siteInfoPanelRef', 'siteInfoOpen', `${code}; return window.ipc.scroll;`)(
+  let view = 'tabs';
+  const scroll = new Function('window', 'suggestionsContainerRef', 'palettePanelRef', 'paletteView', 'siteInfoPanelRef', 'siteInfoOpen', `${code}; return window.ipc.scroll;`)(
     { ipc: { onScrollSuggestions(this: { scroll?: (delta: number) => void }, handler: (delta: number) => void) { this.scroll = handler; } } },
-    suggestions, siteInfo, () => open,
+    suggestions, panel, () => view, siteInfo, () => open,
   );
   scroll(12);
+  view = 'history';
+  scroll(20);
   open = true;
   scroll(35);
   expect(suggestions.scrollTop).toBe(12);
+  expect(panel.scrollTop).toBe(20);
   expect(siteInfo.scrollTop).toBe(35);
 });
 

@@ -118,6 +118,14 @@ ipcMain.handle('awrit:clear-site-cookies', async (event, url: string) => {
   }
 });
 
+function isToolbarSender(sender: WebContents): boolean {
+  const { managedViews } = require('./windows');
+  return managedViews.some(
+    (view: { destroyed?: boolean; toolbar: { isDestroyed: () => boolean; webContents: WebContents } }) =>
+      !view.destroyed && !view.toolbar.isDestroyed() && view.toolbar.webContents === sender,
+  );
+}
+
 let downloadBroadcastInstalled = false;
 function ensureDownloadBroadcast() {
   if (downloadBroadcastInstalled) return;
@@ -136,33 +144,35 @@ function ensureDownloadBroadcast() {
   });
 }
 
-ipcMain.handle('awrit:list-downloads', () => {
+ipcMain.handle('awrit:list-downloads', (event) => {
+  if (!isToolbarSender(event.sender)) return [];
   ensureDownloadBroadcast();
   return listDownloads();
 });
 
-ipcMain.handle('awrit:cancel-download', (_event, id: unknown) => {
-  if (typeof id !== 'string') return false;
+ipcMain.handle('awrit:cancel-download', (event, id: unknown) => {
+  if (!isToolbarSender(event.sender) || typeof id !== 'string') return false;
   return cancelDownload(id);
 });
 
-ipcMain.handle('awrit:open-download', async (_event, id: unknown) => {
-  if (typeof id !== 'string') return false;
+ipcMain.handle('awrit:open-download', async (event, id: unknown) => {
+  if (!isToolbarSender(event.sender) || typeof id !== 'string') return false;
   const saved = getCompletedDownloadPath(id);
   if (!saved) return false;
   const err = await shell.openPath(saved);
   return err === '';
 });
 
-ipcMain.handle('awrit:reveal-download', (_event, id: unknown) => {
-  if (typeof id !== 'string') return false;
+ipcMain.handle('awrit:reveal-download', (event, id: unknown) => {
+  if (!isToolbarSender(event.sender) || typeof id !== 'string') return false;
   const saved = getCompletedDownloadPath(id);
   if (!saved) return false;
   shell.showItemInFolder(saved);
   return true;
 });
 
-ipcMain.handle('awrit:clear-downloads', () => {
+ipcMain.handle('awrit:clear-downloads', (event) => {
+  if (!isToolbarSender(event.sender)) return [];
   ensureDownloadBroadcast();
   return clearCompletedDownloads();
 });
@@ -176,9 +186,13 @@ function currentSettings() {
   };
 }
 
-ipcMain.handle('awrit:get-settings', () => currentSettings());
+ipcMain.handle('awrit:get-settings', (event) => {
+  if (!isToolbarSender(event.sender)) return null;
+  return currentSettings();
+});
 
-ipcMain.handle('awrit:update-settings', (_event, patch: unknown) => {
+ipcMain.handle('awrit:update-settings', (event, patch: unknown) => {
+  if (!isToolbarSender(event.sender)) return null;
   if (patch && typeof patch === 'object') {
     const rec = patch as Record<string, unknown>;
     if (
