@@ -20,6 +20,25 @@ export interface OpenTab {
   current: boolean;
 }
 
+export interface DownloadEntry {
+  id: string;
+  filename: string;
+  savePath: string;
+  url: string;
+  totalBytes: number;
+  receivedBytes: number;
+  state: 'progressing' | 'completed' | 'cancelled' | 'interrupted';
+  startedAt: number;
+  completedAt?: number;
+}
+
+export interface AwritSettings {
+  searchEngine: string;
+  modifier: 'alt' | 'ctrl' | 'super';
+  designKey: string;
+  leaderKey: string;
+}
+
 export interface BrowserToolbar {
   navigateBack: () => void;
   navigateForward: () => void;
@@ -106,7 +125,16 @@ export interface BrowserToolbar {
   toggleKeyHelp: () => void;
   selectTab: (index: number) => void;
   closeTabAt: (index: number) => void;
+  reopenClosedTab: () => void;
   onSetTabs: (callback: (tabs: OpenTab[]) => void) => void;
+  listDownloads: () => Promise<DownloadEntry[]>;
+  cancelDownload: (id: string) => Promise<boolean>;
+  openDownload: (id: string) => Promise<boolean>;
+  revealDownload: (id: string) => Promise<boolean>;
+  clearCompletedDownloads: () => Promise<DownloadEntry[]>;
+  onDownloadsUpdated: (callback: (list: DownloadEntry[]) => void) => void;
+  getSettings: () => Promise<AwritSettings>;
+  updateSettings: (patch: Partial<AwritSettings>) => Promise<AwritSettings>;
   toggleFind: () => void;
   openInNewWindow: (url: string) => void;
   setZoom: (factor: number) => void;

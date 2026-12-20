@@ -1,14 +1,17 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { debounce } from '../../debounce';
 import { LOOPBACK_ADDRESS } from '../../loopback';
-import { resolveSearchEngine, SEARCH_ENGINE_STORAGE_KEY } from '../../searchEngines';
+import { resolveSearchEngine, SEARCH_ENGINES, SEARCH_ENGINE_STORAGE_KEY } from '../../searchEngines';
 import { groupShortcuts, type ShortcutBinding } from '../../shortcutReference';
 import { DesignModeOverlay } from './DesignModeOverlay';
 import type { ReviewContext } from './DesignModeOverlay';
 import { Icon } from './Icon';
-import type { OpenTab, SiteInfo, SitePermissionValue } from './ipc';
+import type { AwritSettings, DownloadEntry, OpenTab, SiteInfo, SitePermissionValue } from './ipc';
 
 import { connectionOf, PERMISSION_LABELS, permissionChoice } from './siteInfo';
+
+type PaletteView = 'tabs' | 'history' | 'downloads' | 'settings';
+type CommandId = 'history' | 'downloads' | 'settings' | 'reopen' | 'new';
 
 interface HistoryItem {
   title: string;
@@ -17,9 +20,31 @@ interface HistoryItem {
 }
 
 interface Suggestion extends HistoryItem {
-  type: 'history' | 'action' | 'tab';
+  type: 'history' | 'action' | 'tab' | 'command';
   /** Position in the pane's tab list; set for `tab` suggestions. */
   tabIndex?: number;
+  command?: CommandId;
+}
+
+const PALETTE_COMMANDS: ReadonlyArray<{ id: CommandId; title: string; subtitle: string }> = [
+  { id: 'new', title: 'New tab', subtitle: 'Open a new tab' },
+  { id: 'reopen', title: 'Reopen closed tab', subtitle: 'Ctrl+Shift+T' },
+  { id: 'history', title: 'History', subtitle: 'Browse and search visited pages' },
+  { id: 'downloads', title: 'Downloads', subtitle: 'View and manage saved files' },
+  { id: 'settings', title: 'Settings', subtitle: 'Search engine and shortcuts' },
+];
+
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ['KB', 'MB', 'GB'];
+  let value = bytes / 1024;
+  let idx = 0;
+  while (value >= 1024 && idx < units.length - 1) {
+    value /= 1024;
+    idx++;
+  }
+  return `${value >= 10 ? Math.round(value) : value.toFixed(1)} ${units[idx]}`;
 }
 
 export function Toolbar() {
@@ -54,6 +79,11 @@ export function Toolbar() {
   const [omniboxVisible, setOmniboxVisible] = createSignal(false);
   const [openTabs, setOpenTabs] = createSignal<OpenTab[]>([]);
   window.ipc.onSetTabs((tabs) => setOpenTabs(tabs));
+  const [paletteView, setPaletteView] = createSignal<PaletteView>('tabs');
+  const [downloads, setDownloads] = createSignal<DownloadEntry[]>([]);
+  const [settings, setSettings] = createSignal<AwritSettings | null>(null);
+  const [settingsSaved, setSettingsSaved] = createSignal('');
+  window.ipc.onDownloadsUpdated?.((list) => setDownloads(list));
   const [history, setHistory] = createSignal<HistoryItem[]>([]);
   const [selectedIndex, setSelectedIndex] = createSignal(-1);
   const [permissionReq, setPermissionReq] = createSignal<{
@@ -114,11 +144,15 @@ export function Toolbar() {
     setOmniboxVisible(visible);
     setSiteInfoOpen(false);
     if (visible) {
+      setPaletteView('tabs');
+      setSettingsSaved('');
       // Restore URL to the current page when opening; clear on local start.html.
       const committed = lastCommittedUrl();
       const isLocalStart = committed.startsWith('file://') && /\/start\.html(?:[?#]|$)/.test(committed);
       setUrl(isLocalStart ? '' : committed);
       setSelectedIndex(-1);
+      window.ipc.listDownloads?.().then(setDownloads).catch(() => {});
+      window.ipc.getSettings?.().then(setSettings).catch(() => {});
       urlFocusTimer = setTimeout(() => {
         if (!omniboxVisible() || permissionReq()) return;
         inputRef?.focus();
@@ -312,9 +346,42 @@ export function Toolbar() {
     });
   };
 
+  const runPaletteCommand = (cmd: CommandId) => {
+    if (cmd === 'history' || cmd === 'downloads' || cmd === 'settings') {
+      setPaletteView(cmd);
+      setUrl('');
+      setSelectedIndex(-1);
+      if (cmd === 'downloads') window.ipc.listDownloads?.().then(setDownloads).catch(() => {});
+      if (cmd === 'settings') window.ipc.getSettings?.().then(setSettings).catch(() => {});
+      return;
+    }
+    if (cmd === 'reopen') {
+      window.ipc.reopenClosedTab?.();
+      window.ipc.toggleUrlBar();
+      return;
+    }
+    if (cmd === 'new') {
+      window.ipc.openInNewWindow('');
+      window.ipc.toggleUrlBar();
+    }
+  };
+
   const getSuggestions = createMemo<Suggestion[]>(() => {
     const currentInput = url().trim();
     const committed = lastCommittedUrl().trim();
+
+    if (currentInput.startsWith('>')) {
+      const cmdNeedle = currentInput.slice(1).trim().toLowerCase();
+      return PALETTE_COMMANDS.filter(
+        (c) => !cmdNeedle || c.title.toLowerCase().includes(cmdNeedle) || c.id.includes(cmdNeedle),
+      ).map((c) => ({
+        title: c.title,
+        url: c.subtitle,
+        isSearch: false,
+        type: 'command' as const,
+        command: c.id,
+      }));
+    }
 
     // Other open tabs come first, so going back to one beats opening a duplicate.
     // An empty box or the untouched current address lists them all; typing narrows them.
@@ -375,6 +442,10 @@ export function Toolbar() {
         : item.title;
 
   const openSuggestion = (item: Suggestion) => {
+    if (item.type === 'command' && item.command) {
+      runPaletteCommand(item.command);
+      return;
+    }
     if (item.type === 'tab' && item.tabIndex !== undefined) {
       window.ipc.selectTab(item.tabIndex);
       return;
@@ -386,6 +457,36 @@ export function Toolbar() {
       addToHistory(historyTitleOf(item), item.url, item.isSearch);
     }
     window.ipc.toggleUrlBar();
+  };
+
+  const filteredHistoryItems = createMemo(() => {
+    const q = url().trim().toLowerCase();
+    const list = history();
+    if (!q) return list;
+    return list.filter((h) => h.title.toLowerCase().includes(q) || h.url.toLowerCase().includes(q));
+  });
+
+  const clearAllHistory = () => {
+    setHistory([]);
+    try {
+      localStorage.removeItem('awrit:history');
+    } catch {}
+  };
+
+  const updateSetting = async (patch: Partial<AwritSettings>) => {
+    if (!window.ipc.updateSettings) return;
+    try {
+      const next = await window.ipc.updateSettings(patch);
+      setSettings(next);
+      if (patch.searchEngine) {
+        try {
+          localStorage.setItem(SEARCH_ENGINE_STORAGE_KEY, patch.searchEngine);
+        } catch {}
+      }
+      setSettingsSaved('Saved');
+    } catch {
+      setSettingsSaved('Save failed');
+    }
   };
 
   const handleKeyDown = (e: KeyboardEvent) => {
@@ -665,7 +766,15 @@ export function Toolbar() {
                   setSelectedIndex(e.currentTarget.value.trim() ? 0 : -1);
                 }}
                 onKeyDown={handleKeyDown}
-                placeholder="Search or enter address"
+                placeholder={
+                  paletteView() === 'history'
+                    ? 'Search history'
+                    : paletteView() === 'downloads'
+                      ? 'Downloads'
+                      : paletteView() === 'settings'
+                        ? 'Settings'
+                        : 'Search, enter address, or type > for commands'
+                }
                 spellcheck={false}
                 autocomplete="off"
                 autocorrect="off"
@@ -705,7 +814,46 @@ export function Toolbar() {
               </Show>
             </div>
 
-            <Show when={siteInfoOpen() || getSuggestions().length > 0}>
+            <div class="palette-tabs" role="tablist" aria-label="Browser views">
+              <For each={(['tabs', 'history', 'downloads', 'settings'] as const)}>
+                {(tab) => (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={paletteView() === tab}
+                    class="palette-tab-btn"
+                    classList={{ active: paletteView() === tab }}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setPaletteView(tab);
+                      setSelectedIndex(-1);
+                      if (tab === 'downloads') window.ipc.listDownloads?.().then(setDownloads).catch(() => {});
+                      if (tab === 'settings') window.ipc.getSettings?.().then(setSettings).catch(() => {});
+                      inputRef?.focus();
+                    }}
+                  >
+                    {tab === 'tabs'
+                      ? `Tabs${openTabs().length ? ` (${openTabs().length})` : ''}`
+                      : tab === 'history'
+                        ? 'History'
+                        : tab === 'downloads'
+                          ? `Downloads${downloads().filter((d) => d.state === 'progressing').length ? ` (${downloads().filter((d) => d.state === 'progressing').length})` : ''}`
+                          : 'Settings'}
+                  </button>
+                )}
+              </For>
+              <button
+                type="button"
+                class="palette-tab-btn palette-tab-action"
+                title="Reopen closed tab (Ctrl+Shift+T)"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => runPaletteCommand('reopen')}
+              >
+                Reopen
+              </button>
+            </div>
+
+            <Show when={siteInfoOpen() || paletteView() !== 'tabs' || getSuggestions().length > 0}>
               <div class="palette-divider" />
             </Show>
 
@@ -786,10 +934,197 @@ export function Toolbar() {
               </div>
             </Show>
 
+            {/* History Panel */}
+            <Show when={!siteInfoOpen() && paletteView() === 'history'}>
+              <div class="palette-panel" role="region" aria-label="Browsing history">
+                <div class="palette-panel-header">
+                  <span>{filteredHistoryItems().length} items</span>
+                  <Show when={history().length > 0}>
+                    <button type="button" class="palette-link-btn" onClick={clearAllHistory}>
+                      Clear all
+                    </button>
+                  </Show>
+                </div>
+                <Show
+                  when={filteredHistoryItems().length > 0}
+                  fallback={<div class="palette-empty">No history entries.</div>}
+                >
+                  <For each={filteredHistoryItems()}>
+                    {(item) => (
+                      <div class="palette-row">
+                        <button
+                          type="button"
+                          class="palette-row-main"
+                          onClick={() => {
+                            window.ipc.navigateTo(item.url);
+                            window.ipc.toggleUrlBar();
+                          }}
+                        >
+                          <span class="palette-row-title truncate">{item.title || item.url}</span>
+                          <span class="palette-row-sub truncate">{item.url}</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="palette-row-action"
+                          title="Remove"
+                          aria-label={`Remove ${item.title || item.url}`}
+                          onClick={() => removeFromHistory(item.url)}
+                        >
+                          <Icon name="clear" class="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </For>
+                </Show>
+              </div>
+            </Show>
+
+            {/* Downloads Panel */}
+            <Show when={!siteInfoOpen() && paletteView() === 'downloads'}>
+              <div class="palette-panel" role="region" aria-label="Downloads">
+                <div class="palette-panel-header">
+                  <span>{downloads().length} files</span>
+                  <Show when={downloads().some((d) => d.state !== 'progressing')}>
+                    <button
+                      type="button"
+                      class="palette-link-btn"
+                      onClick={() => window.ipc.clearCompletedDownloads?.().then(setDownloads).catch(() => {})}
+                    >
+                      Clear finished
+                    </button>
+                  </Show>
+                </div>
+                <Show
+                  when={downloads().length > 0}
+                  fallback={<div class="palette-empty">No downloads yet.</div>}
+                >
+                  <For each={downloads()}>
+                    {(item) => {
+                      const pct = () =>
+                        item.totalBytes > 0
+                          ? Math.min(100, Math.round((item.receivedBytes / item.totalBytes) * 100))
+                          : 0;
+                      return (
+                        <div class="palette-row">
+                          <div class="palette-row-main">
+                            <span class="palette-row-title truncate">{item.filename}</span>
+                            <span class="palette-row-sub truncate">
+                              {item.state === 'progressing'
+                                ? `${formatBytes(item.receivedBytes)}${item.totalBytes > 0 ? ` / ${formatBytes(item.totalBytes)} (${pct()}%)` : ''}`
+                                : `${item.state} · ${formatBytes(item.receivedBytes || item.totalBytes)}`}
+                            </span>
+                            <Show when={item.state === 'progressing' && item.totalBytes > 0}>
+                              <div class="download-progress">
+                                <div class="download-progress-bar" style={{ width: `${pct()}%` }} />
+                              </div>
+                            </Show>
+                          </div>
+                          <div class="palette-row-actions">
+                            <Show when={item.state === 'progressing'}>
+                              <button
+                                type="button"
+                                class="palette-row-action"
+                                onClick={() => window.ipc.cancelDownload?.(item.id)}
+                              >
+                                Cancel
+                              </button>
+                            </Show>
+                            <Show when={item.state === 'completed'}>
+                              <button
+                                type="button"
+                                class="palette-row-action"
+                                onClick={() => window.ipc.openDownload?.(item.id)}
+                              >
+                                Open
+                              </button>
+                              <button
+                                type="button"
+                                class="palette-row-action"
+                                onClick={() => window.ipc.revealDownload?.(item.id)}
+                              >
+                                Folder
+                              </button>
+                            </Show>
+                          </div>
+                        </div>
+                      );
+                    }}
+                  </For>
+                </Show>
+              </div>
+            </Show>
+
+            {/* Settings Panel */}
+            <Show when={!siteInfoOpen() && paletteView() === 'settings'}>
+              <div class="palette-panel" role="region" aria-label="Settings">
+                <div class="palette-panel-header">
+                  <span>Settings</span>
+                  <Show when={settingsSaved()}>
+                    <span class="palette-row-sub">{settingsSaved()}</span>
+                  </Show>
+                </div>
+                <div class="settings-group">
+                  <div class="settings-label">Search engine</div>
+                  <div class="settings-pills">
+                    <For each={SEARCH_ENGINES}>
+                      {(engine) => (
+                        <button
+                          type="button"
+                          class="settings-pill"
+                          classList={{ active: (settings()?.searchEngine ?? SEARCH_ENGINES[0].id) === engine.id }}
+                          onClick={() => updateSetting({ searchEngine: engine.id })}
+                        >
+                          {engine.label}
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                </div>
+                <div class="settings-group">
+                  <div class="settings-label">Shortcut modifier (applies to new panes)</div>
+                  <div class="settings-pills">
+                    <For each={(['alt', 'ctrl', 'super'] as const)}>
+                      {(mod) => (
+                        <button
+                          type="button"
+                          class="settings-pill"
+                          classList={{ active: settings()?.modifier === mod }}
+                          onClick={() => updateSetting({ modifier: mod })}
+                        >
+                          {mod === 'alt' ? 'Alt' : mod === 'ctrl' ? 'Ctrl' : 'Super'}
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                </div>
+                <div class="settings-group">
+                  <div class="settings-label">Keys</div>
+                  <div class="palette-row-sub">
+                    Feedback: {settings()?.designKey ?? 'Alt+D'} · Leader: {settings()?.leaderKey ?? 'Space'}
+                  </div>
+                </div>
+                <div class="settings-group">
+                  <div class="settings-label">Data</div>
+                  <div class="settings-pills">
+                    <button type="button" class="settings-pill" onClick={clearAllHistory}>
+                      Clear history
+                    </button>
+                    <button
+                      type="button"
+                      class="settings-pill"
+                      onClick={() => window.ipc.clearCompletedDownloads?.().then(setDownloads).catch(() => {})}
+                    >
+                      Clear downloads
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </Show>
+
             {/* Suggestions Dropdown */}
             <div
               ref={suggestionsContainerRef}
-              hidden={siteInfoOpen()}
+              hidden={siteInfoOpen() || paletteView() !== 'tabs'}
               id="awrit-suggestions"
               role="listbox"
               aria-label="Address suggestions"
@@ -827,6 +1162,18 @@ export function Toolbar() {
                             stroke-width="2.5"
                             d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
                           />
+                        </svg>
+                      ) : item.type === 'command' ? (
+                        <svg
+                          class="w-4 h-4"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.5"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          viewBox="0 0 24 24"
+                        >
+                          <path d="M4 17l6-6-6-6M12 19h8" />
                         </svg>
                       ) : (
                         <svg
