@@ -520,70 +520,111 @@ body {
     outline-offset: 2px;
     border-radius: var(--row-radius);
   }
-  .settings-group {
-    display: flex;
-    flex-direction: column;
+  .settings-panel {
     gap: 6px;
-    padding: 4px;
+    padding: 8px 14px;
   }
-  .settings-label {
-    font-size: 12px;
-    color: var(--text-muted);
-  }
-  .settings-pills {
+  .settings-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    min-height: 26px;
+    flex-shrink: 0;
   }
-  .settings-pill {
-    border: 1px solid var(--palette-border);
-    background: transparent;
-    color: var(--text-primary);
-    font-size: 12px;
-    padding: 4px 10px;
-    border-radius: var(--row-radius);
-    cursor: pointer;
+  .settings-divider {
+    height: 1px;
+    background: rgba(255, 255, 255, 0.06);
+    flex-shrink: 0;
   }
-  .settings-pill:hover,
-  .settings-pill.active {
-    background: var(--row-hover-bg);
-    border-color: var(--accent);
+  .settings-label {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    flex-shrink: 0;
   }
-  .settings-input-row {
+  .settings-controls {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
+    min-width: 0;
   }
   .settings-input {
-    flex: 1;
     min-width: 0;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid var(--palette-border);
-    border-radius: var(--row-radius);
+    background: #1c1b22;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 6px;
     color: var(--text-primary);
     font-size: 12px;
-    padding: 4px 8px;
+    padding: 3px 8px;
     outline: none;
   }
   .settings-input:focus {
     border-color: var(--accent);
   }
-  .settings-key-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
-    gap: 6px;
+  .settings-input.url {
+    flex: 1;
+    min-width: 140px;
+    width: 280px;
+    max-width: 100%;
   }
-  .settings-key-cell {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+  .settings-input.key {
+    width: 84px;
+    text-align: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    padding: 3px 6px;
+  }
+  .settings-input.remap {
+    width: 78px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    padding: 3px 6px;
+  }
+  .settings-keycap {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     font-size: 11px;
     color: var(--text-muted);
   }
-  .settings-key-cell input {
+  .settings-keycap input {
+    width: 26px;
+    height: 24px;
     text-align: center;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    padding: 3px 4px;
+    font-size: 12px;
+    padding: 0;
+    background: #1c1b22;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 5px;
+    color: var(--text-primary);
+    outline: none;
+  }
+  .settings-keycap input:focus {
+    border-color: var(--accent);
+  }
+  .settings-btn {
+    border: none;
+    background: #2b2a33;
+    color: var(--text-primary);
+    font-size: 12px;
+    padding: 3px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .settings-btn:hover {
+    background: #3a3945;
+  }
+  .settings-btn:focus-visible {
+    outline: 2px solid #8f8f9d;
+    outline-offset: 2px;
+  }
+  .settings-remap-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-left: 2px;
   }
   .settings-remap-row {
     display: flex;
@@ -603,6 +644,54 @@ body {
     padding: 6px 14px;
     background: var(--palette-bg);
     border-top: 1px solid var(--palette-border);
+  }
+  .find-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    background: var(--palette-bg);
+    border: 1px solid var(--palette-border);
+    border-radius: var(--palette-radius);
+    padding: 5px 8px 5px 10px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.35);
+    color: var(--text-primary);
+    font-size: 13px;
+  }
+  .find-bar:focus-within {
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+  .find-count {
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+    white-space: nowrap;
+    padding: 0 4px;
+  }
+  .find-count.empty {
+    color: #e0a64a;
+  }
+  .find-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 0;
+  }
+  .find-btn:hover:not(:disabled) {
+    color: var(--text-primary);
+    background: var(--row-hover-bg);
+  }
+  .find-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
   }
 
 }

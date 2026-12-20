@@ -23,8 +23,9 @@ test('formatEditableKey round-trips Meta and Space cleanly through parseDesignKe
 });
 
 test('Android key inputs omit maxLength=1 so typing replaces immediately', () => {
-  const idx = source.indexOf('settings-key-grid');
-  const snippet = source.slice(idx, idx + 450);
+  const idx = source.indexOf('settings-keycap');
+  const androidIdx = source.indexOf('ANDROID_FIELDS', idx);
+  const snippet = source.slice(androidIdx, androidIdx + 550);
   expect(snippet).toContain('Android');
   expect(snippet).not.toContain('maxLength={1}');
 });

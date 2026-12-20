@@ -441,7 +441,7 @@ export function Toolbar() {
     window.ipc.findInPage(text, options);
   };
 
-  const debouncedFindInPage = debounce(250, (text: string) => {
+  const debouncedFindInPage = debounce(120, (text: string) => {
     if (findVisible()) performSearch(text);
   });
   onCleanup(() => debouncedFindInPage.cancel());
@@ -954,20 +954,20 @@ export function Toolbar() {
         />
       </Show>
 
-      {/* Find in Page Popup (top-right floating pill aligned with theme) */}
+      {/* Find in Page Popup (top-right floating bar aligned with palette theme) */}
       <Show when={findVisible()}>
-        <div class="fixed top-3 right-4 w-max max-w-[calc(100%-32px)] z-[2500] pointer-events-auto [@media(max-height:100px)]:top-1 [@media(max-height:100px)]:right-2 [@media(max-height:100px)]:max-w-[calc(100%-16px)]">
+        <div class="fixed top-3 right-3 w-max max-w-[calc(100%-24px)] z-[2500] pointer-events-auto [@media(max-height:100px)]:top-1 [@media(max-height:100px)]:right-2 [@media(max-height:100px)]:max-w-[calc(100%-16px)]">
           <div
-            class="flex flex-wrap justify-end items-center gap-2 bg-[#222228] border border-[var(--palette-border)] rounded-xl px-2.5 py-1.5 shadow-xl text-xs text-white [@media(max-height:100px)]:gap-y-1 [@media(max-height:100px)]:px-2 [@media(max-height:100px)]:py-1"
+            class="find-bar [@media(max-height:100px)]:py-1"
             onClick={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
           >
-            <div class="flex min-w-0 flex-[1_1_10.375rem] items-center gap-2 sm:basis-[13.375rem]">
+            <div class="flex min-w-0 flex-1 items-center gap-2">
               <Icon name="search" class="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" />
               <input
                 ref={findInputRef}
                 type="text"
-                class="min-w-0 w-36 grow bg-transparent text-xs text-white placeholder-[#7e7d8d] focus:outline-none sm:w-48"
+                class="min-w-[8rem] w-44 grow bg-transparent text-[13px] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none sm:w-52"
                 value={findText()}
                 onInput={handleFindInput}
                 onKeyDown={handleFindKeyDown}
@@ -979,33 +979,37 @@ export function Toolbar() {
               />
             </div>
 
-            <div class="flex max-w-full flex-wrap justify-end items-center gap-2 [@media(max-height:100px)]:gap-y-0.5">
+            <div class="flex max-w-full flex-wrap justify-end items-center gap-1 ml-auto">
               <Show when={findText() && totalMatches() !== null}>
-                <span class="px-1.5 py-0.5 rounded bg-white/10 text-[11px] font-mono text-[#c8c7d4] leading-none whitespace-nowrap">
-                  {totalMatches() ? `${activeMatch()} / ${totalMatches()}` : 'No matches'}
+                <span
+                  class="find-count"
+                  classList={{ empty: totalMatches() === 0 }}
+                  role="status"
+                >
+                  {totalMatches() ? `${activeMatch()}/${totalMatches()}` : 'No matches'}
                 </span>
               </Show>
 
-              <div class="flex items-center gap-0.5">
-                <button
-                  type="button"
-                  onClick={() => navigateFind(false)}
-                  class="p-1 text-[var(--text-muted)] hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
-                  title="Previous (Shift+Enter)"
-                  aria-label="Previous match"
-                >
-                  <Icon name="chevron-up" class="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigateFind(true)}
-                  class="p-1 text-[var(--text-muted)] hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
-                  title="Next (Enter)"
-                  aria-label="Next match"
-                >
-                  <Icon name="chevron-down" class="w-3.5 h-3.5" />
-                </button>
-              </div>
+              <button
+                type="button"
+                disabled={!findText() || totalMatches() === 0}
+                onClick={() => navigateFind(false)}
+                class="find-btn"
+                title="Previous (Shift+Enter)"
+                aria-label="Previous match"
+              >
+                <Icon name="chevron-up" class="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={!findText() || totalMatches() === 0}
+                onClick={() => navigateFind(true)}
+                class="find-btn"
+                title="Next (Enter)"
+                aria-label="Next match"
+              >
+                <Icon name="chevron-down" class="w-3.5 h-3.5" />
+              </button>
 
               <div class="w-px h-3.5 bg-white/10 mx-0.5" aria-hidden="true" />
 
@@ -1014,7 +1018,7 @@ export function Toolbar() {
                 onClick={() => {
                   window.ipc.toggleFind();
                 }}
-                class="p-1 text-[var(--text-muted)] hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
+                class="find-btn"
                 title="Close (Escape)"
                 aria-label="Close find"
               >
@@ -1121,7 +1125,7 @@ export function Toolbar() {
                     : paletteView() === 'downloads'
                       ? 'Search downloads'
                       : paletteView() === 'settings'
-                        ? 'Settings'
+                        ? 'Type to search or enter address'
                         : 'Search, enter address, or type > for commands'
                 }
                 spellcheck={false}
@@ -1500,7 +1504,7 @@ export function Toolbar() {
             <Show when={!siteInfoOpen() && paletteView() === 'settings'}>
               <div
                 ref={palettePanelRef}
-                class="palette-panel"
+                class="palette-panel settings-panel"
                 role="tabpanel"
                 aria-label="Settings"
                 onWheel={(e) => {
@@ -1508,9 +1512,9 @@ export function Toolbar() {
                   e.stopPropagation();
                 }}
               >
-                <div class="settings-group">
-                  <div class="settings-label">Search engine</div>
-                  <div class="settings-pills">
+                <div class="settings-row">
+                  <span class="settings-label">Search engine</span>
+                  <div class="site-info-choice" role="group" aria-label="Search engine">
                     <For each={SEARCH_ENGINES}>
                       {(engine) => {
                         const isSelected = () =>
@@ -1526,7 +1530,6 @@ export function Toolbar() {
                         return (
                           <button
                             type="button"
-                            class="settings-pill"
                             aria-pressed={isSelected()}
                             classList={{ active: isSelected() }}
                             onClick={() => updateSetting({ searchEngine: engine.id })}
@@ -1538,34 +1541,33 @@ export function Toolbar() {
                     </For>
                   </div>
                 </div>
-                <div class="settings-group">
-                  <div class="settings-label">Homepage</div>
-                  <div class="settings-input-row">
+                <div class="settings-row">
+                  <span class="settings-label">Homepage</span>
+                  <div class="settings-controls flex-1 justify-end">
                     <input
                       type="text"
-                      class="settings-input"
+                      class="settings-input url"
                       aria-label="Homepage URL"
                       placeholder="awrit://start"
                       value={homepageDraft()}
                       onInput={(e) => setHomepageDraft(e.currentTarget.value)}
+                      onBlur={() => {
+                        const next = homepageDraft().trim();
+                        if (next !== (settings()?.homepage ?? '')) {
+                          void updateSetting({ homepage: next });
+                        }
+                      }}
                       onKeyDown={(e) =>
                         handleSettingsInputKeyDown(e, () =>
-                          updateSetting({ homepage: homepageDraft().trim() || '' }),
+                          updateSetting({ homepage: homepageDraft().trim() }),
                         )
                       }
                       spellcheck={false}
                     />
-                    <button
-                      type="button"
-                      class="settings-pill"
-                      onClick={() => updateSetting({ homepage: homepageDraft().trim() || '' })}
-                    >
-                      Save
-                    </button>
                     <Show when={settings()?.homepage}>
                       <button
                         type="button"
-                        class="settings-pill"
+                        class="site-info-action"
                         onClick={() => updateSetting({ homepage: '' })}
                       >
                         Reset
@@ -1573,14 +1575,13 @@ export function Toolbar() {
                     </Show>
                   </div>
                 </div>
-                <div class="settings-group">
-                  <div class="settings-label">Shortcut modifier</div>
-                  <div class="settings-pills">
+                <div class="settings-row">
+                  <span class="settings-label">Modifier</span>
+                  <div class="site-info-choice" role="group" aria-label="Shortcut modifier">
                     <For each={(['alt', 'ctrl', 'super'] as const)}>
                       {(mod) => (
                         <button
                           type="button"
-                          class="settings-pill"
                           aria-pressed={settings()?.modifier === mod}
                           classList={{ active: settings()?.modifier === mod }}
                           onClick={() => updateSetting({ modifier: mod })}
@@ -1591,86 +1592,77 @@ export function Toolbar() {
                     </For>
                   </div>
                 </div>
-                <div class="settings-group">
-                  <div class="settings-label">Keys</div>
-                  <div class="settings-input-row">
-                    <span class="palette-row-sub w-20 shrink-0">Feedback</span>
-                    <input
-                      type="text"
-                      class="settings-input"
-                      aria-label="Feedback key"
-                      value={designKeyDraft()}
-                      onInput={(e) => setDesignKeyDraft(e.currentTarget.value)}
-                      onKeyDown={(e) =>
-                        handleSettingsInputKeyDown(e, () =>
-                          updateSetting({ designKey: designKeyDraft() }),
-                        )
-                      }
-                      spellcheck={false}
-                    />
-                    <button
-                      type="button"
-                      class="settings-pill"
-                      onClick={() => updateSetting({ designKey: designKeyDraft() })}
-                    >
-                      Save
-                    </button>
+                <div class="settings-divider" />
+                <div class="settings-row">
+                  <span class="settings-label">Shortcuts</span>
+                  <div class="settings-controls">
+                    <label class="settings-keycap">
+                      <span>Feedback</span>
+                      <input
+                        type="text"
+                        class="settings-input key"
+                        aria-label="Feedback key"
+                        value={designKeyDraft()}
+                        onInput={(e) => setDesignKeyDraft(e.currentTarget.value)}
+                        onBlur={() => {
+                          const saved = formatEditableKey(settings()?.designKey ?? '<A-d>');
+                          if (designKeyDraft().trim() !== saved) {
+                            void updateSetting({ designKey: designKeyDraft() });
+                          }
+                        }}
+                        onKeyDown={(e) =>
+                          handleSettingsInputKeyDown(e, () =>
+                            updateSetting({ designKey: designKeyDraft() }),
+                          )
+                        }
+                        spellcheck={false}
+                      />
+                    </label>
+                    <label class="settings-keycap">
+                      <span>Leader</span>
+                      <input
+                        type="text"
+                        class="settings-input key"
+                        aria-label="Leader key"
+                        value={leaderKeyDraft()}
+                        onInput={(e) => setLeaderKeyDraft(e.currentTarget.value)}
+                        onBlur={() => {
+                          const saved = formatEditableKey(settings()?.leaderKey ?? '<Space>');
+                          if (leaderKeyDraft().trim() !== saved) {
+                            void updateSetting({ leaderKey: leaderKeyDraft() });
+                          }
+                        }}
+                        onKeyDown={(e) =>
+                          handleSettingsInputKeyDown(e, () =>
+                            updateSetting({ leaderKey: leaderKeyDraft() }),
+                          )
+                        }
+                        spellcheck={false}
+                      />
+                    </label>
                   </div>
-                  <div class="settings-input-row">
-                    <span class="palette-row-sub w-20 shrink-0">Leader</span>
-                    <input
-                      type="text"
-                      class="settings-input"
-                      aria-label="Leader key"
-                      value={leaderKeyDraft()}
-                      onInput={(e) => setLeaderKeyDraft(e.currentTarget.value)}
-                      onKeyDown={(e) =>
-                        handleSettingsInputKeyDown(e, () =>
-                          updateSetting({ leaderKey: leaderKeyDraft() }),
-                        )
-                      }
-                      spellcheck={false}
-                    />
-                    <button
-                      type="button"
-                      class="settings-pill"
-                      onClick={() => updateSetting({ leaderKey: leaderKeyDraft() })}
-                    >
-                      Save
-                    </button>
-                  </div>
-                  <Show
-                    when={
-                      !leaderKeyDraft().includes('+') &&
-                      !/^F([1-9]|1[0-2])$/i.test(leaderKeyDraft().trim()) &&
-                      !/^<[CASM]-/i.test(leaderKeyDraft().trim()) &&
-                      !/^<F([1-9]|1[0-2])>$/i.test(leaderKeyDraft().trim())
-                    }
-                  >
-                    <div class="palette-row-sub">
-                      Android view requires a modifier or F-key.
-                    </div>
-                  </Show>
                 </div>
-                <div class="settings-group">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="settings-label">Android keys</span>
-                    <button
-                      type="button"
-                      class="palette-link-btn"
-                      onClick={() => updateSetting({ androidKeys: androidDraft() })}
-                    >
-                      Save
-                    </button>
+                <Show
+                  when={
+                    !leaderKeyDraft().includes('+') &&
+                    !/^F([1-9]|1[0-2])$/i.test(leaderKeyDraft().trim()) &&
+                    !/^<[CASM]-/i.test(leaderKeyDraft().trim()) &&
+                    !/^<F([1-9]|1[0-2])>$/i.test(leaderKeyDraft().trim())
+                  }
+                >
+                  <div class="palette-row-sub text-right text-[11px] -mt-1">
+                    Android view requires a modifier or F-key.
                   </div>
-                  <div class="settings-key-grid">
+                </Show>
+                <div class="settings-row">
+                  <span class="settings-label">Android</span>
+                  <div class="settings-controls">
                     <For each={ANDROID_FIELDS}>
                       {({ key, label }) => (
-                        <label class="settings-key-cell">
+                        <label class="settings-keycap">
                           <span>{label}</span>
                           <input
                             type="text"
-                            class="settings-input"
                             aria-label={`Android ${label} key`}
                             value={androidDraft()[key]}
                             onInput={(e) => {
@@ -1692,25 +1684,22 @@ export function Toolbar() {
                         </label>
                       )}
                     </For>
+                    <button
+                      type="button"
+                      class="site-info-action"
+                      onClick={() => updateSetting({ androidKeys: androidDraft() })}
+                    >
+                      Save
+                    </button>
                   </div>
                 </div>
-                <div class="settings-group">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="settings-label">Key remaps</span>
-                    <Show when={Object.keys(settings()?.bindingRemaps ?? {}).length > 0}>
-                      <button
-                        type="button"
-                        class="palette-link-btn"
-                        onClick={() => updateSetting({ bindingRemaps: {} })}
-                      >
-                        Reset all
-                      </button>
-                    </Show>
-                  </div>
-                  <div class="settings-input-row">
+                <div class="settings-divider" />
+                <div class="settings-row">
+                  <span class="settings-label">Remaps</span>
+                  <div class="settings-controls">
                     <input
                       type="text"
-                      class="settings-input"
+                      class="settings-input remap"
                       aria-label="Original shortcut"
                       placeholder="<C-r>"
                       value={remapOrigDraft()}
@@ -1721,7 +1710,7 @@ export function Toolbar() {
                     <span class="palette-row-sub">→</span>
                     <input
                       type="text"
-                      class="settings-input"
+                      class="settings-input remap"
                       aria-label="New shortcut"
                       placeholder="<A-F9>"
                       value={remapNewDraft()}
@@ -1729,43 +1718,52 @@ export function Toolbar() {
                       onKeyDown={(e) => handleSettingsInputKeyDown(e, submitRemap)}
                       spellcheck={false}
                     />
-                    <button type="button" class="settings-pill" onClick={submitRemap}>
+                    <button type="button" class="settings-btn" onClick={submitRemap}>
                       Add
                     </button>
+                    <Show when={Object.keys(settings()?.bindingRemaps ?? {}).length > 0}>
+                      <button
+                        type="button"
+                        class="site-info-action"
+                        onClick={() => updateSetting({ bindingRemaps: {} })}
+                      >
+                        Reset all
+                      </button>
+                    </Show>
                   </div>
-                  <For each={Object.entries(settings()?.bindingRemaps ?? {})}>
-                    {([orig, repl]) => (
-                      <div class="settings-remap-row">
-                        <span>
-                          <kbd title={orig}>{shortcutKeyText(orig)}</kbd> →{' '}
-                          <kbd title={repl}>{shortcutKeyText(repl)}</kbd>
-                        </span>
-                        <button
-                          type="button"
-                          class="palette-row-action"
-                          onClick={() => {
-                            const next = { ...(settings()?.bindingRemaps ?? {}) };
-                            delete next[orig];
-                            void updateSetting({ bindingRemaps: next });
-                          }}
-                        >
-                          Reset
-                        </button>
-                      </div>
-                    )}
-                  </For>
                 </div>
-                <div class="settings-group">
-                  <div class="settings-label">Data</div>
-                  <div class="settings-pills">
-                    <button type="button" class="settings-pill" onClick={clearAllHistory}>
+                <Show when={Object.keys(settings()?.bindingRemaps ?? {}).length > 0}>
+                  <div class="settings-remap-list">
+                    <For each={Object.entries(settings()?.bindingRemaps ?? {})}>
+                      {([orig, repl]) => (
+                        <div class="settings-remap-row">
+                          <span>
+                            <kbd title={orig}>{shortcutKeyText(orig)}</kbd> →{' '}
+                            <kbd title={repl}>{shortcutKeyText(repl)}</kbd>
+                          </span>
+                          <button
+                            type="button"
+                            class="site-info-action"
+                            onClick={() => {
+                              const next = { ...(settings()?.bindingRemaps ?? {}) };
+                              delete next[orig];
+                              void updateSetting({ bindingRemaps: next });
+                            }}
+                          >
+                            Reset
+                          </button>
+                        </div>
+                      )}
+                    </For>
+                  </div>
+                </Show>
+                <div class="settings-row">
+                  <span class="settings-label">Data</span>
+                  <div class="settings-controls">
+                    <button type="button" class="settings-btn" onClick={clearAllHistory}>
                       Clear history
                     </button>
-                    <button
-                      type="button"
-                      class="settings-pill"
-                      onClick={clearFinishedDownloads}
-                    >
+                    <button type="button" class="settings-btn" onClick={clearFinishedDownloads}>
                       Clear downloads
                     </button>
                   </div>
