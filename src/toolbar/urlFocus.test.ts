@@ -16,13 +16,13 @@ test('URL focus is cancelled on close, replacement and toolbar cleanup', () => {
   let next = 0;
   const timers = new Map<number, () => void>();
   new Function('window', 'setOmniboxVisible', 'omniboxVisible', 'setSiteInfoOpen', 'setPaletteView', 'setPanelQuery', 'setHistoryIndex', 'setDownloadIndex', 'setReopenStatus', 'setSettingsSaved', 'setDownloadError', 'refreshDownloads', 'refreshSettings', 'setUrl',
-    'lastCommittedUrl', 'setSelectedIndex', 'inputRef', 'setTimeout', 'clearTimeout', 'createEffect', 'onCleanup', 'permissionReq', code)(
+    'lastCommittedUrl', 'setSelectedIndex', 'inputRef', 'setTimeout', 'clearTimeout', 'createEffect', 'onCleanup', 'permissionReq', 'setConfirmClear', 'confirmClearTimer', code)(
     { ipc: { onSetUrlBarVisible: (fn: typeof toggle) => { toggle = fn; } } },
     (value: boolean) => { visible = value; }, () => visible, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => '', () => {},
     { focus: () => { focused++; }, select() {} },
     (fn: () => void) => { timers.set(++next, fn); return next; },
     (id: number) => { timers.delete(id); },
-    (fn: () => void) => { effect = fn; }, (fn: () => void) => { cleanup = fn; }, () => permissionPending,
+    (fn: () => void) => { effect = fn; }, (fn: () => void) => { cleanup = fn; }, () => permissionPending, () => {}, undefined,
   );
   const refresh = () => { effect?.(); };
   const flush = () => { const callbacks = [...timers.values()]; timers.clear(); for (const fn of callbacks) fn(); };

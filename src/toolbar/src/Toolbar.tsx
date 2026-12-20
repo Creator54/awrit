@@ -55,6 +55,49 @@ const DEFAULT_ANDROID_DRAFT: AwritSettings['androidKeys'] = {
   screenshot: 's',
 };
 
+function captureKeyEvent(e: KeyboardEvent): { display: string; binding: string } | null {
+  if (e.isComposing || e.keyCode === 229) return null;
+  if (['Control', 'Alt', 'Shift', 'Meta', 'Tab', 'Escape', 'Enter'].includes(e.key)) return null;
+  const mods: Array<[boolean, string, string]> = [
+    [e.ctrlKey, 'Ctrl', 'C'],
+    [e.altKey, 'Alt', 'A'],
+    [e.shiftKey, 'Shift', 'S'],
+    [e.metaKey, 'Meta', 'M'],
+  ];
+  const active = mods.filter(([on]) => on);
+  const code = e.code;
+  let key = e.key;
+  if (key === ' ' || code === 'Space') {
+    return active.length
+      ? {
+          display: [...active.map((m) => m[1]), 'Space'].join('+'),
+          binding: `<${[...active.map((m) => m[2]), 'Space'].join('-')}>`,
+        }
+      : { display: 'Space', binding: '<Space>' };
+  }
+  if (/^F([1-9]|1[0-2])$/i.test(key)) {
+    const fk = key.toUpperCase();
+    return active.length
+      ? {
+          display: [...active.map((m) => m[1]), fk].join('+'),
+          binding: `<${[...active.map((m) => m[2]), fk].join('-')}>`,
+        }
+      : { display: fk, binding: `<${fk}>` };
+  }
+  if (/^Key[A-Z]$/.test(code) && !/^[\x20-\x7e]$/.test(key)) key = code.slice(3).toLowerCase();
+  else if (/^Digit[0-9]$/.test(code) && !/^[\x20-\x7e]$/.test(key)) key = code.slice(5);
+  else if (key.length !== 1) return null;
+  if (active.length > 0 && (key === '-' || key === '<' || key === '>')) return null;
+  if (active.length === 0) {
+    if (key === '<' || key === '>') return null;
+    return { display: key, binding: key };
+  }
+  return {
+    display: [...active.map((m) => m[1]), key.toUpperCase()].join('+'),
+    binding: `<${[...active.map((m) => m[2]), key.toLowerCase()].join('-')}>`,
+  };
+}
+
 function formatEditableKey(binding: string): string {
   if (binding === '<Space>' || binding === ' ') return 'Space';
   if (!binding.startsWith('<') || !binding.endsWith('>')) return binding;
@@ -134,6 +177,25 @@ export function Toolbar() {
   });
   const [remapOrigDraft, setRemapOrigDraft] = createSignal('');
   const [remapNewDraft, setRemapNewDraft] = createSignal('');
+  const [remapNewBinding, setRemapNewBinding] = createSignal('');
+  const [confirmClear, setConfirmClear] = createSignal<'history' | 'downloads' | null>(null);
+  let confirmClearTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(confirmClearTimer));
+  const requestConfirmClear = (target: 'history' | 'downloads', action: () => void) => {
+    if (confirmClear() === target) {
+      clearTimeout(confirmClearTimer);
+      setConfirmClear(null);
+      action();
+      return;
+    }
+    setConfirmClear(target);
+    clearTimeout(confirmClearTimer);
+    confirmClearTimer = setTimeout(() => setConfirmClear(null), 3000);
+  };
+  const androidDirty = createMemo(() => {
+    const saved = { ...DEFAULT_ANDROID_DRAFT, ...(settings()?.androidKeys ?? {}) };
+    return ANDROID_FIELDS.some(({ key }) => androidDraft()[key] !== saved[key]);
+  });
   const applySettings = (next: AwritSettings, force: boolean | readonly string[] = false) => {
     const prev = settings();
     const shouldSync = (key: string, draft: string, prevValue: string) =>
@@ -143,6 +205,9 @@ export function Toolbar() {
     const prevLeader = prev ? formatEditableKey(prev.leaderKey) : 'Space';
     const prevAndroid = { ...DEFAULT_ANDROID_DRAFT, ...(prev?.androidKeys ?? {}) };
     setSettings(next);
+    if (next.shortcuts?.length && !next.shortcuts.some((s) => s.key === remapOrigDraft())) {
+      setRemapOrigDraft(next.shortcuts[0].key);
+    }
     if (shouldSync('homepage', homepageDraft(), prevHomepage)) {
       setHomepageDraft(next.homepage ?? '');
     }
@@ -203,18 +268,38 @@ export function Toolbar() {
   };
   const submitRemap = async () => {
     const orig = remapOrigDraft().trim();
-    const repl = remapNewDraft().trim();
+    const repl = (remapNewBinding() || remapNewDraft()).trim();
     if (!orig || !repl) {
-      setSettingsError('Enter original and new shortcut bindings.');
+      setSettingsError('Pick a shortcut and press a new key.');
       return;
     }
     const ok = await updateSetting({
       bindingRemaps: { ...(settings()?.bindingRemaps ?? {}), [orig]: repl },
     });
     if (ok) {
-      setRemapOrigDraft('');
       setRemapNewDraft('');
+      setRemapNewBinding('');
     }
+  };
+  const handleKeyCapture = (
+    e: KeyboardEvent,
+    onCaptured: (cap: { display: string; binding: string }) => void,
+    onCancel?: () => void,
+  ) => {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Tab') return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      onCancel?.();
+      inputRef?.focus();
+      return;
+    }
+    const cap = captureKeyEvent(e);
+    if (!cap) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onCaptured(cap);
   };
   let cancelBlurSave = false;
   const saveOnBlur = (fn: () => void) => {
@@ -256,7 +341,10 @@ export function Toolbar() {
         setDownloads(list);
         if (paletteView() === 'settings') setSettingsSaved('Downloads cleared');
       })
-      .catch(() => setDownloadError('Could not clear downloads'));
+      .catch(() => {
+        if (paletteView() === 'settings') setSettingsError('Could not clear downloads');
+        else setDownloadError('Could not clear downloads');
+      });
   };
   const runDownloadAction = (
     action: (() => Promise<boolean>) | undefined,
@@ -354,7 +442,11 @@ export function Toolbar() {
     }
   });
   createEffect(() => {
-    if (!omniboxVisible()) clearTimeout(urlFocusTimer);
+    if (!omniboxVisible()) {
+      clearTimeout(urlFocusTimer);
+      setConfirmClear(null);
+      clearTimeout(confirmClearTimer);
+    }
   });
 
   let permissionReturnFocus: HTMLElement | null = null;
@@ -695,15 +787,14 @@ export function Toolbar() {
     setSettingsSaved('');
     try {
       const result = await window.ipc.updateSettings(patch);
+      if (seq !== settingsReqSeq) return !result?.error;
       if (result?.error) {
         if (result.settings) setSettings(result.settings);
-        if (seq === settingsReqSeq) setSettingsError(result.error);
+        setSettingsError(result.error);
         return false;
       }
       if (result?.settings) applySettings(result.settings, Object.keys(patch));
-      if (seq === settingsReqSeq) {
-        setSettingsSaved(patch.searchEngine ? 'Saved · synced live' : 'Saved · applied live');
-      }
+      setSettingsSaved(patch.searchEngine ? 'Saved · synced live' : 'Saved · applied live');
       return true;
     } catch {
       if (seq === settingsReqSeq) setSettingsError('Save failed');
@@ -717,6 +808,8 @@ export function Toolbar() {
     setReopenStatus('');
     setSettingsSaved('');
     setSettingsError('');
+    setConfirmClear(null);
+    clearTimeout(confirmClearTimer);
     setDownloadError('');
     setHistoryIndex(0);
     setDownloadIndex(0);
@@ -1559,6 +1652,7 @@ export function Toolbar() {
                             type="button"
                             aria-pressed={isSelected()}
                             classList={{ active: isSelected() }}
+                            onMouseDown={(e) => e.preventDefault()}
                             onClick={() => updateSetting({ searchEngine: engine.id })}
                           >
                             {engine.label}
@@ -1570,7 +1664,7 @@ export function Toolbar() {
                 </div>
                 <div class="settings-row">
                   <span class="settings-label">Homepage</span>
-                  <div class="settings-controls grow justify-end">
+                  <div class="settings-controls expand justify-end">
                     <input
                       type="text"
                       class="settings-input url"
@@ -1616,6 +1710,7 @@ export function Toolbar() {
                           type="button"
                           aria-pressed={settings()?.modifier === mod}
                           classList={{ active: settings()?.modifier === mod }}
+                          onMouseDown={(e) => e.preventDefault()}
                           onClick={() => updateSetting({ modifier: mod })}
                         >
                           {mod === 'alt' ? 'Alt' : mod === 'ctrl' ? 'Ctrl' : 'Super'}
@@ -1632,58 +1727,48 @@ export function Toolbar() {
                       <span>Feedback</span>
                       <input
                         type="text"
-                        class="settings-input key"
+                        readOnly
+                        class="settings-input key capture"
                         aria-label="Feedback key"
+                        title="Click and press a key combination"
+                        placeholder="Press key"
                         value={designKeyDraft()}
-                        onInput={(e) => setDesignKeyDraft(e.currentTarget.value)}
-                        onBlur={() =>
-                          saveOnBlur(() => {
-                            const saved = formatEditableKey(settings()?.designKey ?? '<A-d>');
-                            if (designKeyDraft().trim() !== saved) {
-                              void updateSetting({ designKey: designKeyDraft() });
-                            }
-                          })
-                        }
                         onKeyDown={(e) =>
-                          handleSettingsInputKeyDown(
+                          handleKeyCapture(
                             e,
-                            () => updateSetting({ designKey: designKeyDraft() }),
+                            (cap) => {
+                              void updateSetting({ designKey: cap.binding });
+                            },
                             () =>
                               setDesignKeyDraft(
                                 formatEditableKey(settings()?.designKey ?? '<A-d>'),
                               ),
                           )
                         }
-                        spellcheck={false}
                       />
                     </label>
                     <label class="settings-keycap">
                       <span>Leader</span>
                       <input
                         type="text"
-                        class="settings-input key"
+                        readOnly
+                        class="settings-input key capture"
                         aria-label="Leader key"
+                        title="Click and press a key"
+                        placeholder="Press key"
                         value={leaderKeyDraft()}
-                        onInput={(e) => setLeaderKeyDraft(e.currentTarget.value)}
-                        onBlur={() =>
-                          saveOnBlur(() => {
-                            const saved = formatEditableKey(settings()?.leaderKey ?? '<Space>');
-                            if (leaderKeyDraft().trim() !== saved) {
-                              void updateSetting({ leaderKey: leaderKeyDraft() });
-                            }
-                          })
-                        }
                         onKeyDown={(e) =>
-                          handleSettingsInputKeyDown(
+                          handleKeyCapture(
                             e,
-                            () => updateSetting({ leaderKey: leaderKeyDraft() }),
+                            (cap) => {
+                              void updateSetting({ leaderKey: cap.binding });
+                            },
                             () =>
                               setLeaderKeyDraft(
                                 formatEditableKey(settings()?.leaderKey ?? '<Space>'),
                               ),
                           )
                         }
-                        spellcheck={false}
                       />
                     </label>
                   </div>
@@ -1696,13 +1781,13 @@ export function Toolbar() {
                     !/^<F([1-9]|1[0-2])>$/i.test(leaderKeyDraft().trim())
                   }
                 >
-                  <div class="palette-row-sub text-right text-[11px] -mt-1">
-                    Android view requires a modifier or F-key.
+                  <div class="settings-hint">
+                    Android view needs a modifier or F-key for Leader.
                   </div>
                 </Show>
                 <div class="settings-row">
                   <span class="settings-label">Android</span>
-                  <div class="settings-controls">
+                  <div class="settings-controls android">
                     <For each={ANDROID_FIELDS}>
                       {({ key, label }) => (
                         <label class="settings-keycap">
@@ -1721,8 +1806,14 @@ export function Toolbar() {
                               e.currentTarget.value = nextChar;
                             }}
                             onKeyDown={(e) =>
-                              handleSettingsInputKeyDown(e, () =>
-                                updateSetting({ androidKeys: androidDraft() }),
+                              handleSettingsInputKeyDown(
+                                e,
+                                () => updateSetting({ androidKeys: androidDraft() }),
+                                () =>
+                                  setAndroidDraft({
+                                    ...DEFAULT_ANDROID_DRAFT,
+                                    ...(settings()?.androidKeys ?? {}),
+                                  }),
                               )
                             }
                             spellcheck={false}
@@ -1732,7 +1823,10 @@ export function Toolbar() {
                     </For>
                     <button
                       type="button"
-                      class="settings-link"
+                      class="settings-btn"
+                      classList={{ invisible: !androidDirty() }}
+                      disabled={!androidDirty()}
+                      tabindex={androidDirty() ? 0 : -1}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => updateSetting({ androidKeys: androidDraft() })}
                     >
@@ -1744,26 +1838,68 @@ export function Toolbar() {
                 <div class="settings-row">
                   <span class="settings-label">Remaps</span>
                   <div class="settings-controls">
-                    <input
-                      type="text"
-                      class="settings-input remap"
-                      aria-label="Original shortcut"
-                      placeholder="<C-r>"
-                      value={remapOrigDraft()}
-                      onInput={(e) => setRemapOrigDraft(e.currentTarget.value)}
-                      onKeyDown={(e) => handleSettingsInputKeyDown(e, submitRemap)}
-                      spellcheck={false}
-                    />
+                    <Show
+                      when={(settings()?.shortcuts?.length ?? 0) > 0}
+                      fallback={
+                        <input
+                          type="text"
+                          class="settings-input remap"
+                          aria-label="Original shortcut"
+                          placeholder="<C-r>"
+                          value={remapOrigDraft()}
+                          onInput={(e) => setRemapOrigDraft(e.currentTarget.value)}
+                          onKeyDown={(e) => handleSettingsInputKeyDown(e, submitRemap)}
+                          spellcheck={false}
+                        />
+                      }
+                    >
+                      <select
+                        class="settings-select"
+                        aria-label="Original shortcut"
+                        value={remapOrigDraft()}
+                        onChange={(e) => setRemapOrigDraft(e.currentTarget.value)}
+                        onKeyDown={(e) => e.stopPropagation()}
+                      >
+                        <For each={settings()?.shortcuts ?? []}>
+                          {(item) => <option value={item.key}>{item.label}</option>}
+                        </For>
+                      </select>
+                    </Show>
                     <span class="palette-row-sub">→</span>
                     <input
                       type="text"
-                      class="settings-input remap"
+                      readOnly
+                      class="settings-input key capture"
                       aria-label="New shortcut"
-                      placeholder="<A-F9>"
+                      title="Click and press the new shortcut"
+                      placeholder="Press key"
                       value={remapNewDraft()}
-                      onInput={(e) => setRemapNewDraft(e.currentTarget.value)}
-                      onKeyDown={(e) => handleSettingsInputKeyDown(e, submitRemap)}
-                      spellcheck={false}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          void submitRemap();
+                          return;
+                        }
+                        if (e.key === 'Backspace' || e.key === 'Delete') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setRemapNewDraft('');
+                          setRemapNewBinding('');
+                          return;
+                        }
+                        handleKeyCapture(
+                          e,
+                          (cap) => {
+                            setRemapNewDraft(cap.display);
+                            setRemapNewBinding(cap.binding);
+                          },
+                          () => {
+                            setRemapNewDraft('');
+                            setRemapNewBinding('');
+                          },
+                        );
+                      }}
                     />
                     <button
                       type="button"
@@ -1817,29 +1953,40 @@ export function Toolbar() {
                     <button
                       type="button"
                       class="settings-btn"
+                      classList={{ confirm: confirmClear() === 'history' }}
+                      aria-label={
+                        confirmClear() === 'history' ? 'Confirm clearing history' : 'Clear history'
+                      }
                       onMouseDown={(e) => e.preventDefault()}
-                      onClick={clearAllHistory}
+                      onClick={() => requestConfirmClear('history', clearAllHistory)}
                     >
-                      Clear history
+                      {confirmClear() === 'history' ? 'Confirm?' : 'Clear history'}
                     </button>
                     <button
                       type="button"
                       class="settings-btn"
+                      classList={{ confirm: confirmClear() === 'downloads' }}
+                      aria-label={
+                        confirmClear() === 'downloads'
+                          ? 'Confirm clearing downloads'
+                          : 'Clear downloads'
+                      }
                       onMouseDown={(e) => e.preventDefault()}
-                      onClick={clearFinishedDownloads}
+                      onClick={() => requestConfirmClear('downloads', clearFinishedDownloads)}
                     >
-                      Clear downloads
+                      {confirmClear() === 'downloads' ? 'Confirm?' : 'Clear downloads'}
                     </button>
                   </div>
                 </div>
               </div>
-              <Show when={settingsError() || settingsSaved()}>
-                <div class="settings-status-bar">
-                  <Show when={settingsError()} fallback={<span class="palette-row-sub" role="status">{settingsSaved()}</span>}>
-                    <span class="download-error" role="alert">{settingsError()}</span>
-                  </Show>
-                </div>
-              </Show>
+              <div class="settings-status-bar">
+                <span class="download-error" role="alert">
+                  {settingsError()}
+                </span>
+                <span class="palette-row-sub" role="status">
+                  {settingsError() ? '' : settingsSaved()}
+                </span>
+              </div>
             </Show>
 
             {/* Suggestions Dropdown */}

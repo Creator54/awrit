@@ -521,16 +521,16 @@ body {
     border-radius: var(--row-radius);
   }
   .settings-panel {
-    gap: 6px;
-    padding: 8px 14px;
+    gap: 4px;
+    padding: 5px 14px;
   }
   .settings-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 6px 12px;
-    min-height: 26px;
+    gap: 4px 12px;
+    min-height: 24px;
     flex-shrink: 0;
   }
   .settings-divider {
@@ -550,8 +550,42 @@ body {
     gap: 6px;
     min-width: 0;
   }
-  .settings-controls.grow {
+  .settings-controls.expand {
     flex: 1 1 180px;
+  }
+  .settings-controls.android {
+    gap: 10px;
+  }
+  .settings-hint {
+    font-size: 11px;
+    color: var(--text-muted);
+    text-align: right;
+    line-height: 1.2;
+  }
+  .settings-select {
+    max-width: 170px;
+    background: #1c1b22;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 6px;
+    color: var(--text-primary);
+    font-size: 12px;
+    padding: 3px 6px;
+    outline: none;
+    cursor: pointer;
+  }
+  .settings-select:focus {
+    border-color: var(--accent);
+  }
+  .settings-input.capture {
+    cursor: pointer;
+    caret-color: transparent;
+  }
+  .settings-input.capture::placeholder {
+    color: var(--text-muted);
+  }
+  .settings-btn.confirm {
+    color: #e0a64a;
+    background: rgba(224, 166, 74, 0.14);
   }
   .settings-input {
     min-width: 0;
@@ -571,7 +605,7 @@ body {
     min-width: 140px;
   }
   .settings-input.key {
-    width: 84px;
+    width: 96px;
     text-align: center;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     padding: 3px 6px;
@@ -584,7 +618,7 @@ body {
   .settings-keycap {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
     font-size: 11px;
     color: var(--text-muted);
   }
@@ -659,9 +693,12 @@ body {
   }
   .settings-status-bar {
     flex-shrink: 0;
-    padding: 6px 14px;
+    min-height: 24px;
+    display: flex;
+    align-items: center;
+    padding: 4px 14px;
     background: var(--palette-bg);
-    border-top: 1px solid var(--palette-border);
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
   }
   .find-bar {
     display: flex;

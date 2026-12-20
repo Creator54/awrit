@@ -64,6 +64,8 @@ test('applySettings preserves dirty drafts on live broadcasts and updates forced
     'setLeaderKeyDraft',
     'androidDraft',
     'setAndroidDraft',
+    'remapOrigDraft',
+    'setRemapOrigDraft',
     'ANDROID_FIELDS',
     'DEFAULT_ANDROID_DRAFT',
     'SEARCH_ENGINE_STORAGE_KEY',
@@ -90,6 +92,8 @@ test('applySettings preserves dirty drafts on live broadcasts and updates forced
     (v: typeof android) => {
       android = v;
     },
+    () => '',
+    () => {},
     [{ key: 'controls' }, { key: 'back' }, { key: 'home' }, { key: 'rotate' }, { key: 'screenshot' }],
     { controls: 'c', back: 'b', home: 'o', rotate: 'r', screenshot: 's' },
     'awrit:searchEngine',
@@ -119,4 +123,46 @@ test('Find resets stale match count on edit and Settings Escape cancels blur-sav
   expect(source).toContain('let cancelBlurSave = false;');
   expect(source).toContain('let settingsReqSeq = 0;');
   expect(source).toContain('aria-label="Find in page"');
+});
+
+test('captureKeyEvent records combos, ignores bare modifiers, and round-trips parseDesignKey', () => {
+  const start = source.indexOf('function captureKeyEvent(');
+  const end = source.indexOf('\n\nfunction formatEditableKey(', start);
+  const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.slice(start, end));
+  const captureKeyEvent = new Function(`${code}; return captureKeyEvent;`)() as (
+    e: Record<string, unknown>,
+  ) => { display: string; binding: string } | null;
+
+  const base = { isComposing: false, keyCode: 0, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false };
+  expect(captureKeyEvent({ ...base, key: 'Shift', code: 'ShiftLeft', shiftKey: true })).toBeNull();
+  expect(captureKeyEvent({ ...base, key: 'Escape', code: 'Escape' })).toBeNull();
+  expect(captureKeyEvent({ ...base, key: 'Tab', code: 'Tab' })).toBeNull();
+  expect(captureKeyEvent({ ...base, key: ' ', code: 'Space' })).toEqual({
+    display: 'Space',
+    binding: '<Space>',
+  });
+  expect(parseDesignKey('<Space>', { allowSingleKey: true })).toEqual({ key: '<Space>' });
+  const altD = captureKeyEvent({ ...base, key: '∂', code: 'KeyD', altKey: true });
+  expect(altD).toEqual({ display: 'Alt+D', binding: '<A-d>' });
+  expect(parseDesignKey(altD?.binding ?? '')).toEqual({ key: '<A-d>' });
+  const ctrlShiftF = captureKeyEvent({ ...base, key: 'F', code: 'KeyF', ctrlKey: true, shiftKey: true });
+  expect(ctrlShiftF).toEqual({ display: 'Ctrl+Shift+F', binding: '<C-S-f>' });
+  expect(parseDesignKey(ctrlShiftF?.binding ?? '')).toEqual({ key: '<C-S-f>' });
+  expect(captureKeyEvent({ ...base, key: 'F9', code: 'F9' })).toEqual({
+    display: 'F9',
+    binding: '<F9>',
+  });
+  expect(captureKeyEvent({ ...base, key: 'F9', code: 'F9', altKey: true })).toEqual({
+    display: 'Alt+F9',
+    binding: '<A-F9>',
+  });
+  // Reject characters that break <...> binding syntax.
+  expect(captureKeyEvent({ ...base, key: '-', code: 'Minus', ctrlKey: true })).toBeNull();
+  expect(captureKeyEvent({ ...base, key: '<', code: 'Comma', ctrlKey: true, shiftKey: true })).toBeNull();
+  expect(captureKeyEvent({ ...base, key: '>', code: 'Period', shiftKey: true })).toBeNull();
+  // Non-QWERTY layout: ASCII e.key wins over physical e.code.
+  expect(captureKeyEvent({ ...base, key: 'a', code: 'KeyQ', ctrlKey: true })).toEqual({
+    display: 'Ctrl+A',
+    binding: '<C-a>',
+  });
 });
