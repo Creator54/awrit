@@ -99,11 +99,14 @@ describe('piAwrit runtime executable extension bridge', () => {
     const prevSocket = process.env.AWRIT_IPC_SOCKET;
     const prevWindowId = process.env.KITTY_WINDOW_ID;
     const prevTrace = process.env.AWRIT_TRACE_FEEDBACK;
+    const prevTuiosPaneId = process.env.TUIOS_PANE_ID;
     const traceFile = path.join(sockDir, 'trace.jsonl');
     let server: net.Server | undefined;
     let activeClientSocket: net.Socket | null = null;
     try {
     process.env.AWRIT_TRACE_FEEDBACK = traceFile;
+    // This fixture models Kitty; TUIOS takes precedence over KITTY_WINDOW_ID.
+    delete process.env.TUIOS_PANE_ID;
 
     process.env.AWRIT_IPC_SOCKET = testSock;
     process.env.KITTY_WINDOW_ID = 'test-window-101';
@@ -495,6 +498,8 @@ describe('piAwrit runtime executable extension bridge', () => {
       } else {
         delete process.env.KITTY_WINDOW_ID;
       }
+      if (prevTuiosPaneId !== undefined) process.env.TUIOS_PANE_ID = prevTuiosPaneId;
+      else delete process.env.TUIOS_PANE_ID;
     }
   });
 });
@@ -507,6 +512,7 @@ async function withStatusServer(
     handlers: Record<string, ((event?: unknown) => unknown)[]>,
   ) => Promise<void>,
   adbScript?: string,
+  preserveTuiosPane = false,
 ) {
   const dir = fs.mkdtempSync(path.join(tmpdir(), 'awrit-status-test-'));
   const sock = path.join(dir, 'ipc.sock');
@@ -514,7 +520,9 @@ async function withStatusServer(
     sock: process.env.AWRIT_IPC_SOCKET,
     win: process.env.KITTY_WINDOW_ID,
     path: process.env.PATH,
+    tuiosPaneId: process.env.TUIOS_PANE_ID,
   };
+  if (!preserveTuiosPane) delete process.env.TUIOS_PANE_ID;
   process.env.AWRIT_IPC_SOCKET = sock;
   process.env.KITTY_WINDOW_ID = '429';
   process.env.PATH = dir;
@@ -556,6 +564,8 @@ async function withStatusServer(
     else process.env.KITTY_WINDOW_ID = prev.win;
     if (prev.path === undefined) delete process.env.PATH;
     else process.env.PATH = prev.path;
+    if (prev.tuiosPaneId === undefined) delete process.env.TUIOS_PANE_ID;
+    else process.env.TUIOS_PANE_ID = prev.tuiosPaneId;
   }
 }
 
@@ -704,6 +714,8 @@ test('inside a TUIOS pane the agent names its pane, not the shared Kitty window'
         await beforeTurn();
         expect(asked).toEqual(['6e5790e5-e9c0-465c-b039-357f87fb1e79']);
       },
+      undefined,
+      true,
     );
   } finally {
     if (previous === undefined) delete process.env.TUIOS_PANE_ID;

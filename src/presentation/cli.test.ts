@@ -2,9 +2,15 @@ import { expect, test } from 'bun:test';
 import path from 'node:path';
 
 const entry = path.join(import.meta.dir, 'main.ts');
+const hostIsolatedEnv = (env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv => {
+  const isolated = { ...env };
+  delete isolated.TUIOS_SESSION;
+  delete isolated.TUIOS_PANE_ID;
+  return isolated;
+};
 async function run(args: string[], env?: NodeJS.ProcessEnv) {
   const child = Bun.spawn([process.execPath, entry, ...args], {
-    env,
+    env: env ? hostIsolatedEnv(env) : hostIsolatedEnv(),
     stdout: 'pipe',
     stderr: 'pipe',
   });
@@ -47,7 +53,7 @@ test.skipIf(!Bun.which('ffmpeg') || !Bun.which('ffprobe'))('video JSON can rende
     const encode = Bun.spawn(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=32x32:d=1', '-y', source], { stdout: 'ignore', stderr: 'pipe' });
     expect(await encode.exited).toBe(0);
     const result = await run(['video', '--json', source], {
-      ...process.env,
+      ...hostIsolatedEnv(),
       HOME: dir,
       XDG_DATA_HOME: dir,
     });
@@ -104,7 +110,7 @@ test('show returns source-targeted launch receipt under captured stdout', async 
     chmodSync(binary, 0o755);
     const child = Bun.spawn([process.execPath, entry, 'show', 'https://example.com', '--json'], {
       env: {
-        ...process.env,
+        ...hostIsolatedEnv(),
         PATH: dir + path.delimiter + process.env.PATH,
         KITTY_WINDOW_ID: '7',
         KITTY_LISTEN_ON: 'unix:/test-socket',
@@ -162,7 +168,7 @@ test('show reclaims and navigates existing viewer session via IPC when socket is
   try {
     const child = Bun.spawn([process.execPath, entry, 'show', 'https://example.com', '--json'], {
       env: {
-        ...process.env,
+        ...hostIsolatedEnv(),
         KITTY_WINDOW_ID: '7',
         KITTY_LISTEN_ON: 'unix:/test-socket',
         AWRIT_LAUNCHER: '/fake/awrit',
@@ -185,6 +191,66 @@ test('show reclaims and navigates existing viewer session via IPC when socket is
       readiness: 'navigated',
       url: 'https://example.com/',
     });
+  } finally {
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('show --mode tab does not reuse the open viewer', async () => {
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const net = await import('node:net');
+  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-nav-'));
+  const testSock = path.join(dir, 'nav.sock');
+  const logFile = path.join(dir, 'kitten.log');
+  createFakeKittenHarness(dir, logFile); // a new tab must never reach the real Kitty
+
+  const server = net.createServer((sock) => {
+    let buf = '';
+    sock.on('data', (d) => {
+      buf += d.toString();
+      const lines = buf.split(String.fromCharCode(10));
+      buf = lines.pop() || '';
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const msg = JSON.parse(line);
+        if (msg.type === 'viewer:navigate') {
+          sock.write(
+            JSON.stringify({
+              type: 'viewer:navigate:response',
+              requestId: msg.requestId,
+              ok: true,
+              data: { navigated: true, url: msg.target, kittyWindowId: '42' },
+            }) + String.fromCharCode(10),
+          );
+        }
+      }
+    });
+  });
+
+  await new Promise((resolve) => server.listen(testSock, () => resolve(undefined)));
+
+  try {
+    const child = Bun.spawn([process.execPath, entry, 'show', 'https://example.com', '--mode', 'tab', '--json'], {
+      env: {
+        ...hostIsolatedEnv(),
+        PATH: dir + path.delimiter + process.env.PATH,
+        KITTY_WINDOW_ID: '7',
+        KITTY_LISTEN_ON: 'unix:/test-socket',
+        AWRIT_LAUNCHER: '/fake/awrit',
+        AWRIT_IPC_SOCKET: testSock,
+      },
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+    const [text, stderr] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ]);
+    expect(`${text}${stderr}`).not.toContain('"navigated"');
+    expect(`${text}${stderr}`).not.toContain('"mode":"split"');
+    expect(getKittenLaunches(logFile).length).toBe(1);
   } finally {
     server.close();
     rmSync(dir, { recursive: true, force: true });
@@ -263,7 +329,7 @@ test('show navigation delayed 1100ms succeeds with 0 launches', async () => {
   try {
     const child = Bun.spawn([process.execPath, entry, 'show', 'https://example.com', '--json'], {
       env: {
-        ...process.env,
+        ...hostIsolatedEnv(),
         PATH: dir + path.delimiter + process.env.PATH,
         KITTY_WINDOW_ID: '7',
         KITTY_LISTEN_ON: 'unix:/test-socket',
@@ -386,7 +452,7 @@ test('show navigation refusal, server-error, invalid response, or disconnect exi
     try {
       const child = Bun.spawn([process.execPath, entry, 'show', 'https://example.com', '--json'], {
         env: {
-          ...process.env,
+          ...hostIsolatedEnv(),
           PATH: dir + path.delimiter + process.env.PATH,
           KITTY_WINDOW_ID: '7',
           KITTY_LISTEN_ON: 'unix:/test-socket',
@@ -450,7 +516,7 @@ test('show explicit no-matching-viewer response permits fallback to launch', asy
   try {
     const child = Bun.spawn([process.execPath, entry, 'show', 'https://example.com', '--json'], {
       env: {
-        ...process.env,
+        ...hostIsolatedEnv(),
         PATH: dir + path.delimiter + process.env.PATH,
         KITTY_WINDOW_ID: '7',
         KITTY_LISTEN_ON: 'unix:/test-socket',
@@ -488,7 +554,7 @@ test('show missing socket falls back to launch as existing behavior', async () =
   try {
     const child = Bun.spawn([process.execPath, entry, 'show', 'https://example.com', '--json'], {
       env: {
-        ...process.env,
+        ...hostIsolatedEnv(),
         PATH: dir + path.delimiter + process.env.PATH,
         KITTY_WINDOW_ID: '7',
         KITTY_LISTEN_ON: 'unix:/test-socket',
@@ -524,7 +590,7 @@ test('removed --adb refuses before terminal or device access', async () => {
 async function context(args: string[], env: Record<string, string>) {
   const child = Bun.spawn([process.execPath, entry, 'context', ...args], {
     env: {
-      ...process.env,
+      ...hostIsolatedEnv(),
       KITTY_WINDOW_ID: '',
       KITTY_LISTEN_ON: '',
       TUIOS_SESSION: '',
@@ -627,25 +693,25 @@ test('context rejects an unknown harness', async () => {
 
 test('status rejects extra arguments and unknown options', async () => {
   for (const args of [['bogus'], ['--bogus']]) {
-    const result = await run(['status', ...args], { ...process.env, KITTY_WINDOW_ID: '' });
+    const result = await run(['status', ...args], { ...hostIsolatedEnv(), KITTY_WINDOW_ID: '' });
     expect(result.code).toBe(2);
     expect(result.stderr).toContain('Usage: awrit status [--json]');
     expect(result.stdout).toBe('');
   }
-  const asJson = await run(['status', 'bogus', '--json'], { ...process.env, KITTY_WINDOW_ID: '' });
+  const asJson = await run(['status', 'bogus', '--json'], { ...hostIsolatedEnv(), KITTY_WINDOW_ID: '' });
   expect(asJson.code).toBe(2);
   expect(JSON.parse(asJson.stdout).error).toContain('Usage: awrit status [--json]');
 });
 
 test('status --json prints the viewer state as before', async () => {
-  const result = await run(['status', '--json'], { ...process.env, KITTY_WINDOW_ID: '' });
+  const result = await run(['status', '--json'], { ...hostIsolatedEnv(), KITTY_WINDOW_ID: '' });
   expect(result.code).toBe(0);
   expect(JSON.parse(result.stdout)).toMatchObject({ viewer: false, viewers: [] });
 });
 
 test('runtime failures exit 1, not 2', async () => {
   const result = await run(['snapshot', 'page.html', '--out', 'shot.png', '--json'], {
-    ...process.env,
+    ...hostIsolatedEnv(),
     AWRIT_CAPTURE_ENTRY: '',
   });
   expect(result.code).toBe(1);
@@ -654,7 +720,7 @@ test('runtime failures exit 1, not 2', async () => {
 
 test('a target that is not a usable file is misuse', async () => {
   const result = await run(['show', './no-such-file.png', '--json'], {
-    ...process.env,
+    ...hostIsolatedEnv(),
     KITTY_WINDOW_ID: '',
   });
   expect(result.code).toBe(2);
@@ -696,7 +762,7 @@ test('source presentation resolves local targets in the caller directory', async
       ],
       {
         env: {
-          ...process.env,
+          ...hostIsolatedEnv(),
           AWRIT_CALLER_CWD: dir,
           PATH: dir + path.delimiter + process.env.PATH,
           KITTY_WINDOW_ID: '7',
@@ -715,22 +781,51 @@ test('source presentation resolves local targets in the caller directory', async
   }
 });
 
+test('show split converts a local video to an escaped page and launches it', async () => {
+  const { mkdtempSync, writeFileSync, readFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-video-split-'));
+  const source = path.join(dir, 'clip.mp4');
+  const logFile = path.join(dir, 'kitten.log');
+  writeFileSync(source, 'fixture');
+  createFakeKittenHarness(dir, logFile);
+  try {
+    const result = await run(['show', source, '--mode', 'split', '--text', '<script>alert("x")</script>', '--json'], {
+      ...hostIsolatedEnv(), PATH: dir + path.delimiter + process.env.PATH,
+      KITTY_WINDOW_ID: '7', KITTY_LISTEN_ON: 'unix:/test-socket', AWRIT_LAUNCHER: '/fake/awrit',
+      AWRIT_IPC_SOCKET: path.join(dir, 'missing.sock'), XDG_DATA_HOME: dir,
+    });
+    expect(result.code).toBe(0);
+    const receipt = JSON.parse(result.stdout);
+    expect(receipt).toMatchObject({ id: 88, source: 7, mode: 'split', readiness: 'launched' });
+    const launch = getKittenLaunches(logFile).join(' ');
+    const target = launch.match(/file:\/\/[^" ]+\.html/);
+    expect(target).not.toBeNull();
+    const htmlPath = decodeURIComponent(new URL(target?.[0] ?? '').pathname);
+    const html = readFileSync(htmlPath, 'utf8');
+    expect(html).toContain('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;');
+    expect(html).not.toContain('<script>alert("x")</script>');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('source shell preserves caller cwd through Nix re-execution', async () => {
   const { mkdtempSync, realpathSync, writeFileSync, chmodSync, rmSync, readFileSync, readdirSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'awrit-reexec-')));
   try {
     const fakeNix = path.join(dir, 'nix-shell');
-    writeFileSync(fakeNix, '#!/bin/bash\nexport IN_NIX_SHELL=1\nexec bash -c "$3"\n');
+    writeFileSync(fakeNix, '#!/usr/bin/env bash\nexport IN_NIX_SHELL=1\nexec bash -c "$3"\n');
     chmodSync(fakeNix, 0o755);
     const fakeBun = path.join(dir, 'bun');
-    writeFileSync(fakeBun, '#!/bin/bash\nprintf "%s\\n" "$AWRIT_CALLER_CWD"\n');
+    writeFileSync(fakeBun, '#!/usr/bin/env bash\nprintf "%s\\n" "$AWRIT_CALLER_CWD"\n');
     chmodSync(fakeBun, 0o755);
     // No usable `nix`: the launcher falls back to entering nix-shell.
     const fakeNixCli = path.join(dir, 'nix');
-    writeFileSync(fakeNixCli, '#!/bin/bash\nexit 1\n');
+    writeFileSync(fakeNixCli, '#!/usr/bin/env bash\nexit 1\n');
     chmodSync(fakeNixCli, 0o755);
-    const env = { ...process.env, PATH: dir + path.delimiter + process.env.PATH, XDG_CACHE_HOME: path.join(dir, 'cache') };
+    const env = { ...hostIsolatedEnv(), PATH: dir + path.delimiter + process.env.PATH, XDG_CACHE_HOME: path.join(dir, 'cache') };
     delete env.IN_NIX_SHELL;
     delete env.AWRIT_CALLER_CWD;
     const run = async () => {
@@ -750,9 +845,9 @@ test('source shell preserves caller cwd through Nix re-execution', async () => {
     const calls = path.join(dir, 'calls');
     writeFileSync(
       fakeNixCli,
-      `#!/bin/bash\necho >> ${calls}\nprintf '%s\\n' 'IN_NIX_SHELL=impure; export IN_NIX_SHELL' 'export NIX_BUILD_TOP="$(mktemp -d ${dir}/build.XXXXXX)"'\n`,
+      `#!/usr/bin/env bash\necho >> ${calls}\nprintf '%s\\n' 'IN_NIX_SHELL=impure; export IN_NIX_SHELL' 'export NIX_BUILD_TOP="$(mktemp -d ${dir}/build.XXXXXX)"'\n`,
     );
-    writeFileSync(fakeBun, '#!/bin/bash\nprintf "%s %s\\n" "$AWRIT_CALLER_CWD" "$NIX_BUILD_TOP"\n');
+    writeFileSync(fakeBun, '#!/usr/bin/env bash\nprintf "%s %s\\n" "$AWRIT_CALLER_CWD" "$NIX_BUILD_TOP"\n');
     expect(await run()).toBe(dir);
     expect(await run()).toBe(dir);
     expect(readFileSync(calls, 'utf8')).toBe('\n');
@@ -763,9 +858,14 @@ test('source shell preserves caller cwd through Nix re-execution', async () => {
 });
 
 test('overlay command fails gracefully without KITTY_WINDOW_ID and supports status query', async () => {
-  const envNoKitty = { ...process.env };
+  const { mkdtempSync, writeFileSync, chmodSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-overlay-'));
+  const preload = path.join(dir, 'mock-discovery.ts');
+  writeFileSync(preload, `import { mock } from 'bun:test'; mock.module(${JSON.stringify(path.join(import.meta.dir, 'kittyDiscovery.ts'))}, () => ({ resolveKittyContext: async () => null }));\n`);
+  const envNoKitty = hostIsolatedEnv();
   delete envNoKitty.KITTY_WINDOW_ID;
-  const childBad = Bun.spawn([process.execPath, entry, 'overlay', 'status', '--json'], {
+  const childBad = Bun.spawn([process.execPath, '--preload', preload, entry, 'overlay', 'status', '--json'], {
     env: envNoKitty,
     stdout: 'pipe',
     stderr: 'pipe',
@@ -778,9 +878,6 @@ test('overlay command fails gracefully without KITTY_WINDOW_ID and supports stat
   expect(badCode).toBe(1);
   expect(JSON.parse(badText).error).toContain('KITTY_WINDOW_ID');
 
-  const { mkdtempSync, writeFileSync, chmodSync, rmSync } = await import('node:fs');
-  const { tmpdir } = await import('node:os');
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-overlay-'));
   try {
     const binary = path.join(dir, 'kitten');
     writeFileSync(
@@ -788,9 +885,9 @@ test('overlay command fails gracefully without KITTY_WINDOW_ID and supports stat
       `#!/usr/bin/env node\nconst args=process.argv.slice(2); if(args.includes('ls')) console.log(JSON.stringify([{tabs:[{windows:[{id:7}]}]}])); else process.exit(1);\n`,
     );
     chmodSync(binary, 0o755);
-    const child = Bun.spawn([process.execPath, entry, 'overlay', 'status', '--json'], {
+    const child = Bun.spawn([process.execPath, '--preload', preload, entry, 'overlay', 'status', '--json'], {
       env: {
-        ...process.env,
+        ...hostIsolatedEnv(),
         PATH: dir + path.delimiter + process.env.PATH,
         KITTY_WINDOW_ID: '7',
         KITTY_LISTEN_ON: 'unix:/test-socket',
@@ -820,11 +917,18 @@ test('capture command validates region format', async () => {
   expect(JSON.parse(bad.stdout).error).toContain('--region must be formatted as X,Y,WIDTH,HEIGHT');
 });
 
+test('capture --region rejects empty parts instead of reading them as zero', async () => {
+  const bad = await run(['capture', '--region=,,,', '--json']);
+  expect(bad.code).toBe(2);
+});
+
 test('show --mode overlay routes through toggleOverlay and records session state', async () => {
   const { mkdtempSync, writeFileSync, chmodSync, rmSync, existsSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-overlay-'));
   try {
+    const preload = path.join(dir, 'mock-discovery.ts');
+    writeFileSync(preload, `import { mock } from 'bun:test'; mock.module(${JSON.stringify(path.join(import.meta.dir, 'kittyDiscovery.ts'))}, () => ({ resolveKittyContext: async () => ({ sourceWindowId: 7, endpoint: 'unix:/test-socket' }) }));\n`);
     const binary = path.join(dir, 'kitten');
     writeFileSync(
       binary,
@@ -833,10 +937,10 @@ test('show --mode overlay routes through toggleOverlay and records session state
     chmodSync(binary, 0o755);
     const run = async () => {
       const child = Bun.spawn(
-        [process.execPath, entry, 'show', 'https://example.com', '--mode', 'overlay', '--json'],
+        [process.execPath, '--preload', preload, entry, 'show', 'https://example.com', '--mode', 'overlay', '--json'],
         {
           env: {
-            ...process.env,
+            ...hostIsolatedEnv(),
             PATH: dir + path.delimiter + process.env.PATH,
             KITTY_WINDOW_ID: '7',
             KITTY_LISTEN_ON: 'unix:/test-socket',

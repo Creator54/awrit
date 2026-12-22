@@ -212,8 +212,8 @@ export async function createFrozenCapture(
   if (!targetDevice && !targetUrl) {
     throw new Error(
       connectedCount > 1
-        ? 'Several devices are connected; pass a TARGET or run: awrit device screenshot NAME'
-        : 'No viewer or connected device; pass a TARGET or run: awrit device screenshot NAME',
+        ? 'Several devices are connected; pass a TARGET or run: awrit device screenshot NAME --out FILE'
+        : 'No viewer or connected device; pass a TARGET or run: awrit device screenshot NAME --out FILE',
     );
   }
 

@@ -746,7 +746,7 @@ export const register: Register = async (on) => {
       name: 'awrit_capture',
       description:
         "Show the user a screenshot of an Android device or web page in chat. Use unasked after visual changes or checks. " +
-        '`target` (URL/file); omit it only when exactly one Android device is connected. For a named device run `awrit device screenshot NAME`. The user sees the image; you do not get it back.',
+        '`target` (URL/file); omit it to capture the open viewer, or else the only connected Android device. For a named device run `awrit device screenshot NAME --out FILE`. The user sees the image; you do not get it back.',
       inputSchema: {
         type: 'object',
         properties: {

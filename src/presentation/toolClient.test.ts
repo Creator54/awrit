@@ -323,3 +323,7 @@ describe('remote panes', () => {
     }
   });
 });
+
+test('tool arguments accept --json, since output is already JSON', () => {
+  expect(parseToolArgs(['list', '--json'])).toEqual(parseToolArgs(['list']));
+});

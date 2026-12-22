@@ -517,7 +517,18 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
       return 0;
     }
     if (args.command === 'show' && args.mode !== 'inline') {
-      const { resolvePresentationTarget } = await import('./target');
+      if (
+        args.mode === 'split' &&
+        args.target &&
+        /\.(mp4|mov|m4v|webm)$/i.test(args.target.split(/[?#]/)[0]) &&
+        resolvePresentationTarget(args.target).kind === 'file'
+      ) {
+        const { createVideoPage } = await import('./videoPage');
+        if (args.columns || args.layout)
+          throw new UsageError('--columns and --layout do not apply to a video split');
+        args.target = await createVideoPage(args.target, args.text);
+        args.text = undefined;
+      }
       const target = args.target ? resolvePresentationTarget(args.target) : undefined;
 
       // Self-healing: resolve live Kitty context if env variables are stale or missing
@@ -535,7 +546,9 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
       const { getSocketPath, isSocketAlive } = await import('../ipc/socketServer');
       const sockPath = getSocketPath();
 
-      if (target && (await isSocketAlive(sockPath, 150))) {
+      // An explicit tab/window/overlay request must not be answered by reusing the open viewer.
+      const reuse = args.mode === undefined || args.mode === 'auto' || args.mode === 'split';
+      if (reuse && target && (await isSocketAlive(sockPath, 150))) {
         type NavigationOutcome =
           | { outcome: 'navigated'; url: string; kittyWindowId?: string | number }
           | { outcome: 'no-match' };
@@ -860,7 +873,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
       const { createFrozenCapture } = await import('./collaborativeCapture');
       let regionBox: { x: number; y: number; width: number; height: number } | undefined;
       if (args.region) {
-        const parts = args.region.split(',').map((p) => Number(p.trim()));
+        const parts = args.region.split(',').map((p) => (p.trim() ? Number(p) : NaN));
         if (parts.length !== 4 || parts.some((p) => !Number.isFinite(p))) {
           throw new UsageError('--region must be formatted as X,Y,WIDTH,HEIGHT');
         }

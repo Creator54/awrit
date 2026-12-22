@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process';
+import { UsageError } from './usageError';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -453,11 +454,11 @@ export async function prepareVideo(
 
   const ext = path.extname(rawPath).toLowerCase();
   if (!ALLOWED_EXTENSIONS.has(ext)) {
-    throw new Error(`Unsupported video format: ${ext}`);
+    throw new UsageError(`Unsupported video format: ${ext}`);
   }
 
   if (!fs.existsSync(rawPath)) {
-    throw new Error(`Video file does not exist: ${rawPath}`);
+    throw new UsageError(`Video file does not exist: ${rawPath}`);
   }
 
   const canonicalPath = fs.realpathSync(rawPath);

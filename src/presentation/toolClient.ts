@@ -30,6 +30,8 @@ export function parseToolArgs(args: string[]): ParsedToolArgs {
       const id = args[++i];
       if (!id || id.startsWith('-')) throw new UsageError(`Missing value for --pane. ${USAGE}`);
       target.paneId = id;
+    } else if (args[i] === '--json') {
+      // Output is always JSON; accepted so scripts can pass it like other commands.
     } else if (args[i].startsWith('-')) {
       throw new UsageError(`Unknown option: ${args[i]}. ${USAGE}`);
     } else {

@@ -24,9 +24,8 @@
 - [x] Android via ADB (`awrit device --help`); managed emulators need Linux x86_64 with KVM
 - [x] Remote browser over SSH, experimental (`awrit show URL --host HOST`)
 - [x] Agent setup for Claude Code, Codex, OpenCode, Pi and more (`awrit setup`)
-- [ ] Settings page
-- [ ] History management
-- [ ] Cookies and site data management
+- [x] Settings, history and downloads in the address bar
+- [x] Site permissions and cookie clearing
 
 ![awrit screenshot](assets/screenshot.jpg)
 
@@ -61,7 +60,7 @@ awrit https://example.com   # browse in the terminal
 awrit setup                 # connect your coding agents (--uninstall to remove)
 awrit show URL              # open a page beside the chat
 awrit capture --json        # screenshot the page or device
-awrit overlay               # live view over the chat; Escape returns
+awrit overlay URL           # live view over the chat; Escape returns
 ```
 
 Agents control the browser through a local Unix socket (`awrit tool`). CDP is optional via `--debug-port`.

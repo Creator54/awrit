@@ -32,27 +32,33 @@ esac
 # Include private helpers without requiring a global Node installation.
 export PATH="$app/runtime/node/bin:$PATH"
 case "${1-}" in
+  design)
+    if [ "${2-}" = --help ] || [ "${2-}" = -h ]; then
+      echo 'awrit design — comment on the current Kitty split (requires Kitty remote control)'
+      exit 0
+    fi
+    case "${KITTY_WINDOW_ID-}" in
+      ''|*[!0-9]*) echo 'Run awrit design in the Kitty split you want to comment on.' >&2; exit 1 ;;
+    esac
+    exec kitten @ kitten --match "id:$KITTY_WINDOW_ID" "$AWRIT_KITTEN_PATH" design "$AWRIT_LAUNCHER" ;;
   -v|--version) version=$("$node" -p 'require(process.argv[1]).version' "$app/package.json") || exit; printf 'awrit %s\n' "$version"; exit 0 ;;
   capabilities|inline|show|snapshot|setup|context|overlay|capture|video|tool|status|remote-bridge)
     exec "$node" "$app/dist/presentation-cli.js" "$@" ;;
 esac
-android_cmd= is_remote= is_view= prev=
+android_cmd= is_remote= is_view= is_help= prev=
 for arg in "$@"; do
   case "$arg" in
     device) android_cmd=1 ;;
     view) [ "$prev" = device ] && is_view=1 ;;
-    -h|--help|--pick) android_cmd=1 ;;
+    -h|--help) android_cmd=1; is_help=1 ;;
+    --pick) android_cmd=1 ;;
     --host|--host=*) is_remote=1 ;;
   esac
   prev=$arg
 done
 if [ -n "$android_cmd" ]; then
-  if [ -n "$is_view" ] && [ -z "$is_remote" ]; then
+  if [ -n "$is_view" ] && [ -z "$is_remote$is_help" ]; then
     exec "$node" "$app/dist/terminal/main.js" "$@"
-  fi
-  exec "$node" "$app/dist/android-cli.js" "$@"
-fi
-exec "$node" "$app/dist/terminal/main.js" "$@"
   fi
   exec "$node" "$app/dist/android-cli.js" "$@"
 fi
