@@ -1383,6 +1383,8 @@ export async function createWindowWithToolbar(
 
     // Crash recovery: show a recovery page when the renderer process dies
     content.webContents.on('render-process-gone', (_event, details) => {
+      // Also fires while a closing view is torn down; there is nothing to recover then.
+      if (content.isDestroyed() || content.webContents.isDestroyed()) return;
       console_.error(`[Crash] Renderer process gone: ${details.reason} (exit ${details.exitCode})`);
       const failedUrl = getAddress();
       const html = generateCrashPage({
