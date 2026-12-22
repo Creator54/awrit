@@ -8,6 +8,7 @@ export interface TypeResult {
   error?: string;
   /** The field's text after typing (cut to 200 characters; never reported for password fields). */
   value?: string;
+  note?: string;
 }
 
 export interface TypeOptions {
@@ -92,7 +93,7 @@ export async function performType(wc: WebContents, options: TypeOptions): Promis
     const keys = [...text].map(c => (c === '\n' ? 'Enter' : c));
     if (keys.length > MAX_KEYS) return { ok: false, error: `No text field is focused; at most ${MAX_KEYS} characters can be sent as key presses` };
     const result = await performKey(wc, { keys });
-    return result.ok ? { ok: true } : { ok: false, error: result.error };
+    return result.ok ? { ok: true, note: 'No text field was focused; sent as key presses' } : { ok: false, error: result.error };
   }
   if (!target?.ok || target.x === undefined || target.y === undefined) {
     return { ok: false, error: target?.error ?? 'Unknown error' };

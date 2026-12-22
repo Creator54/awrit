@@ -76,3 +76,17 @@ test('navigate keeps the error short when Electron appends the failed URL', asyn
   const result = await performNavigate(wc, { url: 'https://nope.invalid/' });
   expect(result.error).toBe('Navigation failed: ERR_ABORTED (-3)');
 });
+
+test('navigate adds a scheme to a bare host and still refuses other schemes', async () => {
+  const loaded: string[] = [];
+  const wc = {
+    loadURL: async (url: string) => { loaded.push(url); },
+    getURL: () => '', getTitle: () => '',
+    executeJavaScript: async () => undefined,
+  } as unknown as Parameters<typeof performNavigate>[0];
+  for (const url of ['example.com/a', 'localhost:3000', '127.0.0.1:80/x']) await performNavigate(wc, { url }, 50, 0);
+  expect(loaded).toEqual(['https://example.com/a', 'http://localhost:3000', 'http://127.0.0.1:80/x']);
+  for (const url of ['javascript:alert(1)', 'data:text/html,x', 'not a url']) {
+    expect((await performNavigate(wc, { url }, 50, 0)).ok).toBe(false);
+  }
+});

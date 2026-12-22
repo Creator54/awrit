@@ -519,7 +519,7 @@ function resolveRefToBackendNodeId(wc: WebContents, ref: string): { data?: Valid
 
   const colonIdx = ref.indexOf(':');
   if (colonIdx === -1) {
-    return { error: `Invalid ref format: ${ref}` };
+    return { error: `Invalid ref format: ${ref}. Use a ref from the latest snapshot, like w1s1:e3` };
   }
   const refSnapshotId = ref.slice(0, colonIdx);
   if (refSnapshotId !== latest.snapshotId) {

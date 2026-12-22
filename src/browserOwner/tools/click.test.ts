@@ -54,7 +54,7 @@ test('click requires a selector or coordinates', async () => {
   const { wc } = fakePage({});
   const result = await performClick(wc, {});
   expect(result.ok).toBe(false);
-  expect(result.error).toContain('Must provide either');
+  expect(result.error).toContain('Must provide ref');
 });
 
 test('click reports script failures', async () => {

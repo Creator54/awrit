@@ -62,7 +62,7 @@ export async function performClick(wc: WebContents, options: ClickOptions): Prom
     return { ok: false, error: 'Use ref, selector, or coordinates, not multiple targets' };
   }
   if (!ref && !selector && (x === undefined || y === undefined)) {
-    return { ok: false, error: 'Must provide either selector or x,y coordinates' };
+    return { ok: false, error: 'Must provide ref, selector, or x and y' };
   }
 
   let target: Target;

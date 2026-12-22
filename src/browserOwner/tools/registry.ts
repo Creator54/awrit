@@ -56,7 +56,7 @@ export function createRegistry(): ToolRegistry {
     },
     get(name: string) {
       const tool = tools.get(name);
-      if (!tool) throw new Error(`Unknown tool: ${name}`);
+      if (!tool) throw new Error(`Unknown tool: ${name}. Run "awrit tool list"`);
       return tool;
     },
     async validate(name: string, input: unknown) {

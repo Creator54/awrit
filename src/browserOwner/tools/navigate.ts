@@ -20,11 +20,15 @@ export async function performNavigate(
   loadWaitMs = LOAD_WAIT_MS,
   previewMs = 450,
 ): Promise<NavigateResult> {
-  const { url } = options;
+  let { url } = options;
 
   if (!url || typeof url !== 'string') {
     return { ok: false, error: 'URL is required and must be a string' };
   }
+
+  // Accept a bare host ("example.com", "localhost:3000"); anything else keeps its own scheme.
+  const bare = /^(localhost|\[::1\]|[\w-]+(\.[\w-]+)+)(:\d+)?([/?#]|$)/i.exec(url);
+  if (bare) url = `${/^(localhost|127\.|\[::1\])/i.test(url) ? 'http' : 'https'}://${url}`;
 
   let parsed: URL;
   try {

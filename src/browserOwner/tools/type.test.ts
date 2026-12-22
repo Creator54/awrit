@@ -103,7 +103,7 @@ test('type without a focused text field sends the text as key presses', async ()
     insertText: async () => { throw new Error('must not insert'); },
     sendInputEvent: (event: { type: string; keyCode: string }) => events.push(event),
   } as unknown as WebContents;
-  expect(await performType(wc, { text: 'a b\n', previewMs: 0 })).toEqual({ ok: true });
+  expect(await performType(wc, { text: 'a b\n', previewMs: 0 })).toMatchObject({ ok: true, note: expect.stringContaining('key presses') });
   expect(events.filter(e => e.type === 'char').map(e => e.keyCode)).toEqual(['a', ' ', 'b', '\r']);
   expect(events.filter(e => e.type === 'keyDown').map(e => e.keyCode)).toEqual(['a', 'Space', 'b', 'Enter']);
 });
