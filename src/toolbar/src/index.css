@@ -221,7 +221,7 @@ body {
   .permission-host { font-size: 14px; color: var(--text-primary); word-break: break-all; }
   .permission-text { margin-top: 4px; font-size: 13px; color: var(--text-muted); }
   .permission-what { color: #c4c4cc; }
-  .permission-actions { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 8px 12px; }
+  .permission-actions { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 8px 16px 12px; }
   .permission-btn { max-width: 100%; font-size: 13px; padding: 5px 14px; border-radius: 6px; border: none; cursor: pointer; color: var(--text-primary); background: #2b2a33; }
   .permission-btn:hover { background: #3a3945; }
   .permission-btn.primary { background: #4a4955; }

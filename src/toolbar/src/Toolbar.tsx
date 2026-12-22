@@ -1051,7 +1051,7 @@ export function Toolbar() {
       if (e.isComposing || e.keyCode === 229) return;
       const req = permissionReq();
       if (req && e.key === 'Escape') {
-        window.ipc.resolvePermission(req.id, false, req.url, req.permission, req.mediaTypes);
+        window.ipc.resolvePermission(req.id, false, req.url, req.permission, req.mediaTypes, true);
         dismissPermissionPrompt();
       } else if (keyHelp().visible && e.key === 'Escape') {
         window.ipc.toggleKeyHelp();
@@ -2265,6 +2265,7 @@ export function Toolbar() {
               class="permission-palette"
               role="alertdialog"
               aria-label={`${getDomain(req().url)} permission request`}
+              aria-describedby="awrit-permission-desc"
               onMouseDown={(e) => e.stopPropagation()}
               onKeyDown={(e) => {
                 if (e.key === 'Tab') {
@@ -2289,7 +2290,7 @@ export function Toolbar() {
             >
               <div class="permission-body">
                 <div class="permission-host">{getDomain(req().url)}</div>
-                <div class="permission-text">
+                <div id="awrit-permission-desc" class="permission-text">
                   Wants to use your{' '}
                   <span class="permission-what">
                     {req().permission === 'media'
@@ -2323,7 +2324,7 @@ export function Toolbar() {
                     dismissPermissionPrompt();
                   }}
                 >
-                  Deny
+                  Block
                 </button>
                 <button
                   class="permission-btn primary"

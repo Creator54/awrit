@@ -147,15 +147,15 @@ ipcMain.on(
   },
 );
 
-ipcMain.on('toolbar:permission-response', (event, { id, allowed, url, permission, mediaTypes }) => {
+ipcMain.on('toolbar:permission-response', (event, { id, allowed, url, permission, mediaTypes, dismissed }) => {
   const pending = pendingPermissions.get(id);
   if (!pending || pending.sender !== event.sender.id) return;
   const session = pending.session;
   const sitePermissions = permissions(session);
   pending.callback(allowed);
 
-  // Save to persistent map
-  try {
+  // Escape or a click outside only answers this request; it saves nothing.
+  if (!dismissed) try {
     const origin = new URL(url).origin;
     if (!sitePermissions.has(origin)) sitePermissions.set(origin, {});
     if (allowed && permission === 'media' && mediaTypes) {
@@ -279,12 +279,18 @@ export function getProfileSession(profile: string | null): Promise<Session> {
           webContents.once('destroyed', deny);
           toolbarContents.once('destroyed', deny);
           view.permissionPending = true;
-          view.toolbar.webContents.send('toolbar:permission-request', {
-            id,
-            permission,
-            url: details.requestingUrl,
-            mediaTypes: (details as any).mediaTypes,
-          });
+          // The toolbar loads lazily; a prompt sent before it loads would be lost.
+          view.loadToolbar();
+          const send = () =>
+            pendingPermissions.has(id) &&
+            toolbarContents.send('toolbar:permission-request', {
+              id,
+              permission,
+              url: details.requestingUrl,
+              mediaTypes: (details as any).mediaTypes,
+            });
+          if (toolbarContents.isLoading()) toolbarContents.once('did-stop-loading', send);
+          else send();
           view.toolbar.setIgnoreMouseEvents(false);
           view.toolbar.focusOnWebView(); // <-- Crucial: route terminal events to toolbar
         } else {

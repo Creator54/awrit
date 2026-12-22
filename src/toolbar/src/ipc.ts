@@ -120,6 +120,7 @@ export interface BrowserToolbar {
     url: string,
     permission: string,
     mediaTypes?: string[],
+    dismissed?: boolean,
   ) => void;
   getSitePermissions: (url: string) => Promise<Record<string, SitePermissionValue>>;
   setSitePermission: (url: string, permission: string, choice: PermissionChoice) => void;

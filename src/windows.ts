@@ -132,6 +132,7 @@ export type WindowView = {
   designMode: boolean;
   /** A site permission prompt is showing in the toolbar and owns the keyboard. */
   permissionPending: boolean;
+  loadToolbar(): void;
   /** The lock's site-info panel is open in the omnibox; Escape closes it before the omnibox. */
   siteInfoOpen: boolean;
   keyHelpVisible: boolean;
@@ -948,6 +949,7 @@ export async function createWindowWithToolbar(
       findVisible: false,
       designMode: design,
       permissionPending: false,
+      loadToolbar: loadToolbarContent,
       siteInfoOpen: false,
       keyHelpVisible: false,
       inputFocused: false,

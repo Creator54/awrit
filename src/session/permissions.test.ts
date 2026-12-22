@@ -20,11 +20,13 @@ async function permissionHarness() {
   };
   const page = new EventEmitter();
   const toolbar = Object.assign(new EventEmitter(), {
-    id: 42, send: () => {}, session,
+    id: 42, send: mock((_channel: string) => {}), session,
+    isLoading: () => false,
     setIgnoreMouseEvents: () => {}, focusOnWebView: () => {},
   });
   const view = {
     designMode: false,
+    loadToolbar: mock(() => {}),
     content: { webContents: page, focusOnWebView: mock(() => {}) },
     toolbar: {
       webContents: toolbar,
@@ -149,3 +151,31 @@ for (const destroyed of ['page', 'toolbar'] as const) {
     expect(harness.toolbar.listenerCount('destroyed')).toBe(0);
   });
 }
+
+test('dismissing a prompt answers no without saving a block', async () => {
+  const { page, toolbar, request, listeners } = await permissionHarness();
+  const url = 'https://untrusted.example';
+  const results: boolean[] = [];
+  const answer = listeners.get('toolbar:permission-response');
+  if (!answer) throw new Error('Permission response handler missing');
+  const ask = () => request(page, 'geolocation', (allowed) => results.push(allowed), { requestingUrl: url });
+  ask();
+  answer({ sender: toolbar }, { id: 1, allowed: false, url, permission: 'geolocation', dismissed: true });
+  ask();
+  expect(results).toEqual([false]); // asked again, not auto-denied
+  answer({ sender: toolbar }, { id: 2, allowed: false, url, permission: 'geolocation' });
+  ask();
+  expect(results).toEqual([false, false, false]); // an explicit Block is remembered
+});
+
+test('a prompt loads a not-yet-loaded toolbar and waits for it', async () => {
+  const { page, toolbar, request, view } = await permissionHarness();
+  let loading = false;
+  view.loadToolbar.mockImplementation(() => { loading = true; });
+  toolbar.isLoading = () => loading;
+  request(page, 'geolocation', () => {}, { requestingUrl: 'https://untrusted.example' });
+  expect(view.loadToolbar).toHaveBeenCalledTimes(1);
+  expect(toolbar.send).not.toHaveBeenCalled(); // would be lost while loading
+  toolbar.emit('did-stop-loading');
+  expect(toolbar.send.mock.calls[0]?.[0]).toBe('toolbar:permission-request');
+});

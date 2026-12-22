@@ -84,7 +84,7 @@ contextBridge.exposeInMainWorld('ipc', {
   
   // Permission handling
   onPermissionRequest: (callback) => ipcRenderer.on('toolbar:permission-request', (_event, req) => callback(req)),
-  resolvePermission: (id, allowed, url, permission, mediaTypes) => ipcRenderer.send('toolbar:permission-response', { id, allowed, url, permission, mediaTypes }),
+  resolvePermission: (id, allowed, url, permission, mediaTypes, dismissed) => ipcRenderer.send('toolbar:permission-response', { id, allowed, url, permission, mediaTypes, dismissed }),
   getSitePermissions: (url) => ipcRenderer.invoke('awrit:get-site-permissions', url),
   getSiteInfo: (url) => ipcRenderer.invoke('awrit:get-site-info', url),
   clearSiteCookies: (url) => ipcRenderer.invoke('awrit:clear-site-cookies', url),
