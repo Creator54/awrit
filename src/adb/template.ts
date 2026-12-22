@@ -177,10 +177,10 @@ ${companion ? `<div class="companion-container">${renderCompanionText(companion)
         <button id="controls-toggle" aria-label="Android controls (Alt+C)" title="Android controls (Alt+C)" aria-expanded="false" aria-controls="android-controls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h6m4 0h6M4 17h10m4 0h2"/><circle cx="12" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></svg></button>
     </div>
     <div class="toolbar" id="android-controls" hidden>
-        <button data-key="KEYCODE_BACK" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+        <button data-key="KEYCODE_BACK" aria-label="Back (Alt+B)" title="Back (Alt+B)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
         <button data-key="KEYCODE_HOME" aria-label="Home (Alt+Home)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h14V9"/></svg></button>
-        <button data-key="KEYCODE_APP_SWITCH" aria-label="Recents"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="12" height="12" rx="2"/><path d="M8 20h10a2 2 0 0 0 2-2V8"/></svg></button>
-        <button data-key="KEYCODE_POWER" aria-label="Power"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg></button>
+        <button data-key="KEYCODE_APP_SWITCH" aria-label="Recents (Alt+R)" title="Recents (Alt+R)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="12" height="12" rx="2"/><path d="M8 20h10a2 2 0 0 0 2-2V8"/></svg></button>
+        <button data-key="KEYCODE_POWER" aria-label="Power (Alt+P)" title="Power (Alt+P)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg></button>
         <button data-key="KEYCODE_VOLUME_UP" aria-label="Volume up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Zm4 7h6m-3-3v6"/></svg></button>
         <button data-key="KEYCODE_VOLUME_DOWN" aria-label="Volume down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Zm4 7h6"/></svg></button>
         <button id="btn-rotate" aria-label="Rotate screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21h5v-5"/></svg></button>

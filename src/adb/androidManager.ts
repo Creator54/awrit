@@ -1564,7 +1564,7 @@ export async function executeDeviceAction(
     }
     return {
       ok: true,
-      message: `Screenshot captured (${Math.round(((shot.base64?.length || 0) * 0.75) / 1024)} KB).`,
+      message: `Screenshot captured (${Math.round(((shot.base64?.length || 0) * 0.75) / 1024)} KB), not saved. Add --out FILE to save it.`,
       data: { base64: shot.base64 },
     };
   }

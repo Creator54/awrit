@@ -1,4 +1,4 @@
-import { options } from '../args';
+import { launchArgumentError, options } from '../args';
 import { runAndroidCli } from './androidCli';
 import { spawnSync } from 'node:child_process';
 import { pickArgs } from '../picker';
@@ -10,6 +10,12 @@ process.stdout.on('error', (error: NodeJS.ErrnoException) => {
 });
 
 async function main(): Promise<void> {
+  const argumentError = launchArgumentError(process.argv.slice(2));
+  if (argumentError) {
+    console.error(argumentError);
+    process.exitCode = 2;
+    return;
+  }
   if (options.help) {
     showHelp();
     return;

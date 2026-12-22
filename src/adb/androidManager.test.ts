@@ -270,103 +270,120 @@ describe('Android Manager', () => {
   });
 
   test('registry lifecycle: create, list, and delete device profile with isolation', async () => {
-    const createRes = await executeDeviceAction('create', 'test-phone-1', {
-      port: 5590,
-      api: '14',
-      deviceModel: 'Pixel 4',
-    });
-    expect(createRes.ok).toBe(true);
-    expect(createRes.message).toContain('test-phone-1');
-    expect(createRes.message).toContain('emulator_14.0');
-    expect(createRes.data.deviceModel).toBe('Pixel 4');
+    const bin = mkdtempSync(path.join(tmpdir(), 'awrit-registry-bin-'));
+    const dataHome = mkdtempSync(path.join(tmpdir(), 'awrit-registry-data-'));
+    const previousPath = process.env.PATH;
+    const previousDataHome = process.env.XDG_DATA_HOME;
+    writeFileSync(path.join(bin, 'adb'), '#!/bin/sh\nif [ "$1" = devices ]; then printf "List of devices attached\\n"; fi\nexit 0\n', { mode: 0o755 });
+    writeFileSync(path.join(bin, 'podman'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    process.env.PATH = previousPath === undefined ? bin : `${bin}${path.delimiter}${previousPath}`;
+    process.env.XDG_DATA_HOME = dataHome;
+    try {
+      const createRes = await executeDeviceAction('create', 'test-phone-1', {
+        port: 5590,
+        api: '14',
+        deviceModel: 'Pixel 4',
+      });
+      expect(createRes.ok).toBe(true);
+      expect(createRes.message).toContain('test-phone-1');
+      expect(createRes.message).toContain('emulator_14.0');
+      expect(createRes.data.deviceModel).toBe('Pixel 4');
 
-    // Duplicate create rejected
-    const dupRes = await executeDeviceAction('create', 'test-phone-1', { port: 5591 });
-    expect(dupRes.ok).toBe(false);
-    expect(dupRes.message).toContain('already exists');
+      // Duplicate create rejected
+      const dupRes = await executeDeviceAction('create', 'test-phone-1', { port: 5591 });
+      expect(dupRes.ok).toBe(false);
+      expect(dupRes.message).toContain('already exists');
 
-    // Conflicting port rejected
-    const portConflictRes = await executeDeviceAction('create', 'test-phone-conflict', {
-      port: 5590,
-    });
-    expect(portConflictRes.ok).toBe(false);
-    expect(portConflictRes.message).toContain('already assigned');
+      // Conflicting port rejected
+      const portConflictRes = await executeDeviceAction('create', 'test-phone-conflict', {
+        port: 5590,
+      });
+      expect(portConflictRes.ok).toBe(false);
+      expect(portConflictRes.message).toContain('already assigned');
 
-    // Invalid device name rejected
-    const invalidRes = await executeDeviceAction('create', 'invalid name!!');
-    expect(invalidRes.ok).toBe(false);
-    expect(invalidRes.message).toContain('Invalid device name');
+      // Invalid device name rejected
+      const invalidRes = await executeDeviceAction('create', 'invalid name!!');
+      expect(invalidRes.ok).toBe(false);
+      expect(invalidRes.message).toContain('Invalid device name');
 
-    // Serial resolution
-    expect(getAdbSerialForDevice('test-phone-1')).toBe('127.0.0.1:5590');
-    expect(getAdbSerialForDevice('unknown-device')).toBe('unknown-device');
+      // Serial resolution
+      expect(getAdbSerialForDevice('test-phone-1')).toBe('127.0.0.1:5590');
+      expect(getAdbSerialForDevice('unknown-device')).toBe('unknown-device');
 
-    const listRes = await executeDeviceAction('list');
-    expect(listRes.ok).toBe(true);
-    expect(listRes.message).toContain('test-phone-1');
+      const listRes = await executeDeviceAction('list');
+      expect(listRes.ok).toBe(true);
+      expect(listRes.message).toContain('test-phone-1');
 
-    const jsonListRes = await executeDeviceAction('list', undefined, { json: true });
-    expect(jsonListRes.ok).toBe(true);
-    const parsed = JSON.parse(jsonListRes.message);
-    expect(Array.isArray(parsed.managed)).toBe(true);
-    const item = parsed.managed.find((m: any) => m.name === 'test-phone-1');
-    expect(item).toBeDefined();
-    expect(item.status).toBe('stopped');
+      const jsonListRes = await executeDeviceAction('list', undefined, { json: true });
+      expect(jsonListRes.ok).toBe(true);
+      const parsed = JSON.parse(jsonListRes.message);
+      expect(Array.isArray(parsed.managed)).toBe(true);
+      const item = parsed.managed.find((m: any) => m.name === 'test-phone-1');
+      expect(item).toBeDefined();
+      expect(item.status).toBe('stopped');
 
-    const showRes = await executeDeviceAction('show', 'test-phone-1');
-    expect(showRes.ok).toBe(true);
-    expect(showRes.message).toContain('name: test-phone-1');
-    expect(showRes.message).toContain('serial: 127.0.0.1:5590');
-    const showJson = await executeDeviceAction('show', 'test-phone-1', { json: true });
-    expect(JSON.parse(showJson.message).name).toBe('test-phone-1');
-    const showMissing = await executeDeviceAction('show', 'nope');
-    expect(showMissing.ok).toBe(false);
-    expect(showMissing.message).toContain('awrit device list');
-    expect((await executeDeviceAction('show')).message).toContain('Usage');
+      const showRes = await executeDeviceAction('show', 'test-phone-1');
+      expect(showRes.ok).toBe(true);
+      expect(showRes.message).toContain('name: test-phone-1');
+      expect(showRes.message).toContain('serial: 127.0.0.1:5590');
+      const showJson = await executeDeviceAction('show', 'test-phone-1', { json: true });
+      expect(JSON.parse(showJson.message).name).toBe('test-phone-1');
+      const showMissing = await executeDeviceAction('show', 'nope');
+      expect(showMissing.ok).toBe(false);
+      expect(showMissing.message).toContain('awrit device list');
+      expect((await executeDeviceAction('show')).message).toContain('Usage');
 
-    const jsonCreateRes = await executeDeviceAction('create', 'test-phone-json', {
-      json: true,
-      port: 65492,
-    });
-    expect(jsonCreateRes.ok).toBe(true);
-    const parsedCreate = JSON.parse(jsonCreateRes.message);
-    expect(parsedCreate.name).toBe('test-phone-json');
+      const jsonCreateRes = await executeDeviceAction('create', 'test-phone-json', {
+        json: true,
+        port: 65492,
+      });
+      expect(jsonCreateRes.ok).toBe(true);
+      const parsedCreate = JSON.parse(jsonCreateRes.message);
+      expect(parsedCreate.name).toBe('test-phone-json');
 
-    const jsonDelRes = await executeDeviceAction('delete', 'test-phone-json', { json: true, force: true });
-    expect(jsonDelRes.ok).toBe(true);
-    const parsedDel = JSON.parse(jsonDelRes.message);
-    expect(parsedDel.deleted).toBe('test-phone-json');
+      const jsonDelRes = await executeDeviceAction('delete', 'test-phone-json', { json: true, force: true });
+      expect(jsonDelRes.ok).toBe(true);
+      const parsedDel = JSON.parse(jsonDelRes.message);
+      expect(parsedDel.deleted).toBe('test-phone-json');
 
-    const delRes = await executeDeviceAction('delete', 'test-phone-1', { force: true });
-    expect(delRes.ok).toBe(true);
-    expect(delRes.message).toContain('Deleted');
+      const delRes = await executeDeviceAction('delete', 'test-phone-1', { force: true });
+      expect(delRes.ok).toBe(true);
+      expect(delRes.message).toContain('Deleted');
 
-    // JSON error handling tests
-    const jsonStopNoName = await executeDeviceAction('stop', undefined, { json: true });
-    expect(jsonStopNoName.ok).toBe(false);
-    expect(JSON.parse(jsonStopNoName.message).error).toContain('name is required');
+      // JSON error handling tests
+      const jsonStopNoName = await executeDeviceAction('stop', undefined, { json: true });
+      expect(jsonStopNoName.ok).toBe(false);
+      expect(JSON.parse(jsonStopNoName.message).error).toContain('name is required');
 
-    const jsonDelUnknown = await executeDeviceAction('delete', 'unknown', { json: true });
-    expect(jsonDelUnknown.ok).toBe(false);
-    expect(JSON.parse(jsonDelUnknown.message).error).toContain('not found');
+      const jsonDelUnknown = await executeDeviceAction('delete', 'unknown', { json: true });
+      expect(jsonDelUnknown.ok).toBe(false);
+      expect(JSON.parse(jsonDelUnknown.message).error).toContain('not found');
 
-    // Delete unknown returns error cleanly
-    const delUnknown = await executeDeviceAction('delete', 'unknown');
-    expect(delUnknown.ok).toBe(false);
+      // Delete unknown returns error cleanly
+      const delUnknown = await executeDeviceAction('delete', 'unknown');
+      expect(delUnknown.ok).toBe(false);
 
-    // Stop unknown returns error cleanly
-    const stopUnknown = await executeDeviceAction('stop', 'unknown');
-    expect(stopUnknown.ok).toBe(false);
-    expect(stopUnknown.message).toContain('not found');
+      // Stop unknown returns error cleanly
+      const stopUnknown = await executeDeviceAction('stop', 'unknown');
+      expect(stopUnknown.ok).toBe(false);
+      expect(stopUnknown.message).toContain('not found');
 
-    // Missing name returns error cleanly
-    const stopNoName = await executeDeviceAction('stop');
-    expect(stopNoName.ok).toBe(false);
-    expect(stopNoName.message).toContain('name is required');
+      // Missing name returns error cleanly
+      const stopNoName = await executeDeviceAction('stop');
+      expect(stopNoName.ok).toBe(false);
+      expect(stopNoName.message).toContain('name is required');
 
-    const delNoName = await executeDeviceAction('delete');
-    expect(delNoName.ok).toBe(false);
-    expect(delNoName.message).toContain('name is required');
+      const delNoName = await executeDeviceAction('delete');
+      expect(delNoName.ok).toBe(false);
+      expect(delNoName.message).toContain('name is required');
+    } finally {
+      if (previousPath === undefined) delete process.env.PATH;
+      else process.env.PATH = previousPath;
+      if (previousDataHome === undefined) delete process.env.XDG_DATA_HOME;
+      else process.env.XDG_DATA_HOME = previousDataHome;
+      rmSync(bin, { recursive: true, force: true });
+      rmSync(dataHome, { recursive: true, force: true });
+    }
   });
 
   test('delete needs confirmation for a running device or without a terminal', async () => {
