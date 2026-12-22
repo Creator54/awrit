@@ -1,6 +1,50 @@
 import { expect, test } from 'bun:test';
+import { selectPaneWithDiagnostic } from './agentIpc';
 import { createDispatcher } from './tools/dispatch';
 import { createRegistry } from './tools/registry';
+
+test('failed pane selection logs only sanitized bounded identifiers and rethrows unchanged', () => {
+  const panes = Array.from({ length: 10 }, (_, index) => ({
+    id: `${'p'.repeat(70)}${index}/https://secret.example/title`,
+    sourceWindowId: `source ${index} /home/private`,
+  }));
+  const target = {
+    paneId: `${'requested'.repeat(10)}https://private.example/title`,
+    sourceWindowId: 'missing source /private/path',
+  };
+  const logged: unknown[][] = [];
+  expect(() => selectPaneWithDiagnostic(panes, target, (...args) => logged.push(args)))
+    .toThrow('No matching active viewer pane');
+  expect(logged).toHaveLength(1);
+  const payload = JSON.parse(String(logged[0][1]));
+  expect(logged[0][0]).toBe('Viewer target selection failed:');
+  expect(payload.requestedPaneId).toBe('[invalid]');
+  expect(payload.sourceWindowId).toBe('[invalid]');
+  expect(payload.paneIds).toHaveLength(8);
+  expect(payload.sourceIds).toHaveLength(8);
+  expect(payload.paneIds).toEqual(Array(8).fill('[invalid]'));
+  expect(payload.sourceIds).toEqual(Array(8).fill('[invalid]'));
+  expect(payload.paneCount).toBe(10);
+  expect(payload.sourceMatchCount).toBe(0);
+  expect(JSON.stringify(logged)).not.toMatch(/https?:|private|title|home/);
+  expect(() => selectPaneWithDiagnostic([{ id: 'other' }], { paneId: 'x'.repeat(80) }, (...args) => logged.push(args)))
+    .toThrow('No matching active viewer pane');
+  const validPayload = JSON.parse(String(logged[1][1]));
+  expect(validPayload.requestedPaneId).toBe('x'.repeat(64));
+  expect(logged[1][0]).toBe('Viewer target selection failed:');
+});
+
+test('empty and source-mismatched selections fail closed without logging unrelated success', () => {
+  const logged: unknown[][] = [];
+  const pane = { id: 'other-pane', sourceWindowId: 'other-source' };
+  for (const panes of [[], [pane]]) {
+    const error = expect(() => selectPaneWithDiagnostic(panes, { sourceWindowId: 'requested' }, (...args) => logged.push(args)));
+    error.toThrow('No matching active viewer pane');
+  }
+  expect(logged).toHaveLength(2);
+  expect(() => selectPaneWithDiagnostic([pane], { sourceWindowId: 'other-source' }, (...args) => logged.push(args))).not.toThrow();
+  expect(logged).toHaveLength(2);
+});
 
 test('tools:list returns registry metadata', async () => {
   const registry = createRegistry();

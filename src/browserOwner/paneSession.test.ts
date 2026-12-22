@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import type { AdbServerInstance } from '../adb/adbControl';
 import type { TerminalContext } from '../terminal/context';
 import type { WindowView } from '../windows';
@@ -81,6 +81,24 @@ function harness(events: string[], options: { extra?: Record<string, unknown>; d
 function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
+
+test('initial page creation failure is reported before closing the unregistered pane', async () => {
+  const events: string[] = [];
+  const failure = new Error('test window creation failed');
+  const report = spyOn(console, 'error').mockImplementation(() => { events.push('error.report'); });
+  let session: ReturnType<typeof createPaneSession> | undefined;
+  try {
+    const created = harness(events, { createWindow: async () => { throw failure; } });
+    session = created.session;
+    await settle();
+    expect(report).toHaveBeenCalledWith('Initial viewer creation failed:', failure);
+    expect(events).toEqual(['error.report', 'socket.destroy']);
+    expect(created.agentPanes.size).toBe(0);
+  } finally {
+    session?.close();
+    report.mockRestore();
+  }
+});
 
 test('first page calls relayout(true) after becoming active so paints register', async () => {
   const events: string[] = [];

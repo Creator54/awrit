@@ -289,7 +289,10 @@ export function createPaneSession(deps: PaneSessionDeps) {
         ),
       );
     })
-    .catch(() => socket.destroy());
+    .catch((error) => {
+      console.error('Initial viewer creation failed:', error);
+      socket.destroy();
+    });
   function handleMessage(msg: unknown): void {
     if (typeof msg !== 'object' || msg === null || !('type' in msg))
       throw new Error('Invalid control');

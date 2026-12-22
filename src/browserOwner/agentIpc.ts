@@ -21,6 +21,37 @@ export interface AgentPane extends PaneIdentity {
   androidTools?: () => AndroidTools | undefined;
 }
 
+export function selectPaneWithDiagnostic<T extends PaneIdentity>(
+  panes: T[],
+  target: PaneTarget,
+  log: (...args: unknown[]) => void = console.error,
+): T {
+  try {
+    return selectPane(panes, target);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'No matching active viewer pane') {
+      const safeId = (value: string | undefined) =>
+        value === undefined
+          ? undefined
+          : /^[a-zA-Z0-9._:-]+$/.test(value)
+            ? value.slice(0, 64)
+            : '[invalid]';
+      log('Viewer target selection failed:', JSON.stringify({
+        sourceWindowId: safeId(target.sourceWindowId),
+        requestedPaneId: safeId(target.paneId),
+        paneIds: panes.slice(0, 8).map((pane) => safeId(pane.id)),
+        sourceIds: panes.slice(0, 8).map((pane) => safeId(pane.sourceWindowId)),
+        paneCount: panes.length,
+        sourceMatchCount: target.sourceWindowId
+          ? panes.filter((pane) => pane.sourceWindowId === target.sourceWindowId).length
+          : undefined,
+        ownerPid: process.pid,
+      }));
+    }
+    throw error;
+  }
+}
+
 function decodeTarget(value: unknown): PaneTarget {
   if (!value || typeof value !== 'object') throw new Error('Invalid viewer target');
   const target: PaneTarget = {};
@@ -107,11 +138,11 @@ export async function startOwnerAgentIpc(getPanes: () => AgentPane[]): Promise<I
     }
     return target;
   };
-  const choose = async (request: unknown) =>
-    selectPane(
-      getPanes().filter((pane) => !pane.view.destroyed),
-      await resolveTarget(request),
-    );
+  const choose = async (request: unknown) => {
+    const target = await resolveTarget(request);
+    const panes = getPanes().filter((pane) => !pane.view.destroyed);
+    return selectPaneWithDiagnostic(panes, target);
+  };
   // A Viewer that closed can leave its content/WebContents unusable; avoid dereferencing
   // them while a device pane still answers adb.
   const safeWebContents = (pane: AgentPane): WebContents | undefined => {
