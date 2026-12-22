@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.6.0](https://github.com/Creator54/awrit/compare/v2.5.0...v2.6.0) (2026-12-20)
+
+
+### Features
+
+* **context:** tell agents to use awrit, not adb, for device screenshots and input ([29fe8a5](https://github.com/Creator54/awrit/commit/29fe8a54370dc12607c0d2fa6f1901d1706f4681))
+
+
+### Fixes
+
+* **adb:** trim podman warnings from device list error ([af66c9b](https://github.com/Creator54/awrit/commit/af66c9b58b5ea0e8584eda27836ac146c1e8e195))
+* **capture:** use currentSourceWindowId for TUIOS pane scoping ([de5e995](https://github.com/Creator54/awrit/commit/de5e99573c0b4404ec41a59394f8b5681896ab3d))
+* **tuios:** propagate TUIOS_PANE_ID as sourceWindowId for status, show, and tool calls ([1b2bfc5](https://github.com/Creator54/awrit/commit/1b2bfc573093322cde9799ff06dabf218c8ab5a2))
+
 ## [2.5.0](https://github.com/Creator54/awrit/compare/v2.4.0...v2.5.0) (2026-12-19)
 
 
