@@ -500,7 +500,10 @@ export async function createWindowWithToolbar(
       // This entirely prevents the native scrollbars from flashing and guarantees websites cannot override them.
       content.webContents.insertCSS(
         `
-      * { scrollbar-width: thin !important; scrollbar-color: transparent transparent !important; }
+      @supports not selector(::-webkit-scrollbar) {
+        * { scrollbar-width: thin !important; scrollbar-color: transparent transparent !important; }
+        html.awrit-scrolling * { scrollbar-color: rgba(128,128,128,.40) transparent !important; }
+      }
       html { scrollbar-width: none !important; }
       body { scrollbar-width: none !important; }
       ::-webkit-scrollbar { width: 4px !important; height: 4px !important; }
@@ -509,7 +512,6 @@ export async function createWindowWithToolbar(
       ::-webkit-scrollbar-thumb { background-color: transparent !important; border-radius: 2px !important; }
       ::-webkit-scrollbar-button { display: none !important; }
       ::-webkit-scrollbar-corner { background: transparent !important; }
-      html.awrit-scrolling * { scrollbar-color: rgba(128,128,128,.40) transparent !important; }
       html.awrit-scrolling *::-webkit-scrollbar-thumb { background-color: rgba(128,128,128,.40) !important; }
     `,
         { cssOrigin: 'user' },
@@ -580,12 +582,13 @@ export async function createWindowWithToolbar(
             scrollbar.style.opacity = '0';
           }
         }
-        window.addEventListener('scroll', function () {
+        window.addEventListener('scroll', function (e) {
+          var isRoot = e.target === document || e.target === document.documentElement || e.target === document.body;
           if (!scrolling) {
             scrolling = true;
             document.documentElement.classList.add('awrit-scrolling');
           }
-          if (!rafPending) {
+          if (isRoot && !rafPending) {
             rafPending = true;
             requestAnimationFrame(updateScrollbar);
           }
@@ -1368,7 +1371,12 @@ export async function createWindowWithToolbar(
           `[Error] Page load failed: ${errorDescription} (${errorCode}) for ${validatedURL}`,
         );
         const failedUrl = getAddress(validatedURL);
-        const html = generateErrorPage({ errorCode, errorDescription, failedUrl });
+        const html = generateErrorPage({
+          errorCode,
+          errorDescription,
+          failedUrl,
+          scheme: terminal?.identity.terminalScheme,
+        });
         showRecoveryPage(html, failedUrl);
       },
     );
@@ -1381,6 +1389,7 @@ export async function createWindowWithToolbar(
         reason: details.reason,
         exitCode: details.exitCode,
         failedUrl,
+        scheme: terminal?.identity.terminalScheme,
       });
       showRecoveryPage(html, failedUrl);
     });

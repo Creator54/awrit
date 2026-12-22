@@ -48,7 +48,7 @@ describe('built-in recovery pages', () => {
     for (const html of pages) {
       expect(html).toContain(`var url = ${JSON.stringify(failedUrl)}`);
       expect(html).toContain('window.awrit.goBack()');
-      expect(html).toContain('window.awrit.openExternal(url)');
+      expect(html).not.toContain('awrit-external');
       expect(html).toContain('location.href = url');
       expect(html).not.toContain('location.reload()');
       expect(html).not.toContain('window.awrit.ipc');
@@ -83,4 +83,12 @@ describe('built-in recovery pages', () => {
       expect(html).toContain('else location.href = url;');
     }
   });
+});
+
+test('error page light styles follow the terminal scheme, not the Electron theme', () => {
+  const page = (scheme?: 'light' | 'dark') =>
+    generateErrorPage({ errorCode: -6, errorDescription: 'x', failedUrl: 'file:///x', scheme });
+  expect(page('light')).toContain('@media all {');
+  expect(page('dark')).toContain('@media not all {');
+  expect(page()).toContain('@media not all {');
 });

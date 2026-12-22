@@ -7,6 +7,7 @@ interface ErrorPageOptions {
   errorCode: number;
   errorDescription: string;
   failedUrl: string;
+  scheme?: 'light' | 'dark';
 }
 
 const escapeHtml = (value: string): string =>
@@ -126,25 +127,28 @@ export function generateErrorPage({
   errorCode,
   errorDescription,
   failedUrl,
+  scheme,
 }: ErrorPageOptions): string {
   const info = ERROR_MESSAGES[errorCode] || {
     title: 'Page could not load',
     message: 'Try again in a moment.',
   };
 
-  return recoveryPage(info.title, info.message, failedUrl, `${errorDescription} (${errorCode})`);
+  return recoveryPage(info.title, info.message, failedUrl, `${errorDescription} (${errorCode})`, scheme);
 }
 
 export function generateCrashPage(details: {
   reason: string;
   exitCode: number;
   failedUrl: string;
+  scheme?: 'light' | 'dark';
 }): string {
   return recoveryPage(
     'Page crashed',
     'Reload to continue.',
     details.failedUrl,
     `${details.reason} (exit ${details.exitCode})`,
+    details.scheme,
   );
 }
 
@@ -153,8 +157,8 @@ function recoveryPage(
   message: string,
   failedUrl: string,
   diagnostics: string,
+  scheme: 'light' | 'dark' = 'dark',
 ): string {
-  const canOpenExternal = /^https?:\/\//i.test(failedUrl);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -163,25 +167,34 @@ function recoveryPage(
   <title>${escapeHtml(title)}</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; background: #1c1b22; color: #fbfbfe;
+    body { margin: 0; background: #0e0e0e; color: #eaeaea;
       font: 15px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       min-height: 100vh; display: grid; place-items: center; padding: 24px; }
     main { width: min(100%, 480px); padding: 24px 0; }
-    .icon { width: 28px; height: 28px; color: #adadb8; margin-bottom: 16px; }
+    .icon { width: 28px; height: 28px; color: #858585; margin-bottom: 16px; }
     h1 { font-size: 24px; line-height: 1.3; font-weight: 600; margin: 0 0 12px; }
-    p { color: #adadb8; margin: 0 0 20px; }
+    p { color: #858585; margin: 0 0 20px; }
     .url { overflow-wrap: anywhere; font-size: 13px; margin: 8px 0; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; }
     button { font: inherit; font-size: 13px; min-height: 36px; padding: 6px 12px;
-      border: 1px solid #646371; border-radius: 8px; background: transparent;
-      color: #fbfbfe; cursor: pointer; }
-    button:hover { background: #2b2a33; }
-    .primary { color: #1c1b22; background: #fbfbfe; border-color: #fbfbfe; }
-    .primary:hover { background: #dcdce5; border-color: #dcdce5; }
+      border: 1px solid #767676; border-radius: 8px; background: transparent;
+      color: #eaeaea; cursor: pointer; }
+    button:hover { background: #1e1e1e; }
+    .primary { color: #0e0e0e; background: #eaeaea; border-color: #eaeaea; }
+    .primary:hover { background: #cfcfcf; border-color: #cfcfcf; }
     button:focus-visible, summary:focus-visible { outline: 2px solid #9bc1ff; outline-offset: 2px; }
-    details { margin-top: 28px; color: #adadb8; font-size: 13px; overflow-wrap: anywhere; }
+    details { margin-top: 28px; color: #858585; font-size: 13px; overflow-wrap: anywhere; }
     summary { cursor: pointer; width: fit-content; }
     code { display: block; margin-top: 12px; white-space: pre-wrap; }
+    @media ${scheme === 'light' ? 'all' : 'not all'} {
+      body { background: #f8f8f7; color: #141414; }
+      .icon, p, details { color: #666666; }
+      button { color: #141414; }
+      button:hover { background: #ededec; }
+      .primary { color: #fff; background: #141414; border-color: #141414; }
+      .primary:hover { background: #333; border-color: #333; }
+      button:focus-visible, summary:focus-visible { outline-color: #245fd1; }
+    }
     @media (max-height: 200px) {
       body { padding: 8px 12px; }
       main { padding: 0; }
@@ -201,8 +214,7 @@ function recoveryPage(
     <p>${escapeHtml(message)}</p>
     <div class="actions">
       <button class="primary" id="awrit-retry">Retry</button>
-      <button id="awrit-back">Go Back</button>
-      ${canOpenExternal ? '<button id="awrit-external">Open in Browser</button>' : ''}
+      <button id="awrit-back">Go back</button>
     </div>
     <details><summary>Details</summary>
       ${failedUrl.startsWith('data:') ? '' : `<p class="url">${escapeHtml(failedUrl)}</p>`}
@@ -216,12 +228,8 @@ function recoveryPage(
         if (window.awrit && window.awrit.goBack) window.awrit.goBack();
       }
       var back = document.getElementById('awrit-back');
-      var ext = document.getElementById('awrit-external');
       var retryButton = document.getElementById('awrit-retry');
       back.onclick = goBack;
-      if (ext) ext.onclick = function () {
-        if (window.awrit && window.awrit.openExternal) window.awrit.openExternal(url);
-      };
       retryButton.onclick = function () {
         if (window.awrit && window.awrit.retry) window.awrit.retry();
         else location.href = url;

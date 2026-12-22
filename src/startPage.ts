@@ -67,14 +67,14 @@ export function renderStartPageHtml(
   const muted = isLight ? '#666666' : '#858585';
   const surface = isLight ? '#ffffff' : '#171717';
   const border = isLight ? '#dedede' : '#2a2a2a';
-  const borderFocus = isLight ? '#999999' : '#525252';
+  const borderFocus = '#767676';
   const pillActiveBg = isLight ? '#141414' : '#eaeaea';
   const pillActiveFg = isLight ? '#ffffff' : '#0e0e0e';
   const kbdBg = isLight ? '#ededec' : '#1e1e1e';
 
   const enginesJson = JSON.stringify(engines).replaceAll('<', '\\u003c');
   const defaultIdJson = JSON.stringify(defaultEngine.id).replaceAll('<', '\\u003c');
-  const defaultPlaceholder = escapeHtml(`Search ${defaultEngine.label} or enter URL`);
+  const defaultPlaceholder = escapeHtml(`Search ${defaultEngine.label} or enter address`);
 
   return `<!doctype html>
 <html lang="en">
@@ -89,6 +89,7 @@ export function renderStartPageHtml(
   .bar{position:relative;display:flex;align-items:center}
   .bar svg{position:absolute;left:15px;width:16px;height:16px;color:${muted};pointer-events:none}
   .bar input{width:100%;padding:14px 44px 14px 42px;border-radius:10px;border:1px solid ${border};background:${surface};color:${fg};font:inherit;outline:none;transition:border-color 120ms ease}
+  .bar input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
   .bar input::placeholder{color:${muted}}
   .bar input:focus{border-color:${borderFocus}}
   .bar kbd{position:absolute;right:12px;padding:2px 6px;border-radius:5px;border:1px solid ${border};background:${kbdBg};color:${muted};font:500 11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;pointer-events:none}
@@ -96,8 +97,6 @@ export function renderStartPageHtml(
   .engines button{appearance:none;border:1px solid ${border};background:transparent;color:${muted};padding:5px 11px;border-radius:999px;font:500 12px/1.2 ui-sans-serif,system-ui,-apple-system,sans-serif;cursor:pointer;transition:background 100ms ease,color 100ms ease,border-color 100ms ease}
   .engines button:hover{color:${fg};border-color:${borderFocus}}
   .engines button[aria-pressed="true"]{background:${pillActiveBg};color:${pillActiveFg};border-color:${pillActiveBg}}
-  .hint{position:fixed;bottom:18px;left:0;right:0;text-align:center;font-size:11.5px;color:${muted};user-select:none}
-  .hint kbd{padding:1px 5px;border-radius:4px;border:1px solid ${border};background:${kbdBg};font:500 10.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:${muted}}
 </style>
 </head>
 <body>
@@ -108,15 +107,12 @@ export function renderStartPageHtml(
         <circle cx="11" cy="11" r="7"></circle>
         <path d="m20 20-3.5-3.5"></path>
       </svg>
-      <input id="q" type="search" autofocus placeholder="${defaultPlaceholder}" aria-label="Search or enter URL">
+      <input id="q" type="search" autofocus placeholder="${defaultPlaceholder}" aria-label="Search or enter address">
       <kbd>↵</kbd>
     </form>
     <div class="engines" id="engines" role="group" aria-label="Search engine"></div>
   </div>
 </main>
-<div class="hint">
-  <kbd>Enter</kbd> open &nbsp;·&nbsp; <kbd>Tab</kbd> engine &nbsp;·&nbsp; <kbd>Ctrl</kbd>+<kbd>L</kbd> url bar
-</div>
 <script>
 const ENGINES=${enginesJson};
 const DEFAULT_ID=${defaultIdJson};
@@ -139,7 +135,7 @@ function apply(next,persist,notify){
   active=next;
   if(persist)writeSaved(next.id);
   if(notify)window.postMessage({type:'awrit:set-search-engine',id:next.id},'*');
-  q.placeholder='Search '+next.label+' or enter URL';
+  q.placeholder='Search '+next.label+' or enter address';
   for(const btn of box.children){
     btn.setAttribute('aria-pressed',btn.dataset.id===next.id?'true':'false');
   }
@@ -161,6 +157,21 @@ requestAnimationFrame(focusInput);
 window.addEventListener('focus',focusInput);
 window.addEventListener('pageshow',focusInput);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)focusInput();});
+
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Tab'||e.ctrlKey||e.altKey||e.metaKey)return;
+  const controls=[q,...box.querySelectorAll('button')];
+  const i=controls.indexOf(document.activeElement);
+  if(i<0){
+    e.preventDefault();
+    controls[e.shiftKey?controls.length-1:0].focus();
+    return;
+  }
+  if((e.shiftKey&&i===0)||(!e.shiftKey&&i===controls.length-1)){
+    e.preventDefault();
+    controls[e.shiftKey?controls.length-1:0].focus();
+  }
+});
 
 box.addEventListener('keydown',e=>{
   if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;

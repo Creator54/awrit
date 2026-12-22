@@ -43,7 +43,7 @@ describe('startPage', () => {
       'dark',
     );
     expect(html).toContain('background:#1e1e2e');
-    expect(html).toContain('Search example.com or enter URL');
+    expect(html).toContain('Search example.com or enter address');
     expect(html).toContain('DuckDuckGo');
     expect(html).toContain('localStorage');
     expect(html).not.toContain('</script>&');
@@ -65,7 +65,7 @@ describe('startPage', () => {
       expect(statSync(file).mtimeMs).toBe(mtime1);
       writeStartPageFile(dir, 'https://duckduckgo.com/?q=%s', '#101010', 'dark');
       const html = readFileSync(file, 'utf8');
-      expect(html).toContain('Search DuckDuckGo or enter URL');
+      expect(html).toContain('Search DuckDuckGo or enter address');
       expect(html).toContain('window.__awritSetEngine=');
       const match = html.match(/f\.addEventListener\('submit',e=>\{([\s\S]*?)\}\);/);
       if (!match) throw new Error('start page submit handler missing');
@@ -91,6 +91,34 @@ describe('startPage', () => {
       expect(submit('MAILTO:a@b.com')).toBe('MAILTO:a@b.com');
       expect(html).toContain('apply(e,true,true)');
       expect(html).toContain('window.__awritSetEngine=function(id){apply(findEngine(id),true,false);};');
+      const tabHandler = html.match(/document\.addEventListener\('keydown',e=>\{([\s\S]*?)\n\}\);/);
+      if (!tabHandler) throw new Error('start page Tab handler missing');
+      const input = { focus: () => { document.activeElement = input; } };
+      const buttons = Array.from({ length: 5 }, (_, index) => ({
+        focus: () => { document.activeElement = buttons[index]; },
+      }));
+      const box = { querySelectorAll: () => buttons };
+      const document = { activeElement: input };
+      const handler = new Function('e', 'document', 'q', 'box', tabHandler[1]);
+      const dispatch = (target: object, options: Record<string, boolean> = {}) => {
+        document.activeElement = target;
+        let prevented = false;
+        handler({ key: 'Tab', shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, ...options,
+          preventDefault: () => { prevented = true; } }, document, input, box);
+        return { active: document.activeElement, prevented };
+      };
+      expect(dispatch(input)).toEqual({ active: input, prevented: false });
+      expect(dispatch(buttons[0], { shiftKey: true })).toEqual({ active: buttons[0], prevented: false });
+      expect(dispatch({})).toEqual({ active: input, prevented: true });
+      expect(dispatch({}, { shiftKey: true })).toEqual({ active: buttons[4], prevented: true });
+      expect(dispatch(buttons[4])).toEqual({ active: input, prevented: true });
+      expect(dispatch(input, { shiftKey: true })).toEqual({ active: buttons[4], prevented: true });
+      expect(dispatch(buttons[0]).prevented).toBe(false);
+      expect(dispatch(buttons[4]).prevented).toBe(true);
+      expect(dispatch({}, { shiftKey: true }).prevented).toBe(true);
+      expect(dispatch({}, { shiftKey: true, ctrlKey: true })).toEqual({ active: {}, prevented: false });
+      expect(dispatch({}, { altKey: true })).toEqual({ active: {}, prevented: false });
+      expect(dispatch({}, { metaKey: true })).toEqual({ active: {}, prevented: false });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
