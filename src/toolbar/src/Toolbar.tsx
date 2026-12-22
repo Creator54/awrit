@@ -437,8 +437,9 @@ export function Toolbar() {
   window.ipc.onLoadingUrl((lUrl) => setLoadingUrl(lUrl));
   window.ipc.onLoadingStopped(() => setLoadingProgress(0));
 
-  createEffect(() => window.ipc.setSiteInfoOpen(siteInfoOpen()));
-  window.ipc.onCloseSiteInfo(() => { setSiteInfoOpen(false); if (omniboxVisible()) inputRef?.focus(); });
+  // "Site info open" also covers History, Downloads and Settings: Escape backs out of them first.
+  createEffect(() => window.ipc.setSiteInfoOpen(siteInfoOpen() || (omniboxVisible() && paletteView() !== 'tabs')));
+  window.ipc.onCloseSiteInfo(() => { if (siteInfoOpen()) setSiteInfoOpen(false); else switchPaletteView('tabs'); if (omniboxVisible()) inputRef?.focus(); });
   let urlFocusTimer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(urlFocusTimer));
   window.ipc.onSetUrlBarVisible((visible: boolean) => {
@@ -1377,15 +1378,17 @@ export function Toolbar() {
                   )}
                 </For>
               </div>
-              <button
-                type="button"
-                class="palette-tab-btn palette-tab-action"
-                title={`Reopen closed tab (${reopenShortcutLabel()})`}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => runPaletteCommand('reopen')}
-              >
-                {reopenStatus() || 'Reopen'}
-              </button>
+              <Show when={!siteInfoOpen() && paletteView() === 'tabs'}>
+                <button
+                  type="button"
+                  class="palette-tab-btn palette-tab-action"
+                  title={`Reopen closed tab (${reopenShortcutLabel()})`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => runPaletteCommand('reopen')}
+                >
+                  {reopenStatus() || 'Reopen'}
+                </button>
+              </Show>
             </div>
 
             <Show when={siteInfoOpen() || paletteView() !== 'tabs' || getSuggestions().length > 0}>
@@ -1712,37 +1715,37 @@ export function Toolbar() {
                   e.stopPropagation();
                 }}
               >
-                <div class="settings-row">
+                <div class="settings-row half">
                   <span class="settings-label">Search engine</span>
-                  <div class="site-info-choice" role="group" aria-label="Search engine">
-                    <For each={SEARCH_ENGINES}>
-                      {(engine) => {
-                        const isSelected = () =>
-                          (settings()?.searchEngine ??
-                            (() => {
-                              try {
-                                return localStorage.getItem(SEARCH_ENGINE_STORAGE_KEY);
-                              } catch {
-                                return null;
-                              }
-                            })() ??
-                            SEARCH_ENGINES[0].id) === engine.id;
-                        return (
-                          <button
-                            type="button"
-                            aria-pressed={isSelected()}
-                            classList={{ active: isSelected() }}
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => updateSetting({ searchEngine: engine.id })}
-                          >
-                            {engine.label}
-                          </button>
-                        );
-                      }}
-                    </For>
+                  <div class="settings-controls">
+                    <select
+                      class="settings-select"
+                      aria-label="Search engine"
+                      value={
+                        settings()?.searchEngine ??
+                        (() => {
+                          try {
+                            return localStorage.getItem(SEARCH_ENGINE_STORAGE_KEY);
+                          } catch {
+                            return null;
+                          }
+                        })() ??
+                        SEARCH_ENGINES[0].id
+                      }
+                      onChange={(e) =>
+                        updateSetting({
+                          searchEngine: e.currentTarget.value as (typeof SEARCH_ENGINES)[number]['id'],
+                        })
+                      }
+                      onKeyDown={(e) => e.key !== 'Tab' && e.stopPropagation()}
+                    >
+                      <For each={SEARCH_ENGINES}>
+                        {(engine) => <option value={engine.id}>{engine.label}</option>}
+                      </For>
+                    </select>
                   </div>
                 </div>
-                <div class="settings-row">
+                <div class="settings-row half">
                   <span class="settings-label">Homepage</span>
                   <div class="settings-controls expand justify-end">
                     <input
@@ -1782,10 +1785,9 @@ export function Toolbar() {
                   </div>
                 </div>
                 <div class="settings-divider" />
-                <h3 class="settings-heading">Shortcuts</h3>
                 <div class="settings-row">
                   <span class="settings-label">Modifier key</span>
-                  <div class="site-info-choice" role="group" aria-label="Shortcut modifier">
+                  <div class="site-info-choice" role="group" aria-label="Modifier key">
                     <For each={(['alt', 'ctrl', 'super'] as const)}>
                       {(mod) => (
                         <button
@@ -1801,11 +1803,9 @@ export function Toolbar() {
                     </For>
                   </div>
                 </div>
-                <div class="settings-row">
-                  <span class="settings-label">Special keys</span>
-                  <div class="settings-controls shortcuts">
-                    <label class="settings-keycap">
-                      <span>Feedback</span>
+                <div class="settings-row half">
+                  <span class="settings-label">Feedback key</span>
+                  <div class="settings-controls">
                       <input
                         type="text"
                         readOnly
@@ -1827,9 +1827,11 @@ export function Toolbar() {
                           )
                         }
                       />
-                    </label>
-                    <label class="settings-keycap">
-                      <span>Leader</span>
+                  </div>
+                </div>
+                <div class="settings-row half">
+                  <span class="settings-label">Leader key</span>
+                  <div class="settings-controls">
                       <input
                         type="text"
                         readOnly
@@ -1837,7 +1839,7 @@ export function Toolbar() {
                         aria-label="Leader key"
                         title={
                           leaderNeedsModifier()
-                            ? 'Android view needs a modifier or F-key for Leader.'
+                            ? 'Android view needs a modifier or F-key as the leader key.'
                             : 'Click and press a key'
                         }
                         placeholder="Press key"
@@ -1855,11 +1857,10 @@ export function Toolbar() {
                           )
                         }
                       />
-                    </label>
                   </div>
                 </div>
-                <div class="settings-row">
-                  <span class="settings-label">Android, after Leader</span>
+                <details class="settings-details">
+                  <summary>Android keys (after leader key)</summary>
                   <div class="settings-controls android">
                     <For each={ANDROID_FIELDS}>
                       {({ key, label }) => (
@@ -1905,7 +1906,7 @@ export function Toolbar() {
                       )}
                     </For>
                   </div>
-                </div>
+                </details>
                 <div class="settings-row">
                   <span class="settings-label">Change a shortcut</span>
                   <div class="settings-controls">
@@ -2206,7 +2207,7 @@ export function Toolbar() {
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => {
               if (e.key !== 'Tab') return;
-              const controls = [...e.currentTarget.querySelectorAll<HTMLElement>('input, button, summary, [tabindex="0"]')].filter(el => el.getClientRects().length > 0);
+              const controls = [...e.currentTarget.querySelectorAll<HTMLElement>('input, select, button, summary, [tabindex="0"]')].filter(el => el.checkVisibility());
               if (!controls.length) return;
               const index = controls.indexOf(document.activeElement as HTMLElement);
               if ((e.shiftKey && index <= 0) || (!e.shiftKey && index === controls.length - 1)) {

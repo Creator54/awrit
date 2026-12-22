@@ -363,7 +363,7 @@ export async function setupAll(o: SetupFlowOptions): Promise<SetupFlowReceipt> {
     };
 
     let pickedMod: string | null = null;
-    pickedMod = await selectOneHelper('Shortcut modifier key:', modifierItems, savedModifier);
+    pickedMod = await selectOneHelper('Modifier key:', modifierItems, savedModifier);
     if (!pickedMod) {
       return {
         dryRun: o.dryRun,
@@ -446,7 +446,7 @@ export async function setupAll(o: SetupFlowOptions): Promise<SetupFlowReceipt> {
             label: g.name,
             description: `${g.items.length} action${g.items.length === 1 ? '' : 's'}`,
           })),
-          { id: 'android', label: 'Android', description: 'Android leader and navigation keys, feedback key' },
+          { id: 'android', label: 'Android', description: 'Feedback key, leader key and Android keys' },
         ];
 
         const pickedCat = await selectOneHelper('Shortcuts', categoryItems, 'done');
@@ -459,8 +459,8 @@ export async function setupAll(o: SetupFlowOptions): Promise<SetupFlowReceipt> {
           while (true) {
             const androidActionItems: import('./prompt').PromptItem[] = [
               { id: 'done', label: 'Done', description: 'Back to categories' },
-              { id: 'feedback', label: `Design feedback — ${shortcutKeyText(designKey)}`, description: 'Feedback key' },
-              { id: 'leader', label: `Android leader key — ${shortcutKeyText(leaderKey)}`, description: 'Prefix for Android shortcuts' },
+              { id: 'feedback', label: `Feedback key — ${shortcutKeyText(designKey)}`, description: 'Opens design feedback' },
+              { id: 'leader', label: `Leader key — ${shortcutKeyText(leaderKey)}`, description: 'Prefix for Android shortcuts' },
               ...ANDROID_ACTIONS.map((action) => ({
                 id: `android:${action}`,
                 label: `Android ${ANDROID_ACTION_LABELS[action]} — ${shortcutKeyText(leaderKey)} ${androidKeys[action]}`,
@@ -496,7 +496,7 @@ export async function setupAll(o: SetupFlowOptions): Promise<SetupFlowReceipt> {
                 const action = pickedAndroid.slice('android:'.length) as (typeof ANDROID_ACTIONS)[number];
                 const chosen = { ...androidKeys };
                 chosen[action] = await askDesignKey({
-                  purpose: `Android ${ANDROID_ACTION_LABELS[action]} key after leader`,
+                  purpose: `Android ${ANDROID_ACTION_LABELS[action]} key after the leader key`,
                   allowSingleKey: true,
                   avoid: [
                     leaderKey,
@@ -598,7 +598,7 @@ export async function setupAll(o: SetupFlowOptions): Promise<SetupFlowReceipt> {
       if (cancelled) return { dryRun: o.dryRun, uninstall: o.uninstall, selected: [], unavailable, results: {} };
       const changes = Object.entries(bindingRemaps).filter(([key, value]) => savedRemaps[key] !== value);
       say(`Shortcut changes: ${changes.length ? changes.map(([key, value]) => `${shortcutKeyText(key)} → ${shortcutKeyText(value)}`).join(', ') : 'no new browser remaps'}`);
-      say(`Feedback: ${shortcutKeyText(designKey)}; Android leader: ${shortcutKeyText(leaderKey)}; ${ANDROID_ACTIONS.map(action => `${ANDROID_ACTION_LABELS[action]}: ${shortcutKeyText(androidKeys[action])}`).join(', ')}`);
+      say(`Feedback key: ${shortcutKeyText(designKey)}; Leader key: ${shortcutKeyText(leaderKey)}; ${ANDROID_ACTIONS.map(action => `${ANDROID_ACTION_LABELS[action]}: ${shortcutKeyText(androidKeys[action])}`).join(', ')}`);
     }
 
     const reviewChoice = await selectOneHelper(
