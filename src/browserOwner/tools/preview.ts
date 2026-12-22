@@ -53,29 +53,8 @@ const SHADOW_CSS = `
 .chip { position: absolute; padding: 3px 8px; border-radius: 6px; background: #111827; color: #f9fafb;
   font: 11px/1.4 -apple-system, system-ui, sans-serif; white-space: nowrap; max-width: 280px;
   overflow: hidden; text-overflow: ellipsis; box-shadow: 0 0 0 1px rgba(96, 165, 250, .5), 0 2px 8px rgba(0, 0, 0, .25); }
-.edge { position: fixed; inset: 0; opacity: 0; transition: opacity .8s ease;
-  animation: awrit-edge-breathe 2.6s ease-in-out infinite alternate; }
-@keyframes awrit-edge-breathe {
-  from {
-    box-shadow: inset 0 0 0 2px rgba(96, 165, 250, .6), inset 0 0 16px rgba(59, 130, 246, .3), inset 0 0 40px rgba(59, 130, 246, .1);
-  }
-  to {
-    box-shadow: inset 0 0 0 2px rgba(147, 197, 253, .9), inset 0 0 22px rgba(59, 130, 246, .4), inset 0 0 52px rgba(59, 130, 246, .15);
-  }
-}
-/* Device frame: the glow sits mostly inside the screen, so a frame touching the pane edge
-   cannot clip it; the outer glow spills into the dark bars where there is room. */
-.edge.framed { border-radius: 4px; animation-name: awrit-frame-breathe; }
-@keyframes awrit-frame-breathe {
-  from {
-    box-shadow: inset 0 0 28px 4px rgba(59, 130, 246, .55), inset 0 0 70px rgba(96, 165, 250, .25),
-      0 0 28px 6px rgba(59, 130, 246, .45);
-  }
-  to {
-    box-shadow: inset 0 0 40px 8px rgba(59, 130, 246, .7), inset 0 0 100px rgba(96, 165, 250, .35),
-      0 0 44px 12px rgba(59, 130, 246, .6);
-  }
-}
+.edge { position: fixed; inset: 0; opacity: 0; box-shadow: inset 0 0 0 1px rgba(96, 165, 250, .6); }
+.edge.framed { border-radius: 4px; }
 .urlpill { position: fixed; left: 16px; top: 10px; max-width: 70vw; overflow: hidden; text-overflow: ellipsis;
   padding: 5px 12px; border-radius: 999px; background: #111827; color: #f9fafb; white-space: nowrap;
   font: 12px/1.4 -apple-system, system-ui, sans-serif; box-shadow: 0 0 0 2px rgba(37, 99, 235, .6);
@@ -83,6 +62,7 @@ const SHADOW_CSS = `
 .area { position: fixed; box-sizing: border-box; border: 2px solid rgba(37, 99, 235, .9);
   border-radius: 8px; background: rgba(37, 99, 235, .12); opacity: 1; transition: opacity .35s ease;
   box-shadow: 0 0 30px rgba(59, 130, 246, .6), inset 0 0 22px rgba(59, 130, 246, .25); }
+.area.observation { border: 0; background: transparent; box-shadow: none; animation: none; }
 @keyframes awrit-press { 40% { transform: scale(.82); } }
 .burst { position: fixed; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
   border: 2px solid rgba(59, 130, 246, .95); pointer-events: none; animation: awrit-burst .5s ease-out forwards; }
@@ -96,15 +76,13 @@ const SHADOW_CSS = `
   border-radius: 50%; border: 1.5px solid rgba(96, 165, 250, .6); opacity: 0; }
 .cursor > .ripple:nth-child(3) { animation-delay: .6s; }
 .cursor > .ripple:nth-child(4) { animation-delay: 1.2s; }
-.area { animation: awrit-breathe 2.4s ease-in-out infinite alternate; }
+.area.scoped { animation: awrit-breathe 2.4s ease-in-out infinite alternate; }
 @keyframes awrit-ripple { 0% { transform: scale(1); opacity: .6; } 100% { transform: scale(5); opacity: 0; } }
 @keyframes awrit-breathe {
   from { box-shadow: 0 0 20px rgba(59, 130, 246, .5), 0 0 48px rgba(99, 102, 241, .22), inset 0 0 14px rgba(59, 130, 246, .2); }
   to { box-shadow: 0 0 34px rgba(129, 140, 248, .75), 0 0 72px rgba(99, 102, 241, .35), inset 0 0 24px rgba(59, 130, 246, .32); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .edge { animation: none; box-shadow: inset 0 0 0 2px rgba(37, 99, 235, .3); }
-  .edge.framed { box-shadow: inset 0 0 32px 6px rgba(59, 130, 246, .6); }
   .cursor.pressed svg { animation: none; }
   .burst, .chip.pop, .halo { animation: none; }
   .urlpill { transition: opacity .2s ease; transform: none !important; }
@@ -268,10 +246,10 @@ function areaCode(area: PreviewArea, label: string, chipAt: Point): string {
   if (!block) {
     block = document.createElement('div');
     block.id = 'area';
-    block.className = 'area';
     block.innerHTML = '<span class="chip"></span>';
     root.append(block);
   }
+  block.className = 'area ${area === 'viewport' ? 'observation' : 'scoped'}';
   // The chip sits by the cursor, which stays where the agent last acted.
   block.querySelector('.chip').style.cssText = 'left:' + Math.max(8, Math.min(${chipAt.x} - area.x + 14, area.width - 160)) + 'px;top:' + Math.max(8, Math.min(${chipAt.y} - area.y + 14, area.height - 32)) + 'px;';
   block.querySelector('.chip').textContent = ${JSON.stringify(label)};
@@ -289,9 +267,9 @@ function areaCode(area: PreviewArea, label: string, chipAt: Point): string {
 }
 
 /**
- * Marks the pane as agent-controlled: the edge glows and breathes until the agent has been
- * quiet for a while. Every tool call refreshes it, so presence means "the agent worked here
- * recently", which is the honest signal - there is no live connection between calls.
+ * Marks the pane as agent-controlled with a static edge until the agent has been quiet for a
+ * while. Every tool call refreshes it, so presence means "the agent worked here recently",
+ * which is the honest signal - there is no live connection between calls.
  */
 export function markAgentActivity(wc: WebContents, agent?: string, drawCursor = true): void {
   const before = leases.get(wc);
@@ -315,7 +293,7 @@ export function markAgentActivity(wc: WebContents, agent?: string, drawCursor = 
     edge.className = 'edge';
     root.append(edge);
   }
-  // A device viewer glows around the phone frame, not the letterbox bars around it.
+  // A device viewer frames the screen, not the letterbox bars around it.
   const fit = () => {
     const s = document.getElementById('screen');
     const sw = s && (s.naturalWidth || s.width);
@@ -353,6 +331,8 @@ export function announceDeparture(wc: WebContents): void {
   leases.delete(wc);
   try {
     wc.executeJavaScript(`(() => {${hostSetup()}
+  const edge = root.getElementById('edge');
+  if (edge) edge.style.opacity = '0';
   const cursor = root.getElementById('cursor');
   if (!cursor) return;
   cursor.querySelector('.chip').textContent = ${JSON.stringify(`${lease.agent} left`)};

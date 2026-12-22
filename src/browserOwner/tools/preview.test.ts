@@ -104,6 +104,8 @@ test('the area block is fire-and-forget', async () => {
 
   await showAreaPreview(wc, { x: 4, y: 5, width: 6, height: 7 }, 'typing');
   expect(sansEdge(scripts)[1]).toContain('{"x":4,"y":5,"width":6,"height":7}');
+  expect(sansEdge(scripts)[1]).toContain("block.className = 'area scoped'");
+  expect(sansEdge(scripts)[1].indexOf('root.append(block)')).toBeLessThan(sansEdge(scripts)[1].indexOf("block.className = 'area scoped'"));
 });
 
 test('captures hide the cursor and show it again where the agent left it', async () => {
@@ -181,11 +183,70 @@ test('navigate shows the address it opens before loading it', async () => {
   expect(scripts.some((c) => c.includes('https://example.com/'))).toBe(true);
 });
 
-test('every preview call refreshes the presence edge', async () => {
+test('presence edge is static and is immediately hidden on departure', async () => {
   const { wc, scripts } = fakePage();
+  markAgentActivity(wc, 'Claude');
   await showAreaPreview(wc, 'viewport');
-  expect(scripts.some((c) => c.includes("getElementById('edge')"))).toBe(true);
-  expect(scripts[0]).toContain('60000');
+  await showAreaPreview(wc, { x: 10, y: 20, width: 100, height: 80 });
+  const active = scripts.find((c) => c.includes("getElementById('edge')")) ?? '';
+  expect(active).toContain('inset 0 0 0 1px rgba(96, 165, 250, .6)');
+  expect(active).not.toContain('.edge { position: fixed; inset: 0; opacity: 0; transition:');
+  expect(active).toContain('getBoundingClientRect');
+  expect(active).toContain('const fit = () =>');
+  expect(active.indexOf('fit();')).toBeLessThan(active.indexOf("edge.style.opacity = '1'"));
+  expect(active).toContain('60000');
+
+  const original = performance.now;
+  performance.now = () => original.call(performance) + 120_000;
+  try {
+    const { announceDeparture } = await import('./preview');
+    announceDeparture(wc);
+  } finally {
+    performance.now = original;
+  }
+  const departure = scripts.at(-1) ?? '';
+  expect(departure).toContain("edge.style.opacity = '0'");
+  expect(departure).not.toContain("edge.style.transition");
+  expect(departure).not.toContain('edge.style.removeProperty');
+
+  markAgentActivity(wc);
+  const reentry = scripts.at(-1) ?? '';
+  expect(reentry).toContain("edge.style.opacity = '1'");
+  expect(reentry).toContain('getBoundingClientRect');
+  expect(reentry).toContain('const fit = () =>');
+  expect(reentry.indexOf('fit();')).toBeLessThan(reentry.indexOf("edge.style.opacity = '1'"));
+});
+
+test('viewport observations keep the label without adding a second highlight', async () => {
+  const { wc, scripts } = fakePage();
+  await showAreaPreview(wc, 'viewport', 'reading page text');
+  const area = sansEdge(scripts).find((c) => c.includes("root.getElementById('area')")) ?? '';
+  expect(area).toContain('reading page text');
+  expect(area).toContain("block.className = 'area observation'");
+  expect(area.match(/block\.className =/g)).toHaveLength(1);
+  expect(area.indexOf('root.append(block)')).toBeLessThan(area.indexOf("block.className = 'area observation'"));
+  await showAreaPreview(wc, { x: 1, y: 2, width: 3, height: 4 });
+  const scoped = sansEdge(scripts).at(-1) ?? '';
+  expect(scoped).toContain("block.className = 'area scoped'");
+  expect(scoped.match(/block\.className =/g)).toHaveLength(1);
+});
+
+test('departure immediately hides the edge but leaves the cursor announcement', async () => {
+  const { wc, scripts } = fakePage();
+  markAgentActivity(wc, 'Claude');
+  const original = performance.now;
+  performance.now = () => original.call(performance) + 120_000;
+  try {
+    const { announceDeparture } = await import('./preview');
+    announceDeparture(wc);
+  } finally {
+    performance.now = original;
+  }
+  expect(scripts.at(-1)).toContain("getElementById('edge')");
+  expect(scripts.at(-1)).toContain("edge.style.opacity = '0'");
+  expect(scripts.at(-1)).not.toContain("edge.style.transition");
+  expect(scripts.at(-1)).not.toContain('edge.style.removeProperty');
+  expect(scripts.at(-1)).toContain('Claude left');
 });
 
 test('typed text is shown in the chip but never for passwords', async () => {
