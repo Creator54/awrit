@@ -1171,7 +1171,7 @@ export function Toolbar() {
                 <Icon name="chevron-down" class="w-3.5 h-3.5" />
               </button>
 
-              <div class="w-px h-3.5 bg-white/10 mx-0.5" aria-hidden="true" />
+              <div class="w-px h-3.5 bg-[var(--palette-border)] mx-0.5" aria-hidden="true" />
 
               <button
                 type="button"
@@ -2196,7 +2196,7 @@ export function Toolbar() {
 
       <Show when={keyHelp().visible}>
         <div
-          class="h-screen w-screen flex items-center justify-center bg-black/60 pointer-events-auto"
+          class="h-screen w-screen flex items-center justify-center bg-[light-dark(rgba(0,0,0,0.18),rgba(0,0,0,0.6))] pointer-events-auto"
           onClick={() => window.ipc.toggleKeyHelp()}
         >
           <div
@@ -2222,8 +2222,8 @@ export function Toolbar() {
                 <Icon name="clear" />
               </button>
             </div>
-            <input ref={shortcutSearch} type="search" value={shortcutQuery()} onInput={e => setShortcutQuery(e.currentTarget.value)} aria-label="Search shortcuts" placeholder="Search shortcuts" class="w-full shrink-0 bg-[#1c1b22] border border-[var(--palette-border)] rounded-lg px-3 py-2 mb-3 [@media(max-height:200px)]:mb-1 [@media(max-height:200px)]:py-1 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]" />
-            <div ref={shortcutResultsRef} class="shortcut-results awrit-feedback-input min-h-0 overflow-y-auto overscroll-contain max-h-[60vh] pr-2 pb-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)]" role="region" aria-label="Shortcut results" tabIndex={0}>
+            <input ref={shortcutSearch} type="search" value={shortcutQuery()} onInput={e => setShortcutQuery(e.currentTarget.value)} aria-label="Search shortcuts" placeholder="Search shortcuts" class="w-full shrink-0 bg-[var(--palette-field)] border border-[var(--field-border)] rounded-lg px-3 py-2 mb-3 [@media(max-height:200px)]:mb-1 [@media(max-height:200px)]:py-1 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]" />
+            <div ref={shortcutResultsRef} class="shortcut-results min-h-0 overflow-y-auto overscroll-contain max-h-[60vh] pr-2 pb-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)]" role="region" aria-label="Shortcut results" tabIndex={0}>
               <Show when={shortcutGroups().length} fallback={<p class="palette-empty">No matching shortcuts</p>}>
                 <For each={shortcutGroups()}>
                   {group => (
@@ -2235,7 +2235,7 @@ export function Toolbar() {
                           <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-1.5">
                             <span class="text-[var(--text-primary)] text-sm">{item.action}</span>
                             <div class="min-w-0 max-w-full text-right">
-                              <kbd class="inline-block max-w-full break-words px-2 py-0.5 bg-[#1c1b22] border border-[var(--palette-border)] rounded-md text-[var(--text-primary)] text-xs font-mono">{item.keys[0]}</kbd>
+                              <kbd class="inline-block max-w-full break-words px-2 py-0.5 bg-[var(--palette-field)] border border-[var(--palette-border)] rounded-md text-[var(--text-primary)] text-xs font-mono">{item.keys[0]}</kbd>
 
                             </div>
                           </div>
