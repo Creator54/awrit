@@ -109,7 +109,7 @@ describe('setupAll', () => {
     const { home, calls, base } = fixture();
     const r = await setupAll({
       ...base,
-      selectMany: (_p, c) => c.filter((x) => /Codex|Claude/.test(x)),
+      selectMany: (_p, c) => c.filter((x) => x === LABELS.codex || x === LABELS.claude),
     });
     expect(r.selected).toEqual(['claude', 'codex']);
     expect(calls).toHaveLength(2);

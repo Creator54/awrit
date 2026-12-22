@@ -330,8 +330,8 @@ export async function setupAll(o: SetupFlowOptions): Promise<SetupFlowReceipt> {
       },
       {
         id: 'super',
-        label: 'Super / Cmd',
-        description: 'Super+T new tab, Super+W close, Super+N/P next/prev, Super+1-9 jump',
+        label: 'Super/Cmd',
+        description: 'Super/Cmd+T new tab, Super/Cmd+W close, Super/Cmd+N/P next/prev, Super/Cmd+1-9 jump',
       },
     ];
     const selectOneHelper = async (

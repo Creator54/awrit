@@ -503,7 +503,7 @@ function quit({ view } = {}) {
 
 // Zoom limits
 const ZOOM_MIN = 0.5;
-const ZOOM_MAX = 2.0;
+const ZOOM_MAX = 3.0;
 const ZOOM_STEP = 0.1;
 
 /**

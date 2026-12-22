@@ -9,8 +9,8 @@ export function installTooltips(doc: Document = document): void {
   tip.setAttribute('role', 'tooltip');
   tip.style.cssText =
     'position:fixed;z-index:2147483647;pointer-events:none;display:none;max-width:260px;' +
-    'padding:4px 8px;border-radius:6px;background:var(--ui-surface);color:var(--ui-text);font-size:12px;' +
-    'line-height:1.3;border:1px solid var(--ui-line-strong);box-shadow:var(--ui-shadow)';
+    'padding:4px 8px;border-radius:6px;background:var(--palette-bg);color:var(--text-primary);font-size:12px;' +
+    'line-height:1.3;border:1px solid var(--palette-border);box-shadow:0 10px 30px #0006';
   doc.body.append(tip);
 
   let timer: ReturnType<typeof setTimeout> | undefined;

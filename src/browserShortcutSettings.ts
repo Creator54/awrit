@@ -1,4 +1,5 @@
 import { parseKeyBinding, type KeyBindingAction } from './keybindings';
+import { shortcutKeyText } from './shortcutReference';
 
 type Bindings = Record<string, KeyBindingAction>;
 const grammar = /^(?:[^<>\s]|<(?:[CASM]-)*(?:[^<>\s-]|F(?:[1-9]|1[0-2])|Space|Tab|Enter|CR|Esc|BS|Backspace|Delete|Insert|Home|End|PageUp|PageDown|Left|Right|Up|Down|plus|minus)>)+$/i;
@@ -11,7 +12,7 @@ export function validateBindingRemap(bindings: Bindings, original: string, repla
     if (key === original) continue;
     const other = parseKeyBinding(key);
     if (wanted.slice(0, Math.min(wanted.length, other.length)).every((part, index) => part === other[index]))
-      return `${key} is already used (including shortcut prefixes).`;
+      return `${shortcutKeyText(key)} is already used (including shortcut prefixes).`;
   }
   return null;
 }

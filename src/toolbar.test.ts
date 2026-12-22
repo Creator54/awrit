@@ -18,11 +18,13 @@ test('omnibox keeps Delete for editing and Shift+Delete for history', () => {
   let selected = 0;
   let navigated = '';
   let refreshed = false;
+  const acted: string[] = [];
   const context = vm.createContext({
     LOOPBACK_ADDRESS,
     resolveSearchEngine,
     SEARCH_ENGINE_STORAGE_KEY,
     url: () => input,
+    siteInfoOpen: () => false,
     paletteView: () => currentView,
     setPaletteView: (v: string) => {
       currentView = v;
@@ -37,6 +39,7 @@ test('omnibox keeps Delete for editing and Shift+Delete for history', () => {
     setDownloadIndex: () => {},
     setReopenStatus: () => {},
     downloads: [],
+    runDownloadAction: (action?: () => Promise<boolean>) => action?.(),
     reopenShortcutLabel: () => 'Alt+Shift+T',
     refreshDownloads: () => {},
     refreshSettings: () => {},
@@ -76,6 +79,9 @@ test('omnibox keeps Delete for editing and Shift+Delete for history', () => {
           navigated = url;
         },
         toggleUrlBar() {},
+        openDownload: async (id: string) => acted.push(`open ${id}`) > 0,
+        revealDownload: async (id: string) => acted.push(`reveal ${id}`) > 0,
+        cancelDownload: async (id: string) => acted.push(`cancel ${id}`) > 0,
       },
     },
   });
@@ -171,4 +177,31 @@ test('omnibox keeps Delete for editing and Shift+Delete for history', () => {
   expect(currentView).toBe('tabs');
   key('Tab', true);
   expect(currentView).toBe('settings');
+  // Forward Tab stays in Settings so its controls are reachable.
+  key('Tab');
+  expect(currentView).toBe('settings');
+  // Downloads: the reveal and cancel buttons have keyboard equivalents.
+  currentView = 'downloads';
+  context.downloads = [{ id: 'done', filename: 'a', url: 'u', state: 'completed' }];
+  key('Enter');
+  key('Enter', true);
+  key('Delete', true); // a finished download cannot be cancelled
+  context.downloads = [{ id: 'busy', filename: 'b', url: 'u', state: 'progressing' }];
+  key('Delete', true);
+  expect(acted).toEqual(['open done', 'reveal done', 'cancel busy']);
+});
+
+test('Reopen label follows a remapped shortcut, else the modifier default', () => {
+  const source = readFileSync(new URL('./toolbar/src/Toolbar.tsx', import.meta.url), 'utf8');
+  const start = source.indexOf('  const reopenShortcutLabel =');
+  const block = source.slice(start, source.indexOf('  const refreshDownloads', start));
+  const shortcuts = [{ key: '<M-S-t>', label: 'Reopen closed tab · Alt+Shift+T' }];
+  const label = (current: unknown) =>
+    vm.runInNewContext(
+      `${new Bun.Transpiler({ loader: 'ts' }).transformSync(`${block}\nglobalThis.out = reopenShortcutLabel();`)}\nout`,
+      { settings: () => current, createMemo: (read: () => unknown) => read, shortcutKeyText: (key: string) => `key ${key}` },
+    );
+  expect(label({ shortcuts, bindingRemaps: { '<M-S-t>': '<C-y>' } })).toBe('key <C-y>');
+  expect(label({ shortcuts })).toBe('key <M-S-t>');
+  expect(label({ modifier: 'super' })).toBe('Super/Cmd+Shift+T');
 });

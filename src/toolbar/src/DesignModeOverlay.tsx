@@ -508,6 +508,7 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
       comment: text.trim(),
     };
     setAnnotations((prev) => [...prev, note]);
+    selectAnnotation(note.id, note.comment);
     void send([note]);
   };
 
@@ -993,14 +994,25 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
           onPointerMove={(e) => e.stopPropagation()}
         >
           <div class="design-review-toolbar relative flex shrink-0 max-w-full items-center gap-1 p-1 rounded-full border text-xs">
-            <div
-              class="design-review-grip absolute right-full top-0 bottom-0 flex items-center px-2 cursor-grab select-none"
+            <button
+              type="button"
+              class="design-review-grip flex items-center px-1.5 py-1 cursor-grab select-none focus-visible:outline-2"
               title="Drag to move"
               aria-label="Move controls"
               onMouseDown={startBarDrag}
+              onKeyDown={(e) => {
+                const step = e.shiftKey ? 24 : 8;
+                if (e.key === 'ArrowLeft') setBarOffset((o) => ({ ...o, x: o.x - step }));
+                else if (e.key === 'ArrowRight') setBarOffset((o) => ({ ...o, x: o.x + step }));
+                else if (e.key === 'ArrowUp') setBarOffset((o) => ({ ...o, y: o.y - step }));
+                else if (e.key === 'ArrowDown') setBarOffset((o) => ({ ...o, y: o.y + step }));
+                else return;
+                e.preventDefault();
+                e.stopPropagation();
+              }}
             >
               ⠿
-            </div>
+            </button>
             <Show when={pendingNotes().length > 0 && (pendingNotes().length > 1 || !selectedAnnotation() || pendingNotes()[0].id !== selectedAnnotationId())}>
             <button
               class="design-review-send px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-colors [@media(max-width:200px)]:px-1.5 [@media(max-height:127px)]:py-0.5"
@@ -1035,52 +1047,50 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
                 Note deleted<button class="underline underline-offset-2" onClick={undoDelete}>Undo</button>
               </div>
             </Show>
-            <Show
-              when={saveStatus()}
-              fallback={
-                <Show when={annotations().length === 0}>
-                  <div class="flex flex-col items-center gap-1 max-w-full break-words px-3 py-2 rounded-xl border border-[var(--ui-line)] bg-[var(--ui-surface)] text-center text-xs text-[var(--ui-text)] [@media(max-height:127px)]:p-1">
-                    <textarea
-                      ref={(el) => queueMicrotask(() => el.focus())}
-                      rows={2}
-                      spellcheck={false}
-                      aria-label="Ask the agent about this page"
-                      class="awrit-feedback-input w-72 max-w-full shrink-0 box-border px-3 py-2 text-xs bg-[var(--ui-bg)] border border-[var(--ui-line-strong)] rounded-lg text-[var(--ui-text)] focus:outline-none focus:border-[var(--ui-accent)] resize-none [@media(max-height:127px)]:h-8 [@media(max-height:127px)]:px-2 [@media(max-height:127px)]:py-1"
-                      placeholder="Ask about this page…"
-                      onKeyDown={(e) => {
-                        if (e.isComposing || e.keyCode === 229) return;
-                        if (e.key === 'Enter' && !e.shiftKey) {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          askAboutFrame(e.currentTarget.value);
-                        } else if (e.key.startsWith('Arrow')) {
-                          e.stopPropagation();
-                        }
-                      }}
-                    />
-                    <span class="text-[11px] text-[var(--ui-muted)] [@media(max-height:127px)]:hidden">↵ Send · ⇧↵ New line</span>
-                    <span class="[@media(max-height:127px)]:hidden">{isAdb() || frameSource()?.kind === 'terminal' ? 'Drag to add a note' : 'Click or drag to add a note'}</span>
-                    <Show when={!isAdb() && frameSource()?.kind !== 'terminal'}>
-                      <span class="text-[11px] text-[var(--ui-muted)]">↑ ↓ adjust element · Shift+click adds to note</span>
-                    </Show>
-                  </div>
+            <Show when={!saveStatus() && annotations().length === 0}>
+              <div class="flex flex-col items-center gap-1 max-w-full break-words px-3 py-2 rounded-xl border border-[var(--ui-line)] bg-[var(--ui-surface)] text-center text-xs text-[var(--ui-text)] [@media(max-height:200px)]:px-2 [@media(max-height:200px)]:py-1">
+                <textarea
+                  ref={(el) => queueMicrotask(() => el.focus())}
+                  rows={2}
+                  spellcheck={false}
+                  aria-label="Ask the agent about this page"
+                  class="awrit-feedback-input w-72 max-w-full shrink-0 box-border px-3 py-2 text-xs bg-[var(--ui-bg)] border border-[var(--ui-line-strong)] rounded-lg text-[var(--ui-text)] focus:outline-none focus:border-[var(--ui-accent)] resize-none [@media(max-height:200px)]:h-9 [@media(max-height:200px)]:px-2 [@media(max-height:200px)]:py-1"
+                  placeholder="Ask about this page…"
+                  onKeyDown={(e) => {
+                    if (e.isComposing || e.keyCode === 229) return;
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      askAboutFrame(e.currentTarget.value);
+                    } else if (e.key.startsWith('Arrow')) {
+                      e.stopPropagation();
+                    }
+                  }}
+                />
+                <span class="text-[11px] text-[var(--ui-muted)] [@media(max-height:200px)]:hidden">↵ Send · ⇧↵ New line</span>
+                <span class="[@media(max-height:200px)]:hidden">{isAdb() || frameSource()?.kind === 'terminal' ? 'Drag to add a note' : 'Click or drag to add a note'}</span>
+                <Show when={!isAdb() && frameSource()?.kind !== 'terminal'}>
+                  <span class="text-[11px] text-[var(--ui-muted)] [@media(max-height:200px)]:hidden">↑ ↓ adjust element · Shift+click adds to note</span>
                 </Show>
-              }
-            >
-              <div
-                role="status"
-                aria-live="polite"
-                class={`max-w-full break-words px-2 py-0.5 rounded-xl text-[11px] border border-[var(--ui-line-strong)] bg-[var(--ui-surface)]/95 ${
-                  saveOutcome() === 'warning'
-                    ? 'text-[var(--ui-warn)]'
-                    : saveOutcome() === 'error'
-                      ? 'text-[var(--ui-danger)]'
-                      : 'text-[var(--ui-muted)]'
-                }`}
-              >
-                {saveStatus()}
               </div>
             </Show>
+            <div
+              role="status"
+              aria-live="polite"
+              class={
+                saveStatus()
+                  ? `max-w-full break-words px-2 py-0.5 rounded-xl text-[11px] border border-[var(--ui-line-strong)] bg-[var(--ui-surface)]/95 ${
+                      saveOutcome() === 'warning'
+                        ? 'text-[var(--ui-warn)]'
+                        : saveOutcome() === 'error'
+                          ? 'text-[var(--ui-danger)]'
+                          : 'text-[var(--ui-muted)]'
+                    }`
+                  : 'sr-only'
+              }
+            >
+              {saveStatus() ?? ''}
+            </div>
           </div>
         </div>
 

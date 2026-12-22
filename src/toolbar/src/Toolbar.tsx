@@ -13,6 +13,7 @@ import { connectionOf, PERMISSION_LABELS, permissionChoice } from './siteInfo';
 
 type PaletteView = 'tabs' | 'history' | 'downloads' | 'settings';
 const PALETTE_ORDER: readonly PaletteView[] = ['tabs', 'history', 'downloads', 'settings'];
+
 type CommandId = 'history' | 'downloads' | 'settings' | 'reopen' | 'new';
 
 interface HistoryItem {
@@ -30,7 +31,7 @@ interface Suggestion extends HistoryItem {
 
 const PALETTE_COMMANDS: ReadonlyArray<{ id: CommandId; title: string; subtitle: string }> = [
   { id: 'new', title: 'New tab', subtitle: 'Open a new tab' },
-  { id: 'reopen', title: 'Reopen closed tab', subtitle: 'Ctrl+Shift+T' },
+  { id: 'reopen', title: 'Reopen closed tab', subtitle: '' },
   { id: 'history', title: 'History', subtitle: 'Browse and search visited pages' },
   { id: 'downloads', title: 'Downloads', subtitle: 'View and manage saved files' },
   { id: 'settings', title: 'Settings', subtitle: 'Search engine and shortcuts' },
@@ -44,7 +45,7 @@ const ANDROID_FIELDS: ReadonlyArray<{
   { key: 'back', label: 'Back' },
   { key: 'home', label: 'Home' },
   { key: 'rotate', label: 'Rotate' },
-  { key: 'screenshot', label: 'Shot' },
+  { key: 'screenshot', label: 'Screenshot' },
 ];
 
 const DEFAULT_ANDROID_DRAFT: AwritSettings['androidKeys'] = {
@@ -68,7 +69,7 @@ function captureKeyEvent(e: KeyboardEvent): { display: string; binding: string }
     [e.ctrlKey, 'Ctrl', 'C'],
     [e.altKey, 'Alt', 'A'],
     [e.shiftKey, 'Shift', 'S'],
-    [e.metaKey, 'Meta', 'M'],
+    [e.metaKey, 'Super/Cmd', 'M'],
   ];
   const active = mods.filter(([on]) => on);
   const code = e.code;
@@ -109,7 +110,7 @@ function formatEditableKey(binding: string): string {
   const parts = binding.slice(1, -1).split('-');
   const last = parts.pop() ?? '';
   if (last === 'plus' || last === 'minus') return binding;
-  const mods: Record<string, string> = { C: 'Ctrl', A: 'Alt', S: 'Shift', M: 'Meta' };
+  const mods: Record<string, string> = { C: 'Ctrl', A: 'Alt', S: 'Shift', M: 'Super/Cmd' };
   return [...parts.map((m) => mods[m] ?? m), last.length === 1 ? last.toUpperCase() : last].join(
     '+',
   );
@@ -200,10 +201,11 @@ export function Toolbar() {
     clearTimeout(confirmClearTimer);
     confirmClearTimer = setTimeout(() => setConfirmClear(null), 3000);
   };
-  const androidDirty = createMemo(() => {
-    const saved = { ...DEFAULT_ANDROID_DRAFT, ...(settings()?.androidKeys ?? {}) };
-    return ANDROID_FIELDS.some(({ key }) => androidDraft()[key] !== saved[key]);
-  });
+  const leaderNeedsModifier = () =>
+    !leaderKeyDraft().includes('+') &&
+    !/^F([1-9]|1[0-2])$/i.test(leaderKeyDraft().trim()) &&
+    !/^<[CASM]-/i.test(leaderKeyDraft().trim()) &&
+    !/^<F([1-9]|1[0-2])>$/i.test(leaderKeyDraft().trim());
   const applySettings = (next: AwritSettings, force: boolean | readonly string[] = false) => {
     const prev = settings();
     const shouldSync = (key: string, draft: string, prevValue: string) =>
@@ -255,8 +257,11 @@ export function Toolbar() {
     stopReopenListener?.();
   });
   const reopenShortcutLabel = createMemo(() => {
-    const mod = settings()?.modifier ?? 'alt';
-    return `${mod === 'ctrl' ? 'Ctrl' : mod === 'super' ? 'Super' : 'Alt'}+Shift+T`;
+    const current = settings();
+    const key = current?.shortcuts?.find((s) => s.label.startsWith('Reopen closed tab ·'))?.key;
+    if (key) return shortcutKeyText(current?.bindingRemaps?.[key] ?? key);
+    const mod = current?.modifier ?? 'alt';
+    return `${mod === 'ctrl' ? 'Ctrl' : mod === 'super' ? 'Super/Cmd' : 'Alt'}+Shift+T`;
   });
   const refreshDownloads = () => {
     setDownloadError('');
@@ -364,12 +369,8 @@ export function Toolbar() {
       .clearCompletedDownloads?.()
       .then((list) => {
         setDownloads(list);
-        if (paletteView() === 'settings') setSettingsSaved('Downloads cleared');
       })
-      .catch(() => {
-        if (paletteView() === 'settings') setSettingsError('Could not clear downloads');
-        else setDownloadError('Could not clear downloads');
-      });
+      .catch(() => setDownloadError('Could not clear downloads'));
   };
   const runDownloadAction = (
     action: (() => Promise<boolean>) | undefined,
@@ -795,7 +796,6 @@ export function Toolbar() {
     try {
       localStorage.removeItem('awrit:history');
     } catch {}
-    if (paletteView() === 'settings') setSettingsSaved('History cleared');
   };
 
   const updateSetting = async (patch: Partial<AwritSettings>): Promise<boolean> => {
@@ -846,6 +846,8 @@ export function Toolbar() {
   const handleKeyDown = (e: KeyboardEvent) => {
     if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      // Forward Tab enters an open Settings or site-info panel; Shift+Tab still switches views.
+      if (!e.shiftKey && (paletteView() === 'settings' || siteInfoOpen())) return;
       const i = PALETTE_ORDER.indexOf(paletteView());
       const step = e.shiftKey ? PALETTE_ORDER.length - 1 : 1;
       switchPaletteView(PALETTE_ORDER[(i + step) % PALETTE_ORDER.length]);
@@ -915,18 +917,28 @@ export function Toolbar() {
           setDownloadIndex((prev) => (prev - 1 + len) % len);
         }
         e.preventDefault();
-      } else if (e.key === 'Enter' && paletteView() === 'downloads') {
+      } else if (e.key === 'Delete' && e.shiftKey && paletteView() === 'downloads') {
         const items = filteredDownloads();
         const picked = items[Math.min(downloadIndex(), Math.max(0, items.length - 1))];
-        if (picked?.state === 'completed') {
-          runDownloadAction(
-            window.ipc.openDownload ? () => window.ipc.openDownload(picked.id) : undefined,
-            'Could not open file',
-          );
-        } else if (picked?.state === 'progressing') {
+        if (picked?.state === 'progressing') {
           runDownloadAction(
             window.ipc.cancelDownload ? () => window.ipc.cancelDownload(picked.id) : undefined,
             'Could not cancel download',
+          );
+        }
+        e.preventDefault();
+      } else if (e.key === 'Enter' && paletteView() === 'downloads') {
+        const items = filteredDownloads();
+        const picked = items[Math.min(downloadIndex(), Math.max(0, items.length - 1))];
+        if (picked?.state === 'completed' && e.shiftKey) {
+          runDownloadAction(
+            window.ipc.revealDownload ? () => window.ipc.revealDownload(picked.id) : undefined,
+            'Could not reveal file',
+          );
+        } else if (picked?.state === 'completed') {
+          runDownloadAction(
+            window.ipc.openDownload ? () => window.ipc.openDownload(picked.id) : undefined,
+            'Could not open file',
           );
         }
         e.preventDefault();
@@ -1093,19 +1105,23 @@ export function Toolbar() {
 
       {/* Find in Page Popup (top-right floating bar aligned with palette theme) */}
       <Show when={findVisible()}>
-        <div class="fixed top-3 right-3 w-max max-w-[calc(100%-24px)] z-[2500] pointer-events-auto [@media(max-height:100px)]:top-1 [@media(max-height:100px)]:right-2 [@media(max-height:100px)]:max-w-[calc(100%-16px)]">
+        <div
+          role="search"
+          aria-label="Find in page"
+          class="fixed top-3 right-3 w-max max-w-[calc(100%-24px)] z-[2500] pointer-events-auto [@media(max-height:100px)]:top-1 [@media(max-height:100px)]:right-2 [@media(max-height:100px)]:max-w-[calc(100%-16px)]"
+        >
           <div
             class="find-bar [@media(max-height:100px)]:gap-y-1 [@media(max-height:100px)]:px-2 [@media(max-height:100px)]:py-1"
             onClick={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
           >
-            <div class="flex min-w-0 flex-[1_1_10.375rem] items-center gap-2 sm:basis-[13rem]">
+            <div class="flex min-w-0 flex-[1_1_6.5rem] items-center gap-2 sm:basis-[13rem]">
               <Icon name="search" class="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" />
               <input
                 ref={findInputRef}
                 type="text"
                 aria-label="Find in page"
-                class="min-w-0 w-36 grow bg-transparent text-[13px] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none sm:w-48"
+                class="min-w-0 w-20 grow bg-transparent text-[13px] text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none sm:w-48"
                 value={findText()}
                 onInput={handleFindInput}
                 onKeyDown={handleFindKeyDown}
@@ -1185,17 +1201,10 @@ export function Toolbar() {
             {/* Input Row */}
             <div class="input-container">
               <Show
-                when={connectionOf(lastCommittedUrl()) !== 'local'}
+                when={paletteView() === 'tabs' && connectionOf(lastCommittedUrl()) !== 'local'}
                 fallback={
                   <div class="suggestion-icon flex items-center">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2.5"
-                        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                      />
-                    </svg>
+                    <Icon name="search" class="w-4 h-4" />
                   </div>
                 }
               >
@@ -1238,12 +1247,24 @@ export function Toolbar() {
                 role="combobox"
                 aria-label="Search or enter address"
                 aria-autocomplete="list"
-                aria-expanded={omniboxVisible()}
-                aria-controls={paletteView() === 'tabs' ? 'awrit-suggestions' : undefined}
+                aria-expanded={omniboxVisible() && !siteInfoOpen() && paletteView() === 'tabs'}
+                aria-controls={
+                  siteInfoOpen()
+                    ? 'awrit-site-info'
+                    : paletteView() === 'tabs'
+                      ? 'awrit-suggestions'
+                      : `awrit-panel-${paletteView()}`
+                }
                 aria-activedescendant={
-                  paletteView() === 'tabs' && selectedIndex() >= 0 && getSuggestions().length
-                    ? `awrit-suggestion-${selectedIndex()}`
-                    : undefined
+                  siteInfoOpen()
+                    ? undefined
+                    : paletteView() === 'tabs' && selectedIndex() >= 0 && getSuggestions().length
+                      ? `awrit-suggestion-${selectedIndex()}`
+                      : paletteView() === 'history' && filteredHistoryItems().length
+                        ? `awrit-history-row-${Math.min(historyIndex(), filteredHistoryItems().length - 1)}`
+                        : paletteView() === 'downloads' && filteredDownloads().length
+                          ? `awrit-download-row-${Math.min(downloadIndex(), filteredDownloads().length - 1)}`
+                          : undefined
                 }
                 value={paletteView() === 'tabs' ? url() : panelQuery()}
                 onInput={(e) => {
@@ -1281,7 +1302,7 @@ export function Toolbar() {
                   type="button"
                   class="omnibox-clear-btn"
                   title="Clear input"
-                  aria-label="Clear address bar"
+                  aria-label={paletteView() === 'tabs' ? 'Clear address' : 'Clear search'}
                   tabindex={-1}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => {
@@ -1332,11 +1353,13 @@ export function Toolbar() {
                 <For each={PALETTE_ORDER}>
                   {(tab) => (
                     <button
+                      id={`awrit-tab-${tab}`}
                       type="button"
                       role="tab"
-                      aria-selected={paletteView() === tab}
+                      aria-selected={!siteInfoOpen() && paletteView() === tab}
+                      aria-controls={`awrit-panel-${tab}`}
                       class="palette-tab-btn"
-                      classList={{ active: paletteView() === tab }}
+                      classList={{ active: !siteInfoOpen() && paletteView() === tab }}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => {
                         switchPaletteView(tab);
@@ -1450,25 +1473,34 @@ export function Toolbar() {
             <Show when={!siteInfoOpen() && paletteView() === 'history'}>
               <div
                 ref={palettePanelRef}
+                id="awrit-panel-history"
+                aria-labelledby="awrit-tab-history"
                 class="palette-panel"
                 role="tabpanel"
-                aria-label="Browsing history"
                 onWheel={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
                 }}
               >
-                <div class="palette-panel-header">
-                  <span>
-                    {filteredHistoryItems().length}{' '}
-                    {filteredHistoryItems().length === 1 ? 'item' : 'items'}
-                  </span>
-                  <Show when={history().length > 0}>
-                    <button type="button" class="palette-link-btn" onClick={clearAllHistory}>
-                      Clear all
+                <Show when={history().length > 0}>
+                  <div class="palette-panel-header">
+                    <span>
+                      {filteredHistoryItems().length}{' '}
+                      {filteredHistoryItems().length === 1 ? 'item' : 'items'}
+                    </span>
+                    <button
+                      type="button"
+                      class="palette-link-btn"
+                      classList={{ confirm: confirmClear() === 'history' }}
+                      aria-label={
+                        confirmClear() === 'history' ? 'Confirm clearing history' : 'Clear all history'
+                      }
+                      onClick={() => requestConfirmClear('history', clearAllHistory)}
+                    >
+                      {confirmClear() === 'history' ? 'Confirm?' : 'Clear all'}
                     </button>
-                  </Show>
-                </div>
+                  </div>
+                </Show>
                 <Show
                   when={filteredHistoryItems().length > 0}
                   fallback={
@@ -1480,6 +1512,7 @@ export function Toolbar() {
                   <For each={filteredHistoryItems()}>
                     {(item, idx) => (
                       <div
+                        id={`awrit-history-row-${idx()}`}
                         class="palette-row"
                         classList={{ selected: idx() === historyIndex() }}
                         onMouseEnter={() => {
@@ -1501,7 +1534,7 @@ export function Toolbar() {
                         </button>
                         <button
                           type="button"
-                          class="palette-row-action"
+                          class="suggestion-remove-btn"
                           title="Remove"
                           aria-label={`Remove ${item.title || item.url}`}
                           onClick={() => removeFromHistory(item.url)}
@@ -1519,40 +1552,53 @@ export function Toolbar() {
             <Show when={!siteInfoOpen() && paletteView() === 'downloads'}>
               <div
                 ref={palettePanelRef}
+                id="awrit-panel-downloads"
+                aria-labelledby="awrit-tab-downloads"
                 class="palette-panel"
                 role="tabpanel"
-                aria-label="Downloads"
                 onWheel={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
                 }}
               >
-                <div class="palette-panel-header">
-                  <span>
-                    {filteredDownloads().length}{' '}
-                    {filteredDownloads().length === 1 ? 'file' : 'files'}
-                  </span>
-                  <Show when={downloadError()}>
-                    <span class="download-error" role="alert">
-                      {downloadError()}
-                    </span>
-                  </Show>
-                  <Show when={downloads.some((d) => d.state !== 'progressing')}>
-                    <button
-                      type="button"
-                      class="palette-link-btn"
-                      onClick={clearFinishedDownloads}
-                    >
-                      Clear finished
-                    </button>
-                  </Show>
-                </div>
+                <Show when={downloads.length > 0 || downloadError()}>
+                  <div class="palette-panel-header">
+                    <Show when={!downloadError() || downloads.length > 0}>
+                      <span>
+                        {filteredDownloads().length}{' '}
+                        {filteredDownloads().length === 1 ? 'file' : 'files'}
+                      </span>
+                    </Show>
+                    <Show when={downloadError()}>
+                      <span class="download-error" role="alert">
+                        {downloadError()}
+                      </span>
+                    </Show>
+                    <Show when={downloads.some((d) => d.state !== 'progressing')}>
+                      <button
+                        type="button"
+                        class="palette-link-btn"
+                        classList={{ confirm: confirmClear() === 'downloads' }}
+                        aria-label={
+                          confirmClear() === 'downloads'
+                            ? 'Confirm clearing finished downloads'
+                            : 'Clear finished downloads'
+                        }
+                        onClick={() => requestConfirmClear('downloads', clearFinishedDownloads)}
+                      >
+                        {confirmClear() === 'downloads' ? 'Confirm?' : 'Clear finished'}
+                      </button>
+                    </Show>
+                  </div>
+                </Show>
                 <Show
                   when={filteredDownloads().length > 0}
                   fallback={
-                    <div class="palette-empty">
-                      {downloads.length ? 'No matching downloads.' : 'No downloads yet.'}
-                    </div>
+                    <Show when={downloads.length > 0 || !downloadError()}>
+                      <div class="palette-empty">
+                        {downloads.length ? 'No matching downloads.' : 'No downloads yet.'}
+                      </div>
+                    </Show>
                   }
                 >
                   <For each={filteredDownloads()}>
@@ -1563,6 +1609,7 @@ export function Toolbar() {
                           : 0;
                       return (
                         <div
+                          id={`awrit-download-row-${idx()}`}
                           class="palette-row"
                           classList={{ selected: idx() === downloadIndex() }}
                           onMouseEnter={() => {
@@ -1575,10 +1622,17 @@ export function Toolbar() {
                             <span class="palette-row-sub truncate">
                               {item.state === 'progressing'
                                 ? `${formatBytes(item.receivedBytes)}${item.totalBytes > 0 ? ` / ${formatBytes(item.totalBytes)} (${pct()}%)` : ' · downloading'}`
-                                : `${item.state} · ${formatBytes(item.receivedBytes || item.totalBytes)}`}
+                                : `${item.state[0].toUpperCase()}${item.state.slice(1)} · ${formatBytes(item.receivedBytes || item.totalBytes)}`}
                             </span>
                             <Show when={item.state === 'progressing'}>
-                              <div class="download-progress">
+                              <div
+                                class="download-progress"
+                                role="progressbar"
+                                aria-label={item.filename}
+                                aria-valuemin={0}
+                                aria-valuemax={100}
+                                aria-valuenow={item.totalBytes > 0 ? pct() : undefined}
+                              >
                                 <div
                                   class="download-progress-bar"
                                   classList={{ indeterminate: item.totalBytes <= 0 }}
@@ -1592,6 +1646,7 @@ export function Toolbar() {
                               <button
                                 type="button"
                                 class="palette-row-action"
+                                title="Cancel (Shift+Delete)"
                                 onClick={() =>
                                   runDownloadAction(
                                     window.ipc.cancelDownload
@@ -1622,6 +1677,7 @@ export function Toolbar() {
                               <button
                                 type="button"
                                 class="palette-row-action"
+                                title="Show in folder (Shift+Enter)"
                                 onClick={() =>
                                   runDownloadAction(
                                     window.ipc.revealDownload
@@ -1647,9 +1703,10 @@ export function Toolbar() {
             <Show when={!siteInfoOpen() && paletteView() === 'settings'}>
               <div
                 ref={palettePanelRef}
+                id="awrit-panel-settings"
+                aria-labelledby="awrit-tab-settings"
                 class="palette-panel settings-panel"
                 role="tabpanel"
-                aria-label="Settings"
                 onWheel={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
@@ -1724,8 +1781,10 @@ export function Toolbar() {
                     </Show>
                   </div>
                 </div>
+                <div class="settings-divider" />
+                <h3 class="settings-heading">Shortcuts</h3>
                 <div class="settings-row">
-                  <span class="settings-label">Modifier</span>
+                  <span class="settings-label">Modifier key</span>
                   <div class="site-info-choice" role="group" aria-label="Shortcut modifier">
                     <For each={(['alt', 'ctrl', 'super'] as const)}>
                       {(mod) => (
@@ -1736,16 +1795,15 @@ export function Toolbar() {
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={() => updateSetting({ modifier: mod })}
                         >
-                          {mod === 'alt' ? 'Alt' : mod === 'ctrl' ? 'Ctrl' : 'Super'}
+                          {mod === 'alt' ? 'Alt' : mod === 'ctrl' ? 'Ctrl' : 'Super/Cmd'}
                         </button>
                       )}
                     </For>
                   </div>
                 </div>
-                <div class="settings-divider" />
                 <div class="settings-row">
-                  <span class="settings-label">Shortcuts</span>
-                  <div class="settings-controls">
+                  <span class="settings-label">Special keys</span>
+                  <div class="settings-controls shortcuts">
                     <label class="settings-keycap">
                       <span>Feedback</span>
                       <input
@@ -1777,7 +1835,11 @@ export function Toolbar() {
                         readOnly
                         class="settings-input key capture"
                         aria-label="Leader key"
-                        title="Click and press a key"
+                        title={
+                          leaderNeedsModifier()
+                            ? 'Android view needs a modifier or F-key for Leader.'
+                            : 'Click and press a key'
+                        }
                         placeholder="Press key"
                         value={leaderKeyDraft()}
                         onKeyDown={(e) =>
@@ -1796,20 +1858,8 @@ export function Toolbar() {
                     </label>
                   </div>
                 </div>
-                <Show
-                  when={
-                    !leaderKeyDraft().includes('+') &&
-                    !/^F([1-9]|1[0-2])$/i.test(leaderKeyDraft().trim()) &&
-                    !/^<[CASM]-/i.test(leaderKeyDraft().trim()) &&
-                    !/^<F([1-9]|1[0-2])>$/i.test(leaderKeyDraft().trim())
-                  }
-                >
-                  <div class="settings-hint">
-                    Android view needs a modifier or F-key for Leader.
-                  </div>
-                </Show>
                 <div class="settings-row">
-                  <span class="settings-label">Android</span>
+                  <span class="settings-label">Android, after Leader</span>
                   <div class="settings-controls android">
                     <For each={ANDROID_FIELDS}>
                       {({ key, label }) => (
@@ -1821,12 +1871,22 @@ export function Toolbar() {
                             value={androidDraft()[key]}
                             onInput={(e) => {
                               const typed = (e as InputEvent).data;
-                              const nextChar =
+                              const nextChar = (
                                 typed && typed.length === 1
                                   ? typed
-                                  : e.currentTarget.value.slice(-1);
-                              setAndroidDraft((prev) => ({ ...prev, [key]: nextChar }));
+                                  : e.currentTarget.value.slice(-1)
+                              ).toLowerCase();
+                              const next = { ...androidDraft(), [key]: nextChar };
+                              setAndroidDraft(next);
                               e.currentTarget.value = nextChar;
+                              const vals = ANDROID_FIELDS.map((f) => next[f.key]);
+                              if (vals.every((v) => /^[a-z0-9]$/.test(v))) {
+                                if (new Set(vals).size === vals.length) {
+                                  void updateSetting({ androidKeys: next });
+                                } else {
+                                  setSettingsError('Android keys must be unique.');
+                                }
+                              }
                             }}
                             onKeyDown={(e) =>
                               handleSettingsInputKeyDown(
@@ -1844,50 +1904,22 @@ export function Toolbar() {
                         </label>
                       )}
                     </For>
-                    <button
-                      type="button"
-                      class="settings-btn"
-                      classList={{ invisible: !androidDirty() }}
-                      disabled={!androidDirty()}
-                      tabindex={androidDirty() ? 0 : -1}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => updateSetting({ androidKeys: androidDraft() })}
-                    >
-                      Save
-                    </button>
                   </div>
                 </div>
-                <div class="settings-divider" />
                 <div class="settings-row">
-                  <span class="settings-label">Remaps</span>
+                  <span class="settings-label">Change a shortcut</span>
                   <div class="settings-controls">
-                    <Show
-                      when={(settings()?.shortcuts?.length ?? 0) > 0}
-                      fallback={
-                        <input
-                          type="text"
-                          class="settings-input remap"
-                          aria-label="Original shortcut"
-                          placeholder="<C-r>"
-                          value={remapOrigDraft()}
-                          onInput={(e) => setRemapOrigDraft(e.currentTarget.value)}
-                          onKeyDown={(e) => handleSettingsInputKeyDown(e, submitRemap)}
-                          spellcheck={false}
-                        />
-                      }
+                    <select
+                      class="settings-select"
+                      aria-label="Original shortcut"
+                      value={remapOrigDraft()}
+                      onChange={(e) => setRemapOrigDraft(e.currentTarget.value)}
+                      onKeyDown={(e) => e.stopPropagation()}
                     >
-                      <select
-                        class="settings-select"
-                        aria-label="Original shortcut"
-                        value={remapOrigDraft()}
-                        onChange={(e) => setRemapOrigDraft(e.currentTarget.value)}
-                        onKeyDown={(e) => e.stopPropagation()}
-                      >
-                        <For each={settings()?.shortcuts ?? []}>
-                          {(item) => <option value={item.key}>{item.label}</option>}
-                        </For>
-                      </select>
-                    </Show>
+                      <For each={settings()?.shortcuts ?? []}>
+                        {(item) => <option value={item.key}>{item.label}</option>}
+                      </For>
+                    </select>
                     <span class="palette-row-sub">→</span>
                     <input
                       type="text"
@@ -1931,7 +1963,7 @@ export function Toolbar() {
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={submitRemap}
                     >
-                      Add
+                      Save
                     </button>
                   </div>
                 </div>
@@ -1973,46 +2005,17 @@ export function Toolbar() {
                     </Show>
                   </div>
                 </Show>
-                <div class="settings-row">
-                  <span class="settings-label">Data</span>
-                  <div class="settings-controls">
-                    <button
-                      type="button"
-                      class="settings-btn clear-btn"
-                      classList={{ confirm: confirmClear() === 'history' }}
-                      aria-label={
-                        confirmClear() === 'history' ? 'Confirm clearing history' : 'Clear history'
-                      }
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => requestConfirmClear('history', clearAllHistory)}
-                    >
-                      {confirmClear() === 'history' ? 'Confirm?' : 'Clear history'}
-                    </button>
-                    <button
-                      type="button"
-                      class="settings-btn clear-btn"
-                      classList={{ confirm: confirmClear() === 'downloads' }}
-                      aria-label={
-                        confirmClear() === 'downloads'
-                          ? 'Confirm clearing downloads'
-                          : 'Clear downloads'
-                      }
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => requestConfirmClear('downloads', clearFinishedDownloads)}
-                    >
-                      {confirmClear() === 'downloads' ? 'Confirm?' : 'Clear downloads'}
-                    </button>
-                  </div>
+              </div>
+              <Show when={settingsError() || settingsSaved()}>
+                <div class="settings-status-bar">
+                  <span class="download-error" role="alert">
+                    {settingsError()}
+                  </span>
+                  <span class="palette-row-sub" role="status">
+                    {settingsError() ? '' : settingsSaved()}
+                  </span>
                 </div>
-              </div>
-              <div class="settings-status-bar">
-                <span class="download-error" role="alert">
-                  {settingsError()}
-                </span>
-                <span class="palette-row-sub" role="status">
-                  {settingsError() ? '' : settingsSaved()}
-                </span>
-              </div>
+              </Show>
             </Show>
 
             {/* Suggestions Dropdown */}
@@ -2028,7 +2031,15 @@ export function Toolbar() {
                 e.stopPropagation();
               }} // Fully contain scrolling inside the dropdown
             >
-              <For each={getSuggestions()}>
+              <Show
+                when={getSuggestions().length > 0}
+                fallback={
+                  <div class="palette-empty">
+                    No other tabs or history. Type a URL, search, or &gt; for commands.
+                  </div>
+                }
+              >
+                <For each={getSuggestions()}>
                 {(item, index) => (
                   <div
                     id={`awrit-suggestion-${index()}`}
@@ -2171,6 +2182,7 @@ export function Toolbar() {
                   </div>
                 )}
               </For>
+              </Show>
             </div>
           </div>
         </div>
@@ -2187,7 +2199,7 @@ export function Toolbar() {
           onClick={() => window.ipc.toggleKeyHelp()}
         >
           <div
-            class="shortcut-dialog w-[520px] max-w-[calc(100vw-24px)] max-h-[calc(100dvh-24px)] flex flex-col overflow-hidden bg-[#1c1b22] border border-[#30303a] rounded-xl p-4 [@media(max-height:200px)]:p-2"
+            class="shortcut-dialog w-[520px] max-w-[calc(100vw-24px)] max-h-[calc(100dvh-24px)] flex flex-col overflow-hidden bg-[var(--palette-bg)] border border-[var(--palette-border)] rounded-[var(--palette-radius)] p-4 [@media(max-height:200px)]:p-2"
             role="dialog"
             aria-modal="true"
             aria-label="Keyboard shortcuts"
@@ -2204,14 +2216,14 @@ export function Toolbar() {
             }}
           >
             <div class="shortcut-heading flex shrink-0 items-center justify-between mb-4 [@media(max-height:200px)]:mb-1">
-              <h2 class="text-white/90 text-lg font-semibold">Keyboard shortcuts</h2>
-              <button type="button" class="p-1 rounded-lg text-[#c8c7d4] hover:bg-[#30303a] focus-visible:outline-2 focus-visible:outline-[#a0a0b0]" title="Close (Escape)" aria-label="Close keyboard shortcuts" onClick={() => window.ipc.toggleKeyHelp()}>
+              <h2 class="text-[var(--text-primary)] text-lg font-semibold">Keyboard shortcuts</h2>
+              <button type="button" class="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--row-hover-bg)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]" title="Close (Escape)" aria-label="Close keyboard shortcuts" onClick={() => window.ipc.toggleKeyHelp()}>
                 <Icon name="clear" />
               </button>
             </div>
-            <input ref={shortcutSearch} type="search" value={shortcutQuery()} onInput={e => setShortcutQuery(e.currentTarget.value)} aria-label="Search shortcuts" placeholder="Search shortcuts" class="w-full shrink-0 bg-[#222228] border border-[#30303a] rounded-lg px-3 py-2 mb-3 [@media(max-height:200px)]:mb-1 [@media(max-height:200px)]:py-1 text-sm text-[#fbfbfe] placeholder-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-[#a0a0b0]" />
-            <div ref={shortcutResultsRef} class="shortcut-results awrit-feedback-input min-h-0 overflow-y-auto overscroll-contain max-h-[60vh] pr-2 pb-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#a0a0b0]" role="region" aria-label="Shortcut results" tabIndex={0}>
-              <Show when={shortcutGroups().length} fallback={<p class="text-sm text-[#c8c7d4] py-3">No matching shortcuts</p>}>
+            <input ref={shortcutSearch} type="search" value={shortcutQuery()} onInput={e => setShortcutQuery(e.currentTarget.value)} aria-label="Search shortcuts" placeholder="Search shortcuts" class="w-full shrink-0 bg-[#1c1b22] border border-[var(--palette-border)] rounded-lg px-3 py-2 mb-3 [@media(max-height:200px)]:mb-1 [@media(max-height:200px)]:py-1 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]" />
+            <div ref={shortcutResultsRef} class="shortcut-results awrit-feedback-input min-h-0 overflow-y-auto overscroll-contain max-h-[60vh] pr-2 pb-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)]" role="region" aria-label="Shortcut results" tabIndex={0}>
+              <Show when={shortcutGroups().length} fallback={<p class="palette-empty">No matching shortcuts</p>}>
                 <For each={shortcutGroups()}>
                   {group => (
                     <section class="mb-5 last:mb-0" aria-label={group.name}>
@@ -2222,7 +2234,7 @@ export function Toolbar() {
                           <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-1.5">
                             <span class="text-[var(--text-primary)] text-sm">{item.action}</span>
                             <div class="min-w-0 max-w-full text-right">
-                              <kbd class="inline-block max-w-full break-words px-2 py-0.5 bg-[#30303a] rounded-md text-[#c8c7d4] text-xs font-mono">{item.keys[0]}</kbd>
+                              <kbd class="inline-block max-w-full break-words px-2 py-0.5 bg-[#1c1b22] border border-[var(--palette-border)] rounded-md text-[var(--text-primary)] text-xs font-mono">{item.keys[0]}</kbd>
 
                             </div>
                           </div>
@@ -2233,7 +2245,7 @@ export function Toolbar() {
                 </For>
                 <Show when={shortcutGroups().some(group => group.items.some(item => item.keys.length > 1))}>
                   <details class="text-xs text-[var(--text-muted)]">
-                    <summary class="cursor-pointer py-2 focus-visible:outline-2 focus-visible:outline-[#a0a0b0]">Additional shortcuts</summary>
+                    <summary class="cursor-pointer py-2 focus-visible:outline-2 focus-visible:outline-[var(--accent)]">Additional shortcuts</summary>
                     <For each={shortcutGroups().flatMap(group => group.items).filter(item => item.keys.length > 1)}>
                       {item => <div class="flex flex-wrap justify-between gap-2 py-1.5"><span>{item.action}</span><div class="flex flex-wrap gap-2"><For each={item.keys.slice(1)}>{key => <kbd class="break-words">{key}</kbd>}</For></div></div>}
                     </For>
@@ -2257,6 +2269,7 @@ export function Toolbar() {
                   req().url,
                   req().permission,
                   req().mediaTypes,
+                  true,
                 );
                 dismissPermissionPrompt();
               }}
@@ -2283,6 +2296,7 @@ export function Toolbar() {
                     req().url,
                     req().permission,
                     req().mediaTypes,
+                    true,
                   );
                   dismissPermissionPrompt();
                 }

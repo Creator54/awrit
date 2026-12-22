@@ -12,7 +12,7 @@ test('formatEditableKey round-trips Meta and Space cleanly through parseDesignKe
     binding: string,
   ) => string;
 
-  expect(formatEditableKey('<M-d>')).toBe('Meta+D');
+  expect(formatEditableKey('<M-d>')).toBe('Super/Cmd+D');
   expect(parseDesignKey(formatEditableKey('<M-d>'))).toEqual({ key: '<M-d>' });
   expect(formatEditableKey('<Space>')).toBe('Space');
   expect(parseDesignKey(formatEditableKey('<Space>'), { allowSingleKey: true })).toEqual({
@@ -271,7 +271,7 @@ test('refreshSettings and updateSetting ignore stale responses without dropping 
 
 test('requestConfirmClear ignores rapid double-click within 250ms', () => {
   const start = source.indexOf('  let confirmClearTimer:');
-  const end = source.indexOf('\n  const androidDirty =', start);
+  const end = source.indexOf('\n  const leaderNeedsModifier =', start);
   const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(source.slice(start, end));
   let confirm: 'history' | 'downloads' | null = null;
   let cleared = 0;

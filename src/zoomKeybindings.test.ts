@@ -12,7 +12,8 @@ for (const [action, initial, expected] of [
   ['zoomIn', 1, 1.1],
   ['zoomOut', 1.5, 1.4],
   ['zoomReset', 1.5, 1],
-  ['zoomIn', 2, 2],
+  ['zoomIn', 2, 2.1],
+  ['zoomIn', 3, 3],
   ['zoomOut', 0.5, 0.5],
 ] as const) {
   test(`${action} publishes actual zoom ${initial} → ${expected} to an open omnibox`, () => {

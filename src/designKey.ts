@@ -24,8 +24,9 @@ const MODIFIERS: Record<string, string> = {
   cmd: 'M',
   command: 'M',
   super: 'M',
+  'super/cmd': 'M',
 };
-const MODIFIER_NAMES: Record<string, string> = { C: 'Ctrl', A: 'Alt', S: 'Shift', M: 'Meta' };
+const MODIFIER_NAMES: Record<string, string> = { C: 'Ctrl', A: 'Alt', S: 'Shift', M: 'Super/Cmd' };
 const MODIFIER_ORDER = ['C', 'A', 'S', 'M'];
 
 /** Keys the viewer already uses; the feedback key must not shadow them. */
@@ -59,7 +60,7 @@ export function parseDesignKey(input: string, options?: { allowSingleKey?: boole
   const modifiers = new Set<string>();
   for (const part of parts) {
     const mod = MODIFIERS[part.toLowerCase()] ?? (part.length === 1 ? part.toUpperCase() : undefined);
-    if (!mod || !MODIFIER_ORDER.includes(mod)) return { error: `Unknown modifier "${part}". Use Ctrl, Alt, Shift or Meta.` };
+    if (!mod || !MODIFIER_ORDER.includes(mod)) return { error: `Unknown modifier "${part}". Use Ctrl, Alt, Shift or Super/Cmd.` };
     modifiers.add(mod);
   }
 
