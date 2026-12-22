@@ -1,3 +1,4 @@
+import './gpuStartup';
 import { normalizePaneLaunch } from './options';
 import { decodeAttach, StaleOwnerError } from './attach';
 import { startOwnerAgentIpc, type AgentPane } from './agentIpc';
@@ -26,17 +27,6 @@ import { createTerminalContext } from '../terminal/context';
 import { createInputHandler } from '../inputHandler';
 import { createWindowWithToolbar } from '../windows';
 import { getProfileSession, flushProfileSessions } from '../session';
-
-// Linux Chromium needs Vulkan for WebGPU on some backends, but forcing it on
-// Wayland can leave offscreen video frames blank. Respect explicit backend/feature flags.
-if (process.platform === 'linux') {
-  const backend = app.commandLine.getSwitchValue('ozone-platform');
-  const wayland = backend === 'wayland' ||
-    ((!backend || backend === 'auto') && Boolean(process.env.WAYLAND_DISPLAY || process.env.WAYLAND_SOCKET));
-  const features = app.commandLine.getSwitchValue('enable-features');
-  if (!wayland && !features.split(',').some((feature) => feature.split(/[<:]/, 1)[0] === 'Vulkan'))
-    app.commandLine.appendSwitch('enable-features', [features, 'Vulkan'].filter(Boolean).join(','));
-}
 
 // Remote owners run without a display; the bridge passes --ozone-platform=headless.
 const remoteOwner = process.argv.includes('--remote-owner');

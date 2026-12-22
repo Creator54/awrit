@@ -167,7 +167,9 @@ async function main(retried = false) {
         const fd = fs.openSync(log, 'a', 0o600);
         logStart = fs.fstatSync(fd).size;
         lostLock = false;
-        const child = spawn(electron, [entry, `--debug-port=${launch.debugPort}`, '--high-dpi-support=1'], {
+        // Ozone must be selected before Electron starts; changing it in JS mixes native surfaces.
+        const graphicsArgs = process.platform === 'linux' && process.env.DISPLAY ? ['--ozone-platform=x11'] : [];
+        const child = spawn(electron, [entry, ...graphicsArgs, `--debug-port=${launch.debugPort}`, '--high-dpi-support=1'], {
           detached: true,
           stdio: ['ignore', fd, fd],
         });

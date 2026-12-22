@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory(prefix='awrit-startup-test-') as root:
     env = dict(os.environ, NO_COLOR='1', HOME=root, XDG_CONFIG_HOME=root+'/config', XDG_DATA_HOME=root+'/data', AWRIT_ELECTRON=root+'/missing-electron', AWRIT_OWNER_ENTRY=sys.argv[2])
     if os.environ.get('AWRIT_TEST_EARLY_EXIT'):
         launcher = root+'/failed-electron'
-        with open(launcher, 'w') as f: f.write('#!/bin/sh\necho "FATAL sandbox helper misconfigured"\nexit 127\n')
+        with open(launcher, 'w') as f: f.write('#!/bin/sh\nprintf "%s\\n" "$@" > "'+root+'/owner-args"\necho "FATAL sandbox helper misconfigured"\nexit 127\n')
         os.chmod(launcher, 0o700)
         env['AWRIT_ELECTRON'] = launcher
     child = subprocess.Popen([sys.argv[1], sys.argv[3]], stdin=slave, stdout=slave, stderr=slave, env=env)
@@ -54,6 +54,9 @@ with tempfile.TemporaryDirectory(prefix='awrit-startup-test-') as root:
     assert (b'exited with code 127' if os.environ.get('AWRIT_TEST_EARLY_EXIT') else b'ENOENT') in output, output
     assert (b'FATAL sandbox helper misconfigured' in output) or not os.environ.get('AWRIT_TEST_EARLY_EXIT'), output
     assert b'\x1b' not in output, output
+    if os.environ.get('AWRIT_TEST_EARLY_EXIT'):
+        with open(root+'/owner-args') as f: args = f.read().splitlines()
+        assert ('--ozone-platform=x11' in args) == (sys.platform == 'linux' and bool(env.get('DISPLAY'))), args
 `;
   for (const earlyExit of [false, true]) {
   const result = spawnSync(
