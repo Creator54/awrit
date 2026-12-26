@@ -1,6 +1,6 @@
 ---
 name: awrit
-description: Show images, web pages, and Android screens to the user from a terminal agent session using the awrit CLI. Use when a visual preview would help and the user has opted in to awrit.
+description: Create and show visual explanations, sketches, diagrams and interactive artifacts beside a terminal conversation using Awrit. Use when a visual would help explain an idea, or to preview images, web pages and Android screens after the user has opted in.
 ---
 <!-- awrit-managed: skill v1 -->
 
@@ -12,6 +12,10 @@ Use the `awrit` CLI to show visuals. Check what works before promising anything.
 
 - `awrit capabilities --json` reports what was *detected* in the current terminal. Detected is not verified; if a step fails, say so.
 - `awrit context` (session start hook) prints guidance for the current session. Trust it over this file.
+
+## Visual explanations
+
+When a visual would materially improve the answer, run `awrit context --visualize` to load creation guidance and the bundled Anatomy drawing kit. The user need not name a tool or explicitly ask for a drawing. Prefer text when sufficient; respect permission to open a viewer. Create portable HTML/SVG, inspect the actual result, and reuse the artifact and viewer for revisions. Detailed kit instructions stay out of normal session context.
 
 ## Commands
 

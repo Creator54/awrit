@@ -206,6 +206,12 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
       return 0;
     }
     if (args.command === 'context') {
+      if (args.visualize) {
+        const { visualizationGuidance } = await import('./visualization');
+        const guidance = visualizationGuidance(process.env.AWRIT_SKILL_PATH);
+        process.stdout.write(args.json ? JSON.stringify({ guidance }) + '\n' : guidance);
+        return 0;
+      }
       const { detectCapabilities } = await import('./capabilities');
       const report = await detectCapabilities();
       const inTuios = Boolean(process.env.TUIOS_SESSION && process.env.TUIOS_PANE_ID);
@@ -301,6 +307,10 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
       const skillPath = process.env.AWRIT_SKILL_PATH;
       if (!launcher || !skillPath)
         throw new Error('Setup assets are missing; run through the Awrit launcher');
+      if (!args.uninstall) {
+        const { visualizationGuidance } = await import('./visualization');
+        visualizationGuidance(skillPath);
+      }
       let root: string | undefined;
       try {
         root = pluginRoot(process.env);
@@ -388,6 +398,10 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
       const skillPath = process.env.AWRIT_SKILL_PATH;
       if (!launcher || !skillPath)
         throw new Error('Setup assets are missing; run through the Awrit launcher');
+      if (!args.uninstall) {
+        const { visualizationGuidance } = await import('./visualization');
+        visualizationGuidance(skillPath);
+      }
       const receipt = setupClaudeDiscovery({
         home: homedir(),
         launcher,

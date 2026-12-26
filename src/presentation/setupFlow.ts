@@ -254,7 +254,9 @@ export async function setupAll(o: SetupFlowOptions): Promise<SetupFlowReceipt> {
         id,
         label: LABELS[id],
         hint: configured ? 'configured' : 'not configured',
-        description: DESCRIPTIONS[id],
+        description: o.uninstall
+          ? DESCRIPTIONS[id]
+          : `${DESCRIPTIONS[id]}; visual explanations with the bundled drawing kit`,
       };
     });
     const choices = available.map((id) => LABELS[id]);
@@ -866,6 +868,7 @@ export function formatSetupSummary(r: SetupFlowReceipt): string {
   }
   if (!r.uninstall && r.selected.length > 0) {
     out.push(`${cyan}│${reset}`);
+    out.push(`${cyan}│${reset}  ${cyan}Visual explanations:${reset} bundled guide and drawing kit; agents load it when useful.`);
     if (!r.dryRun) {
       out.push(
         `${cyan}│${reset}  ${dim}Next:${reset} ${bold}Start a new agent session and ask "show me the app".${reset}`,

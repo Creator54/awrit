@@ -82,6 +82,29 @@ function fixture() {
 }
 
 describe('setupAll', () => {
+  test('visualization guidance is consented, idempotent and removable without touching user text', async () => {
+    const { home, base } = fixture();
+    const file = path.join(home, '.codex/AGENTS.md');
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, 'User instructions\n');
+    const options = {
+      ...base,
+      settingsFile: path.join(home, 'settings.json'),
+      selectOne: async (_p: string, _c: string[], opts?: { defaultChoice?: string }) =>
+        opts?.defaultChoice ?? 'useful',
+      selectMany: (_p: string, choices: string[]) => choices.filter((x) => x === LABELS.codex),
+    };
+    await setupAll({ ...options, dryRun: true });
+    expect(readFileSync(file, 'utf8')).toBe('User instructions\n');
+    await setupAll(options);
+    const installed = readFileSync(file, 'utf8');
+    expect(installed).toContain('awrit context --visualize');
+    expect(installed).toContain('User instructions');
+    await setupAll(options);
+    expect(readFileSync(file, 'utf8')).toBe(installed);
+    await setupAll({ ...options, uninstall: true });
+    expect(readFileSync(file, 'utf8').trim()).toBe('User instructions');
+  });
   test('dry-run reference previews selected modifier without saving settings', async () => {
     const { home, base } = fixture();
     const settingsFile = path.join(home, 'settings.json');

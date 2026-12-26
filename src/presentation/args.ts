@@ -54,6 +54,7 @@ export interface PresentationArgs {
   claude: boolean;
   /** Emit a harness SessionStart hook JSON envelope from `context`. */
   hook: boolean;
+  visualize: boolean;
   uninstall: boolean;
   /** With --uninstall: also delete Awrit's saved data. */
   purge: boolean;
@@ -100,6 +101,7 @@ function parsePresentationArgsUnchecked(argv: string[]): PresentationArgs | null
     dryRun: false,
     claude: false,
     hook: false,
+    visualize: false,
     uninstall: false,
     purge: false,
     yes: false,
@@ -132,7 +134,7 @@ function parsePresentationArgsUnchecked(argv: string[]): PresentationArgs | null
     suppliedOptions.add(key);
     const booleans: Record<
       string,
-      'json' | 'help' | 'overwrite' | 'dryRun' | 'claude' | 'hook' | 'uninstall' | 'purge' | 'yes'
+      'json' | 'help' | 'overwrite' | 'dryRun' | 'claude' | 'hook' | 'visualize' | 'uninstall' | 'purge' | 'yes'
     > = {
       '--json': 'json',
       '--help': 'help',
@@ -141,6 +143,7 @@ function parsePresentationArgsUnchecked(argv: string[]): PresentationArgs | null
       '--dry-run': 'dryRun',
       '--claude': 'claude',
       '--hook': 'hook',
+      '--visualize': 'visualize',
       '--uninstall': 'uninstall',
       '--purge': 'purge',
       '--yes': 'yes',
@@ -292,9 +295,11 @@ function parsePresentationArgsUnchecked(argv: string[]): PresentationArgs | null
     throw new Error('capabilities takes no target');
   if (result.command === 'context' && result.target)
     throw new Error('context takes no target');
+  if (result.visualize && (result.claude || result.hook || result.harness || result.browsing))
+    throw new Error('--visualize cannot be combined with --claude, --hook, --harness or --browsing');
   const allowed: Record<PresentationCommand, string[]> = {
     capabilities: [],
-    context: ['--claude', '--hook', '--harness', '--browsing'],
+    context: ['--claude', '--hook', '--harness', '--browsing', '--visualize'],
     inline: ['--width', '--height', '--text', '--columns', '--layout'],
     show: [
       '--mode',

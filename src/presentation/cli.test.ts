@@ -687,6 +687,23 @@ test('context is empty outside Kitty', async () => {
   expect(JSON.parse(json.text).guidance).toBe('');
 });
 
+test('visualization guide is available without an open viewer and errors on a missing bundle', async () => {
+  const skill = path.resolve('skills/awrit/SKILL.md');
+  const result = await context(['--visualize', '--json'], { AWRIT_SKILL_PATH: skill });
+  expect(result.code).toBe(0);
+  expect(JSON.parse(result.text).guidance).toContain('Create → show → inspect → revise');
+  const missing = await context(['--visualize'], { AWRIT_SKILL_PATH: '/nonexistent/SKILL.md' });
+  expect(missing.code).not.toBe(0);
+  const setupMissing = await run(['setup', 'agents', '--claude', '--dry-run'], {
+    ...hostIsolatedEnv(),
+    HOME: '/nonexistent-awrit-home',
+    AWRIT_LAUNCHER: '/fake/awrit',
+    AWRIT_SKILL_PATH: '/nonexistent/SKILL.md',
+  });
+  expect(setupMissing.code).not.toBe(0);
+  expect(setupMissing.stderr).toContain('Missing visualization asset: GUIDE.md');
+});
+
 test('context rejects an unknown harness', async () => {
   expect((await context(['--harness', 'nope'], kitty)).code).toBe(2);
 });

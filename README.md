@@ -24,6 +24,7 @@
 - [x] Android via ADB (`awrit device --help`); managed emulators need Linux x86_64 with KVM
 - [x] Remote browser over SSH, experimental (`awrit show URL --host HOST`)
 - [x] Agent setup for Claude Code, Codex, OpenCode, Pi and more (`awrit setup`)
+- [x] Agent-selectable visual explanations: portable diagrams and interactive figures, with a bundled Anatomy kit loaded on demand (`awrit context --visualize`)
 - [x] Settings, history and downloads in the address bar
 - [x] Site permissions and cookie clearing
 
