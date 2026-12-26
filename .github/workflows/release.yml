@@ -6,23 +6,112 @@ name: Release
   workflow_dispatch:
 permissions:
   contents: write
-  pull-requests: write
 jobs:
-  # Conventional commits drive the version: fix -> patch, feat -> minor.
-  # Merging the release PR bumps package.json, updates CHANGELOG.md and tags.
+  # Direct auto-release on push to main (no release PRs):
+  # breaking (! / BREAKING CHANGE) -> major, feat -> minor, fix/perf -> patch.
   version:
+    if: github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(release):')
     runs-on: ubuntu-24.04
+    concurrency:
+      group: release-version-main
+      cancel-in-progress: false
     outputs:
-      created: ${{ steps.rp.outputs.release_created }}
-      tag: ${{ steps.rp.outputs.tag_name }}
+      created: ${{ steps.rel.outputs.created }}
+      tag: ${{ steps.rel.outputs.tag }}
     steps:
-      - id: rp
-        if: github.event_name == 'push'
-        uses: googleapis/release-please-action@v5
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: rel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          result=$(python3 - <<'PY'
+          import re, subprocess
+
+          tags_raw = subprocess.check_output(
+              ["git", "tag", "-l", "v*", "--sort=-v:refname"], text=True
+          )
+          semver_re = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+          last_tag = next((t.strip() for t in tags_raw.splitlines() if semver_re.match(t.strip())), "")
+
+          rev_range = f"{last_tag}..HEAD" if last_tag else "HEAD"
+          subjects = subprocess.check_output(
+              ["git", "log", "--format=%s", rev_range], text=True
+          )
+          bodies = subprocess.check_output(
+              ["git", "log", "--format=%B", rev_range], text=True
+          )
+
+          breaking_subj = re.compile(r"^[a-z]+(\([^)]+\))?!:", re.M)
+          breaking_body = re.compile(r"^BREAKING[ -]CHANGE:", re.M)
+          feat_subj = re.compile(r"^feat(\([^)]+\))?:", re.M)
+          patch_subj = re.compile(r"^(fix|perf)(\([^)]+\))?:", re.M)
+
+          if breaking_subj.search(subjects) or breaking_body.search(bodies):
+              bump = "major"
+          elif feat_subj.search(subjects):
+              bump = "minor"
+          elif patch_subj.search(subjects):
+              bump = "patch"
+          else:
+              print("none")
+              raise SystemExit(0)
+
+          if last_tag:
+              maj, min_, pat = map(int, semver_re.match(last_tag).groups())
+          else:
+              maj, min_, pat = 0, 0, 0
+          if bump == "major":
+              maj, min_, pat = maj + 1, 0, 0
+          elif bump == "minor":
+              min_, pat = min_ + 1, 0
+          else:
+              pat += 1
+          ver = f"{maj}.{min_}.{pat}"
+
+          for path, pattern in [
+              ("package.json", r'("version"\s*:\s*")[^"]+(")'),
+              ("src/content-preload.js", r"(version:\s*')[^']+(')"),
+          ]:
+              with open(path, "r", encoding="utf-8") as f:
+                  text = f.read()
+              updated, count = re.subn(pattern, rf"\g<1>{ver}\g<2>", text, count=1)
+              if count != 1:
+                  raise SystemExit(f"Expected 1 version field in {path}, got {count}")
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(updated)
+          print(ver)
+          PY
+          )
+          if [ "$result" = "none" ]; then
+            echo "No releasable commits since latest semver tag"
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          ver="$result"
+          tag="v${ver}"
+          if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+            echo "Tag ${tag} already exists" >&2
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json src/content-preload.js
+          git commit -m "chore(release): ${tag} [skip ci]"
+          git tag -a "$tag" -m "$tag"
+          git push --atomic origin HEAD:main "refs/tags/${tag}"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --draft --title "$tag" --generate-notes
+          fi
+          echo "created=true" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
 
   build:
     needs: version
-    if: needs.version.outputs.created == 'true' || github.event_name == 'workflow_dispatch'
+    if: ${{ !cancelled() && ((needs.version.result == 'success' && needs.version.outputs.created == 'true') || github.event_name == 'workflow_dispatch') }}
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -75,3 +164,23 @@ jobs:
         run: |
           shopt -s nullglob
           gh release upload ${{ needs.version.outputs.tag }} lumek-${{ matrix.target }}.tar.gz* --clobber
+
+  # Publish once at least one build uploaded assets, so install.sh never sees an empty latest release.
+  publish:
+    needs: [version, build]
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.version.outputs.created == 'true' }}
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          set -euo pipefail
+          tag="${{ needs.version.outputs.tag }}"
+          count=$(gh release view "$tag" --json assets --jq '.assets | length')
+          if [ "$count" -eq 0 ]; then
+            echo "Refusing to publish empty release $tag" >&2
+            exit 1
+          fi
+          gh release edit "$tag" --draft=false --latest
+          echo "Published $tag with $count asset(s)"
