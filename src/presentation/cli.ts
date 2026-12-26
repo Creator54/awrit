@@ -934,13 +934,17 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
         }
         regionBox = { x: parts[0], y: parts[1], width: parts[2], height: parts[3] };
       }
-      const { resolveKittyContext } = await import('./kittyDiscovery');
-      const ctx = await resolveKittyContext({ timeoutMs: 40 });
-      const parsedWid =
-        ctx?.sourceWindowId ??
-        (process.env.KITTY_WINDOW_ID ? Number(process.env.KITTY_WINDOW_ID) : NaN);
-      const sourceWindowId =
-        Number.isSafeInteger(parsedWid) && parsedWid > 0 ? parsedWid : undefined;
+      let sourceWindowId: number | undefined;
+      // Preserve TUIOS_PANE_ID via createFrozenCapture's currentSourceWindowId() instead of overriding with outer Kitty window id.
+      if (!process.env.TUIOS_PANE_ID?.trim()) {
+        const { resolveKittyContext } = await import('./kittyDiscovery');
+        const ctx = await resolveKittyContext({ timeoutMs: 40 });
+        const parsedWid =
+          ctx?.sourceWindowId ??
+          (process.env.KITTY_WINDOW_ID ? Number(process.env.KITTY_WINDOW_ID) : NaN);
+        sourceWindowId =
+          Number.isSafeInteger(parsedWid) && parsedWid > 0 ? parsedWid : undefined;
+      }
       const capture = await createFrozenCapture({
         target: args.target ? resolvePresentationTarget(args.target).url : undefined,
         region: regionBox,

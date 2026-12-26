@@ -807,6 +807,88 @@ test('show navigated receipt preserves non-numeric TUIOS pane IDs', async () => 
   }
 });
 
+test('capture preserves TUIOS_PANE_ID instead of overriding with outer Kitty discovery', async () => {
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const net = await import('node:net');
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-cli-tuios-capture-'));
+  const testSock = path.join(dir, 'cap.sock');
+  const preload = path.join(dir, 'mock-discovery.ts');
+  writeFileSync(
+    preload,
+    `import { mock } from 'bun:test'; mock.module(${JSON.stringify(path.join(import.meta.dir, 'kittyDiscovery.ts'))}, () => ({ resolveKittyContext: async () => ({ sourceWindowId: 7, endpoint: 'unix:/test-socket' }) }));\n`,
+  );
+  const sourcePane = '7a43ee45-a646-4619-9a51-a57c9e96d9be';
+  const viewerPane = '9b11ff22-1234-5678-9abc-def012345678';
+  const pngBase64 =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const seenSourceIds: unknown[] = [];
+  const server = net.createServer((sock) => {
+    let buf = '';
+    sock.on('data', (d) => {
+      buf += d.toString();
+      const lines = buf.split('\n');
+      buf = lines.pop() || '';
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const msg = JSON.parse(line);
+        seenSourceIds.push([msg.type, msg.sourceWindowId]);
+        if (msg.type === 'viewer:status') {
+          const viewers =
+            msg.sourceWindowId === sourcePane
+              ? [{ paneId: viewerPane, url: 'https://example.com/', loading: false, designMode: false }]
+              : [];
+          sock.write(
+            JSON.stringify({
+              type: 'viewer:status:response',
+              requestId: msg.requestId,
+              ok: true,
+              data: { viewers },
+            }) + '\n',
+          );
+        } else if (msg.type === 'capture:request') {
+          sock.write(
+            JSON.stringify({
+              type: 'capture:request:response',
+              requestId: msg.requestId,
+              ok: msg.sourceWindowId === sourcePane,
+              data: { base64: pngBase64, url: 'https://example.com/', paneId: viewerPane },
+            }) + '\n',
+          );
+        }
+      }
+    });
+  });
+  await new Promise((resolve) => server.listen(testSock, () => resolve(undefined)));
+  try {
+    const child = Bun.spawn([process.execPath, '--preload', preload, entry, 'capture', '--json'], {
+      env: {
+        ...hostIsolatedEnv(),
+        TUIOS_SESSION: 's1',
+        TUIOS_PANE_ID: sourcePane,
+        LUMEK_IPC_SOCKET: testSock,
+        XDG_DATA_HOME: dir,
+      },
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    expect({ code, stderr }).toEqual({ code: 0, stderr: '' });
+    expect(JSON.parse(stdout).captureOrigin).toEqual({ kind: 'live-viewer', paneId: viewerPane });
+    expect(seenSourceIds).toEqual([
+      ['viewer:status', sourcePane],
+      ['capture:request', sourcePane],
+    ]);
+  } finally {
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('show video rejects unsupported layout flags instead of dropping them', async () => {
   const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
