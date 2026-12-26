@@ -129,7 +129,7 @@ window.addEventListener('message', (event) => {
 try {
   contextBridge.exposeInMainWorld('lumek', {
     isAwrit: true,
-    version: '2.8.0', // auto-release version
+    version: '2.9.0', // auto-release version
     openExternal: (url) => {
       ipcRenderer.send('awrit:open-external', url);
     },
