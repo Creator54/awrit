@@ -92,3 +92,12 @@ test('error page light styles follow the terminal scheme, not the Electron theme
   expect(page('dark')).toContain('@media not all {');
   expect(page()).toContain('@media not all {');
 });
+
+test('recovery pages use distinct grouped icons for network, file, cert, and crash states', () => {
+  const iconOf = (html: string) => html.match(/<svg class="icon"[\s\S]*?<\/svg>/)?.[0] ?? '';
+  const network = iconOf(generateErrorPage({ errorCode: -106, errorDescription: 'ERR_INTERNET_DISCONNECTED', failedUrl: 'https://a.test' }));
+  const file = iconOf(generateErrorPage({ errorCode: -6, errorDescription: 'ERR_FILE_NOT_FOUND', failedUrl: 'file:///a' }));
+  const cert = iconOf(generateErrorPage({ errorCode: -202, errorDescription: 'ERR_CERT_AUTHORITY_INVALID', failedUrl: 'https://a.test' }));
+  const crash = iconOf(generateCrashPage({ reason: 'crashed', exitCode: 1, failedUrl: 'https://a.test' }));
+  expect(new Set([network, file, cert, crash]).size).toBe(4);
+});

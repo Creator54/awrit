@@ -134,7 +134,14 @@ export function generateErrorPage({
     message: 'Try again in a moment.',
   };
 
-  return recoveryPage(info.title, info.message, failedUrl, `${errorDescription} (${errorCode})`, scheme);
+  return recoveryPage(
+    info.title,
+    info.message,
+    failedUrl,
+    `${errorDescription} (${errorCode})`,
+    scheme,
+    errorIconForCode(errorCode),
+  );
 }
 
 export function generateCrashPage(details: {
@@ -149,7 +156,24 @@ export function generateCrashPage(details: {
     details.failedUrl,
     `${details.reason} (exit ${details.exitCode})`,
     details.scheme,
+    'crash',
   );
+}
+
+type RecoveryIcon = 'network' | 'file' | 'cert' | 'crash';
+
+const RECOVERY_ICONS: Record<RecoveryIcon, string> = {
+  network:
+    '<path d="M2 8.8a15 15 0 0 1 4.2-2.7M22 8.8a15 15 0 0 0-11.3-3.5M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2.1-1.6M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M2 2l20 20"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9.5 13l5 5m0-5-5 5"/>',
+  cert: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4m0 4h.01"/>',
+  crash: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18m-11 4 4 4m0-4-4 4"/>',
+};
+
+function errorIconForCode(errorCode: number): RecoveryIcon {
+  if (errorCode === -6 || errorCode === -300 || errorCode === -301) return 'file';
+  if (errorCode === -200 || errorCode === -201 || errorCode === -202) return 'cert';
+  return 'network';
 }
 
 function recoveryPage(
@@ -158,6 +182,7 @@ function recoveryPage(
   failedUrl: string,
   diagnostics: string,
   scheme: 'light' | 'dark' = 'dark',
+  icon: RecoveryIcon = 'network',
 ): string {
   return `<!DOCTYPE html>
 <html lang="en">
@@ -177,8 +202,10 @@ function recoveryPage(
     .url { overflow-wrap: anywhere; font-size: 13px; margin: 8px 0; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; }
     button { font: inherit; font-size: 13px; min-height: 36px; padding: 6px 12px;
+      display: inline-flex; align-items: center; gap: 6px;
       border: 1px solid #767676; border-radius: 8px; background: transparent;
       color: #eaeaea; cursor: pointer; }
+    button svg { width: 15px; height: 15px; flex: none; }
     button:hover { background: #1e1e1e; }
     .primary { color: #0e0e0e; background: #eaeaea; border-color: #eaeaea; }
     .primary:hover { background: #cfcfcf; border-color: #cfcfcf; }
@@ -207,14 +234,14 @@ function recoveryPage(
 </head>
 <body>
   <main>
-    <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
-      <circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/>
+    <svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      ${RECOVERY_ICONS[icon]}
     </svg>
     <h1>${escapeHtml(title)}</h1>
     <p>${escapeHtml(message)}</p>
     <div class="actions">
-      <button class="primary" id="awrit-retry">Retry</button>
-      <button id="awrit-back">Go back</button>
+      <button class="primary" id="awrit-retry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>Retry</button>
+      <button id="awrit-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5"/></svg>Back</button>
     </div>
     <details><summary>Details</summary>
       ${failedUrl.startsWith('data:') ? '' : `<p class="url">${escapeHtml(failedUrl)}</p>`}
