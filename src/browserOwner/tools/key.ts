@@ -32,9 +32,16 @@ export const MAX_KEYS = 40;
 /** Apps that poll input once per frame (canvas, WebAssembly) can miss keys sent back to back. */
 const KEY_GAP_MS = 30;
 
+const ARROW_KEYS: Record<string, string> = {
+  ArrowLeft: 'Left',
+  ArrowRight: 'Right',
+  ArrowUp: 'Up',
+  ArrowDown: 'Down',
+};
+
 /** Sends one trusted key press. Throws if the page is gone. */
 export function pressKey(wc: WebContents, key: string, modifiers: Modifier[] = []): void {
-  const keyCode = key === ' ' ? 'Space' : key;
+  const keyCode = key === ' ' ? 'Space' : (Object.hasOwn(ARROW_KEYS, key) ? ARROW_KEYS[key] : key);
   wc.sendInputEvent({ type: 'keyDown', keyCode, modifiers });
   // Chromium inserts text and submits forms from the char event, so printable keys and
   // Enter (as "\r") need one; Ctrl/Alt/Meta combinations are shortcuts and do not.

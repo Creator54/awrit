@@ -91,6 +91,26 @@ describe('performKey', () => {
     expect(events[1].keyCode).toBe('Escape');
   });
 
+  test('normalizes DOM arrow names to Electron key codes', async () => {
+    const events: any[] = [];
+    const wc: any = {
+      sendInputEvent: (evt: any) => events.push(evt),
+      executeJavaScript: async () => null,
+    };
+    for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) await performKey(wc, { key, previewMs: 0 });
+    expect(events.filter(e => e.type === 'keyDown').map(e => e.keyCode)).toEqual(['Left', 'Right', 'Up', 'Down']);
+  });
+
+  test('does not resolve Object.prototype names as key codes', async () => {
+    const events: any[] = [];
+    const wc: any = {
+      sendInputEvent: (evt: any) => events.push(evt),
+      executeJavaScript: async () => null,
+    };
+    await performKey(wc, { key: 'toString', previewMs: 0 });
+    expect(events.filter(e => e.type === 'keyDown').map(e => e.keyCode)).toEqual(['toString']);
+  });
+
   test('sends Enter as a carriage-return char so forms submit', async () => {
     const events: any[] = [];
     const wc: any = {
