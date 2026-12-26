@@ -1226,18 +1226,7 @@ export function Toolbar() {
                   }
                   aria-label={`Site information: ${connectionOf(lastCommittedUrl()) === 'secure' ? 'connection is secure' : 'connection is not secure'}`}
                 >
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d={
-                        connectionOf(lastCommittedUrl()) === 'secure'
-                          ? 'M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z'
-                          : 'M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.008v.008H12v-.008z'
-                      }
-                    />
-                  </svg>
+                  <Icon name={connectionOf(lastCommittedUrl()) === 'secure' ? 'lock' : 'alert'} class="w-4 h-4" />
                 </button>
               </Show>
 
@@ -2053,68 +2042,13 @@ export function Toolbar() {
                   >
                     <div class="suggestion-icon flex-shrink-0">
                       {item.isSearch ? (
-                        <svg
-                          class="w-4 h-4"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="1.5"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2.5"
-                            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                          />
-                        </svg>
+                        <Icon name="search" class="w-4 h-4" />
                       ) : item.type === 'command' ? (
-                        <svg
-                          class="w-4 h-4"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="1.5"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          viewBox="0 0 24 24"
-                        >
-                          <path d="M4 17l6-6-6-6M12 19h8" />
-                        </svg>
+                        <Icon name="terminal" class="w-4 h-4" />
+                      ) : item.type === 'action' ? (
+                        <Icon name={item.url === lastCommittedUrl() ? 'rotate-cw' : 'arrow-up-right'} class="w-4 h-4" />
                       ) : (
-                        <svg
-                          class="w-4 h-4"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="1.5"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          viewBox="0 0 24 24"
-                        >
-                          <Show
-                            when={item.type === 'action'}
-                            fallback={
-                              item.type === 'tab' ? (
-                                <>
-                                  <rect x="3" y="5" width="18" height="14" rx="2" />
-                                  <path d="M3 9h18" />
-                                </>
-                              ) : (
-                                <>
-                                  <circle cx="12" cy="12" r="9" />
-                                  <path d="M12 7v5l3 2" />
-                                </>
-                              )
-                            }
-                          >
-                            <Show
-                              when={item.url === lastCommittedUrl()}
-                              fallback={<path d="M7 17 17 7M7 7h10v10" />}
-                            >
-                              <path d="M20 7v5h-5M19 12a7 7 0 1 0-2 5" />
-                            </Show>
-                          </Show>
-                        </svg>
+                        <Icon name={item.type === 'tab' ? 'tab' : 'clock'} class="w-4 h-4" />
                       )}
                     </div>
                     <div class="flex items-center gap-2 overflow-hidden flex-1">
@@ -2165,19 +2099,7 @@ export function Toolbar() {
                           removeFromHistory(item.url);
                         }}
                       >
-                        <svg
-                          class="w-3.5 h-3.5"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2.5"
-                            d="M6 18L18 6M6 6l12 12"
-                          />
-                        </svg>
+                        <Icon name="clear" class="w-3.5 h-3.5" />
                       </button>
                     </Show>
                   </div>
