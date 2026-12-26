@@ -2,7 +2,7 @@ name: Checks
 'on':
   pull_request:
   push:
-    branches: [electron]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

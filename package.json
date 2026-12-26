@@ -5,7 +5,7 @@
   "main": "index.js",
   "author": "Chase Colman",
   "license": "BSD-3-Clause",
-  "homepage": "https://github.com/Creator54/awrit",
+  "homepage": "https://github.com/creator54/lumek",
   "engines": {
     "node": ">=22.12.0"
   },

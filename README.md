@@ -24,7 +24,7 @@
 - [x] Android via ADB (`lumek device --help`); managed emulators need Linux x86_64 with KVM
 - [x] Remote browser over SSH, experimental (`lumek show URL --host HOST`)
 - [x] Agent setup for Claude Code, Codex, OpenCode, Pi and more (`lumek setup`)
-- [x] Agent-selectable visual explanations: portable diagrams and interactive figures, with a bundled Anatomy kit loaded on demand (`lumek context --visualize`)
+- [x] Agent-selectable visual explanations: portable diagrams and interactive figures, with a bundled [Anatomy](https://github.com/wheresryan22/anatomy) kit loaded on demand (`lumek context --visualize`)
 - [x] Settings, history and downloads in the address bar
 - [x] Site permissions and cookie clearing
 
@@ -38,19 +38,19 @@
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Creator54/awrit/electron/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/creator54/lumek/main/install.sh | sh
 ```
 
 With Nix:
 
 ```bash
-nix profile install github:creator54/awrit
+nix profile install github:creator54/lumek
 ```
 
 From source:
 
 ```bash
-git clone https://github.com/Creator54/awrit.git lumek
+git clone https://github.com/creator54/lumek.git
 cd lumek && nix run .
 ```
 

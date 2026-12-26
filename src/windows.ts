@@ -201,7 +201,7 @@ export function cycleFocus(): boolean {
  */
 export async function createWindowWithToolbar(
   size: { width: number; height: number },
-  initialUrl = 'https://github.com/Creator54/awrit',
+  initialUrl = 'https://github.com/creator54/lumek',
   windowOptions: {
     urlBarVisible?: boolean;
     searchEngine?: string;

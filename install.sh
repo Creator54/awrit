@@ -1,8 +1,8 @@
 #!/bin/sh
 # Lumek install/uninstall script.
-#   Install:   curl -fsSL https://raw.githubusercontent.com/Creator54/awrit/electron/install.sh | sh
+#   Install:   curl -fsSL https://raw.githubusercontent.com/creator54/lumek/main/install.sh | sh
 #   Uninstall (NixOS): nix profile remove lumek
-#   Uninstall (tarball): curl -fsSL https://raw.githubusercontent.com/Creator54/awrit/electron/install.sh | sh -s -- --uninstall
+#   Uninstall (tarball): curl -fsSL https://raw.githubusercontent.com/creator54/lumek/main/install.sh | sh -s -- --uninstall
 #
 # Environment:
 #   LUMEK_VERSION  release tag to install, e.g. v2.1.0 (default: latest)
@@ -11,7 +11,7 @@
 #   LUMEK_BASE_URL override the download location (for testing)
 set -eu
 
-REPO=Creator54/awrit
+REPO=creator54/lumek
 PREFIX=${LUMEK_PREFIX:-$HOME/.local}
 LIB=$PREFIX/lib/lumek
 BIN=$PREFIX/bin

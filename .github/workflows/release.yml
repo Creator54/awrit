@@ -1,7 +1,7 @@
 name: Release
 'on':
   push:
-    branches: [electron]
+    branches: [main]
   # Builds and tests the archives without releasing; download them from the run.
   workflow_dispatch:
 permissions:
