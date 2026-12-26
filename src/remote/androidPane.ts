@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { type AdbServerInstance, createAdbControl } from '../adb/adbControl';
 import { captureDeviceScreenshot, getAdbSerialForDevice } from '../adb/androidManager';
+import { BATCH_TOOL_METADATA, runToolBatch } from '../browserOwner/tools/batch';
 import { createAndroidHttpTools } from './androidTools';
 import type { FrameSink } from './frameSink';
 import type { RemotePane, Viewport } from './owner';
@@ -336,8 +337,17 @@ export function createAndroidPane(
         capabilities: { capture: true, tools: true, input: ['key', 'text', 'pointer'] },
       },
     }),
-    callTool: async (name, params) => toJson(await tools.call(name, params)),
-    listTools: () => toJson({ tools: tools.list() }),
+    callTool: async (name, params) => {
+      if (name === 'batch') {
+        return toJson(
+          await runToolBatch(params, (step) => tools.call(step.name, step.input), {
+            isCancelled: () => closed,
+          }),
+        );
+      }
+      return toJson(await tools.call(name, params));
+    },
+    listTools: () => toJson({ tools: [...tools.list(), BATCH_TOOL_METADATA] }),
     capture: async () => {
       const shot = await capture(device);
       if (!shot.ok || !shot.base64) {

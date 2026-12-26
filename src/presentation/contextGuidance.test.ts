@@ -25,6 +25,7 @@ test('all harnesses get text-first observations and precise optional vision hand
   for (const harness of HARNESSES) {
     const guidance = contextGuidance(harness);
     expect(guidance).toContain('Prefer text/snapshot');
+    expect(guidance).toContain('lumek tool batch');
     expect(guidance).toContain('does not prove task success');
     expect(guidance).toContain('vision helper');
     expect(guidance).toContain('imagePath, dimensions, task and one specific question');

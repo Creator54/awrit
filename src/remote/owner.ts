@@ -4,6 +4,7 @@ import { PassThrough } from 'node:stream';
 import type { TermEvent } from 'awrit-native-rs';
 import { ownerBuildIdentity } from '../browserOwner/build';
 import { capturePagePng } from '../browserOwner/pageCapture';
+import { BATCH_TOOL_METADATA, runToolBatch } from '../browserOwner/tools/batch';
 import { encodeFrame, FrameDecoder } from '../browserOwner/protocol';
 import type { InitialFrame } from '../tty/kittyGraphics';
 import type { WindowView } from '../windows';
@@ -1201,6 +1202,26 @@ export async function startElectronOwner(onIdle: () => void): Promise<RunningOwn
           return serialize(async () => {
             const current = view;
             if (closed || !current) throw new Error('The remote page is not ready');
+            if (name === 'batch') {
+              const out = await runToolBatch(
+                params,
+                async (step, remainingMs) => {
+                  const def = tools.get(step.name);
+                  await tools.validate(step.name, step.input);
+                  return withTimeout(
+                    () => def.handler(step.input, { webContents: current.content.webContents }),
+                    Math.min(def.timeoutMs, remainingMs),
+                  );
+                },
+                {
+                  isCancelled: () => closed,
+                  validateStep: async (step) => {
+                    await tools.validate(step.name, step.input);
+                  },
+                },
+              );
+              return toJson(out);
+            }
             const def = tools.get(name);
             await tools.validate(name, params);
             const value = await withTimeout(
@@ -1211,7 +1232,7 @@ export async function startElectronOwner(onIdle: () => void): Promise<RunningOwn
           });
         },
         listTools() {
-          return toJson({ tools: tools.listTools() });
+          return toJson({ tools: [...tools.listTools(), BATCH_TOOL_METADATA] });
         },
         capture(options) {
           return serialize(async () => {

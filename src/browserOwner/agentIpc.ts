@@ -7,12 +7,18 @@ import type { WebContents } from 'electron';
 import type { WindowView } from '../windows';
 import { capturePagePng } from './pageCapture';
 import { matchPane, type PaneIdentity, type PaneTarget, selectPane } from './target';
-import { createBrowserToolRegistry } from './tools/browserTools';
+import {
+  BATCH_DEADLINE_MS,
+  BATCH_TOOL_METADATA,
+  runToolBatch,
+} from './tools/batch';
 import { createDispatcher, type DocumentId } from './tools/dispatch';
 import { createNavigationTracker } from './tools/navigation';
 import { markAgentActivity, showUserInControl } from './tools/preview';
 import { waitForUserIdle } from './tools/userActivity';
 import { associateViewer } from './viewerAssociation';
+
+import { createBrowserToolRegistry } from './tools/browserTools';
 
 export interface AgentPane extends PaneIdentity {
   view: WindowView;
@@ -235,7 +241,8 @@ export async function startOwnerAgentIpc(getPanes: () => AgentPane[]): Promise<I
   server.onRequest('tools:list', async (request) => {
     const pane = await choose(request).catch(() => undefined);
     const android = pane?.androidTools?.();
-    return { tools: android ? android.list() : registry.listTools() };
+    const tools = android ? android.list() : registry.listTools();
+    return { tools: [...tools, BATCH_TOOL_METADATA] };
   });
   server.onRequest('tool:call', async (request, socket) => {
     const pane = await choose(request);
@@ -248,31 +255,52 @@ export async function startOwnerAgentIpc(getPanes: () => AgentPane[]): Promise<I
     const agent = Reflect.get(request, 'agent');
     if (typeof agent === 'string' && wc) markAgentActivity(wc, agent.slice(0, 24));
     const android = pane.androidTools?.();
-    if (android) {
-      if (
-        name !== 'snapshot' &&
-        !(await waitForUserIdle(() => (wc ? showUserInControl(wc) : true)))
-      ) {
-        return { ok: false, error: 'The user is using the device right now. Try again in a moment.' };
-      }
-      return android.call(name, input);
-    }
-    if (!wc) return { ok: false, outcome: 'not-started' };
     const requested = Reflect.get(request, 'timeoutMs');
-    const timeoutMs = Math.min(
-      30000,
-      Math.max(1, typeof requested === 'number' ? requested : 10000),
-    );
-
-    // Pin the call to the document the pane shows right now; navigation during the call
-    // makes the dispatcher refuse to run queued work against the new page.
-    const doc: DocumentId = currentDocument(wc);
-    dispatcher.updatePaneBinding(pane.id, {
-      currentDocument: doc,
-      clientSocket: socket,
-      webContents: wc,
-    });
-    return dispatcher.call(pane.id, name, input, doc, timeoutMs);
+    const hasTimeout = typeof requested === 'number' && Number.isFinite(requested);
+    const timeoutMs = Math.min(30000, Math.max(1, hasTimeout ? requested : 10000));
+    const runSingle = async (stepName: string, stepInput: unknown, stepTimeoutMs: number) => {
+      if (socket.destroyed) return { ok: false, error: 'Client disconnected' };
+      if (android) {
+        if (
+          stepName !== 'snapshot' &&
+          !(await waitForUserIdle(() => (wc ? showUserInControl(wc) : true)))
+        ) {
+          return {
+            ok: false,
+            error: 'The user is using the device right now. Try again in a moment.',
+          };
+        }
+        return android.call(stepName, stepInput);
+      }
+      const liveWc = safeWebContents(pane);
+      if (!liveWc) return { ok: false, outcome: 'not-started' };
+      // Pin each call to the live document so earlier navigate steps advance the doc lane cleanly.
+      const doc: DocumentId = currentDocument(liveWc);
+      dispatcher.updatePaneBinding(pane.id, {
+        currentDocument: doc,
+        clientSocket: socket,
+        webContents: liveWc,
+      });
+      return dispatcher.call(pane.id, stepName, stepInput, doc, stepTimeoutMs);
+    };
+    if (name === 'batch') {
+      const batchBudget = hasTimeout ? timeoutMs : BATCH_DEADLINE_MS;
+      return runToolBatch(
+        input,
+        (step, remainingMs) => runSingle(step.name, step.input, remainingMs),
+        {
+          deadlineMs: batchBudget,
+          isCancelled: () => socket.destroyed,
+          validateStep: android
+            ? undefined
+            : async (step) => {
+                await registry.validate(step.name, step.input);
+              },
+        },
+      );
+    }
+    if (!android && !wc) return { ok: false, outcome: 'not-started' };
+    return runSingle(name, input, timeoutMs);
   });
   server.onHandshake = async (client) => {
     if (client.windowId) await resolveTarget({ sourceWindowId: client.windowId });

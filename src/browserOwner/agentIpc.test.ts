@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { BATCH_MAX_STEPS, runToolBatch } from './tools/batch';
 import { selectPaneWithDiagnostic } from './agentIpc';
 import { createDispatcher } from './tools/dispatch';
 import { createRegistry } from './tools/registry';
@@ -149,4 +150,148 @@ test('socket disconnect cleans up dispatcher state', async () => {
   // Next call on same paneId should fail (binding removed)
   const result = await dispatcher.call(paneId, 'test', {}, doc, 5000);
   expect(result).toEqual({ ok: false, outcome: 'not-started' });
+});
+
+test('runToolBatch runs steps sequentially and stops on first error by default', async () => {
+  const seen: string[] = [];
+  const okRes = await runToolBatch(
+    { steps: [{ name: 'navigate', input: { url: 'https://a.test' } }, { name: 'text' }] },
+    async (step) => {
+      seen.push(step.name);
+      return { ok: true, result: { step: step.name } };
+    },
+  );
+  expect(okRes).toEqual({
+    ok: true,
+    completed: 2,
+    total: 2,
+    results: [
+      { index: 0, name: 'navigate', ok: true, result: { step: 'navigate' } },
+      { index: 1, name: 'text', ok: true, result: { step: 'text' } },
+    ],
+  });
+  expect(seen).toEqual(['navigate', 'text']);
+
+  const stopSeen: string[] = [];
+  const failRes = await runToolBatch(
+    { steps: [{ name: 'a' }, { name: 'b' }, { name: 'c' }] },
+    async (step) => {
+      stopSeen.push(step.name);
+      if (step.name === 'b') return { ok: false, error: 'missing ref' };
+      return { ok: true };
+    },
+  );
+  expect(stopSeen).toEqual(['a', 'b']);
+  expect(failRes.ok).toBe(false);
+  expect(failRes.completed).toBe(1);
+  expect(failRes.failedAt).toBe(1);
+  expect(failRes.results).toHaveLength(2);
+
+  const contSeen: string[] = [];
+  const contRes = await runToolBatch(
+    { steps: [{ name: 'a' }, { name: 'b' }, { name: 'c' }], stopOnError: false },
+    async (step) => {
+      contSeen.push(step.name);
+      if (step.name === 'b') throw new Error('boom');
+      return { ok: true };
+    },
+  );
+  expect(contSeen).toEqual(['a', 'b', 'c']);
+  expect(contRes.ok).toBe(false);
+  expect(contRes.completed).toBe(2);
+  expect(contRes.failedAt).toBe(1);
+  expect(contRes.results[1]).toEqual({ index: 1, name: 'b', ok: false, result: { ok: false, error: 'boom' } });
+});
+
+test('runToolBatch rejects malformed, empty, oversized, and nested inputs before running', async () => {
+  let called = 0;
+  const run = async () => {
+    called++;
+    return { ok: true };
+  };
+  for (const bad of [
+    null,
+    {},
+    { steps: [] },
+    { steps: [{ name: ' ' }] },
+    { steps: [{ name: 'batch' }] },
+    { steps: [{ name: 'x'.repeat(65) }] },
+    { steps: [{ name: 'text', input: [] }] },
+    { steps: [{ name: 'text' }], stopOnError: 'yes' },
+    { steps: Array.from({ length: BATCH_MAX_STEPS + 1 }, () => ({ name: 'text' })) },
+  ]) {
+    expect(await runToolBatch(bad, run)).toMatchObject({ ok: false });
+  }
+  const preValidated = await runToolBatch(
+    { steps: [{ name: 'text' }, { name: 'nope' }] },
+    run,
+    {
+      validateStep: (step) => {
+        if (step.name === 'nope') throw new Error('Unknown tool');
+      },
+    },
+  );
+  expect(preValidated).toMatchObject({ ok: false });
+  expect(String(preValidated.error)).toContain('batch step 1 (nope)');
+  expect(called).toBe(0);
+});
+
+test('runToolBatch enforces deadline, cancellation, output budget, and loading navigate stop', async () => {
+  const timed = await runToolBatch(
+    { steps: [{ name: 'slow' }, { name: 'never' }] },
+    async () => {
+      await Bun.sleep(60);
+      return { ok: true };
+    },
+    { deadlineMs: 15 },
+  );
+  expect(timed.ok).toBe(false);
+  expect(timed.completed).toBe(0);
+  expect(timed.failedAt).toBe(0);
+  expect(timed.results).toHaveLength(1);
+
+  const nanBudget = await runToolBatch(
+    { steps: [{ name: 'a' }] },
+    async () => ({ ok: true }),
+    { deadlineMs: Number.NaN },
+  );
+  expect(nanBudget.ok).toBe(true);
+
+  let afterCancel = 0;
+  const cancelled = await runToolBatch(
+    { steps: [{ name: 'a' }, { name: 'b' }] },
+    async () => {
+      afterCancel++;
+      return { ok: true };
+    },
+    { isCancelled: () => afterCancel >= 1 },
+  );
+  expect(cancelled.ok).toBe(false);
+  expect(cancelled.completed).toBe(1);
+  expect(cancelled.reason).toBe('Client disconnected');
+  expect(afterCancel).toBe(1);
+
+  const oversized = await runToolBatch(
+    { steps: [{ name: 'big1' }, { name: 'big2' }] },
+    async (step) => ({ ok: true, result: { text: step.name.repeat(100) } }),
+    { maxOutputBytes: 600 },
+  );
+  expect(oversized.ok).toBe(false);
+  expect(oversized.completed).toBe(1);
+  expect(oversized.failedAt).toBe(1);
+  expect(String(oversized.reason)).toContain('output budget');
+
+  let afterNav = 0;
+  const loading = await runToolBatch(
+    { steps: [{ name: 'navigate' }, { name: 'text' }] },
+    async (step) => {
+      if (step.name === 'navigate') return { ok: true, result: { url: 'https://x.test', loading: true } };
+      afterNav++;
+      return { ok: true };
+    },
+  );
+  expect(loading.ok).toBe(false);
+  expect(loading.completed).toBe(1);
+  expect(String(loading.reason)).toContain('still loading');
+  expect(afterNav).toBe(0);
 });
