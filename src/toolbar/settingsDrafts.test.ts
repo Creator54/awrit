@@ -96,7 +96,7 @@ test('applySettings preserves dirty drafts on live broadcasts and updates forced
     () => {},
     [{ key: 'controls' }, { key: 'back' }, { key: 'home' }, { key: 'rotate' }, { key: 'screenshot' }],
     { controls: 'c', back: 'b', home: 'o', rotate: 'r', screenshot: 's' },
-    'awrit:searchEngine',
+    'awrit.searchEngine',
     { setItem() {} },
   ) as (next: Record<string, unknown>, force?: boolean | string[]) => void;
 

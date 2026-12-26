@@ -41,7 +41,7 @@ const leases = new WeakMap<WebContents, { agent: string; until: number; timer?: 
 
 const SHADOW_CSS = `
 .cursor { position: fixed; left: 0; top: 0; opacity: 1; will-change: transform; }
-.cursor > .ripple { animation: awrit-ripple 1.8s ease-out infinite; }
+.cursor > .ripple { animation: lumek-ripple 1.8s ease-out infinite; }
 .cursor > svg { animation: lumek-bob 3s ease-in-out infinite alternate; }
 @keyframes lumek-bob { from { transform: translateY(0); } to { transform: translateY(2px); } }
 .halo { position: fixed; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px;
@@ -77,7 +77,7 @@ const SHADOW_CSS = `
 .cursor > .ripple:nth-child(3) { animation-delay: .6s; }
 .cursor > .ripple:nth-child(4) { animation-delay: 1.2s; }
 .area.scoped { animation: lumek-breathe 2.4s ease-in-out infinite alternate; }
-@keyframes awrit-ripple { 0% { transform: scale(1); opacity: .6; } 100% { transform: scale(5); opacity: 0; } }
+@keyframes lumek-ripple { 0% { transform: scale(1); opacity: .6; } 100% { transform: scale(5); opacity: 0; } }
 @keyframes lumek-breathe {
   from { box-shadow: 0 0 20px rgba(59, 130, 246, .5), 0 0 48px rgba(99, 102, 241, .22), inset 0 0 14px rgba(59, 130, 246, .2); }
   to { box-shadow: 0 0 34px rgba(129, 140, 248, .75), 0 0 72px rgba(99, 102, 241, .35), inset 0 0 24px rgba(59, 130, 246, .32); }
