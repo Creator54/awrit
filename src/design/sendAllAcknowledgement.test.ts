@@ -122,7 +122,7 @@ test('Send all locks during recipient lookup and reports preparation errors', as
   failPreparation = true;
   await send();
   expect(outcome).toBe('error');
-  expect(status).toBe('Could not send: Preparation failed');
+  expect(status).toBe('Send failed — Preparation failed');
   expect(saving).toBe(false);
   expect(deliveries).toBe(1);
   failPreparation = false;

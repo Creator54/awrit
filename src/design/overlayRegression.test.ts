@@ -381,9 +381,9 @@ describe('DesignModeOverlay regressions', () => {
     const end = overlaySource.indexOf('\n  return (', start);
     const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(`${overlaySource.slice(start, end)}\nsend();`);
     for (const [result, expected, expectedStatus] of [
-      [{ ok: true }, 'normal', 'Accepted'],
-      [{ ok: false, noConnectedAgent: true }, 'warning', 'No agent found. Notes copied to the clipboard.'],
-      [{ ok: false, error: 'Offline' }, 'error', 'Could not send: Offline'],
+      [{ ok: true }, 'normal', 'Sent to chat'],
+      [{ ok: false, noConnectedAgent: true }, 'warning', 'Copied — no chat open'],
+      [{ ok: false, error: 'Offline' }, 'error', 'Send failed — Offline'],
     ] as const) {
       let outcome = '';
       const statuses: string[] = [];
@@ -480,7 +480,7 @@ describe('DesignModeOverlay regressions', () => {
   });
 
   test('bubble header preserves custom element names and shows SVG part labels', () => {
-    const start = overlaySource.indexOf('const kindLabel =');
+    const start = overlaySource.indexOf('const partLabel =');
     const end = overlaySource.indexOf('// An empty note', start);
     const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(
       `${overlaySource.slice(start, end)}\nkindLabel(annotation);`,
@@ -598,8 +598,50 @@ describe('DesignModeOverlay batch removal', () => {
     expect(overlay).not.toContain('>Batch<');
     expect(overlay).toContain('Enter sends · Shift+Enter adds a new line');
     expect(overlay).toContain('if (!wasSent(ann())) void send([ann()]);');
-    expect(overlay).toContain('Send all (${' + 'pendingNotes().length})');
+    expect(overlay).toContain('name="send-horizontal"');
+    expect(overlay).toContain('pendingNotes().length');
+    expect(overlay).not.toContain('⠿');
+    expect(overlay).toContain('if (annotations().length > 0 && askOpen()) setAskOpen(false);');
+    expect(overlay).toContain('when={annotations().length === 0 && askOpen()}');
   });
+});
+
+test('DesignModeOverlay / opens Ask and Escape closes Ask before closing bubble or exiting', () => {
+  const overlay = readFileSync(new URL('../toolbar/src/DesignModeOverlay.tsx', import.meta.url), 'utf8');
+  const start = overlay.indexOf('  const handleKeyDown =');
+  const end = overlay.indexOf('  const scheduleInspect =', start);
+  const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(
+    `${overlay.slice(start, end)}\nhandleKeyDown(event);`,
+  );
+  let askOpen = false;
+  let exits = 0;
+  let bubbleCloses = 0;
+  const run = (key: string) =>
+    vm.runInNewContext(script, {
+      event: { key, preventDefault() {}, stopPropagation() {} },
+      HTMLTextAreaElement: class {},
+      HTMLInputElement: class {},
+      selectedAnnotationId: () => null,
+      annotations: () => [],
+      askOpen: () => askOpen,
+      setAskOpen: (value: boolean) => { askOpen = value; },
+      rootRef: { focus() {} },
+      closeBubble: () => { bubbleCloses++; },
+      props: { onExit: () => { exits++; } },
+      lastPointer: null,
+      hoveredElement: () => null,
+      isAdb: () => false,
+      isDragging: () => false,
+    });
+  run('/');
+  expect(askOpen).toBe(true);
+  expect(exits).toBe(0);
+  run('Escape');
+  expect(askOpen).toBe(false);
+  expect(exits).toBe(0);
+  expect(bubbleCloses).toBe(0);
+  run('Escape');
+  expect(exits).toBe(1);
 });
 
 

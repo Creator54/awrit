@@ -40,7 +40,7 @@ export function placeBubble(
   return { x: alignX, y: clamp(target.y + target.height - size.height - gap, margin, maxY), side: 'inside' };
 }
 
-export const PIN_WIDTH = 32;
+export const PIN_WIDTH = 42;
 export const PIN_HEIGHT = 20;
 
 /** Place compact pins against already placed rectangles, wrapping at the edge. */

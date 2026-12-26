@@ -108,6 +108,7 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
     bounds: { x: number; y: number; width: number; height: number };
   } | null>(null);
   const [isSaving, setIsSaving] = createSignal(false);
+  const [askOpen, setAskOpen] = createSignal(false);
   const [sendingNoteIds, setSendingNoteIds] = createSignal<string[]>([]);
   const [saveStatus, setSaveStatus] = createSignal<string | null>(null);
   const [saveOutcome, setSaveOutcome] = createSignal<'normal' | 'warning' | 'error'>('normal');
@@ -139,7 +140,12 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
   const pendingNotes = () => annotations().filter((note) => note.comment.trim() && !wasSent(note));
 
   createEffect(() => {
+    if (annotations().length > 0 && askOpen()) setAskOpen(false);
+  });
+
+  createEffect(() => {
     if (!props.active) {
+      setAskOpen(false);
       props.onReviewContextChange?.(null);
       return;
     }
@@ -397,9 +403,18 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
       else if (last) setAnnotations((prev) => prev.filter((a) => a.id !== last.id));
       return;
     }
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !selectedAnnotationId() && annotations().length === 0 && !(e.target instanceof HTMLTextAreaElement) && !(e.target instanceof HTMLInputElement)) {
+      e.preventDefault();
+      e.stopPropagation();
+      setAskOpen(true);
+      return;
+    }
     if (e.key === 'Escape') {
       e.stopPropagation();
-      if (selectedAnnotationId()) closeBubble();
+      if (askOpen()) {
+        setAskOpen(false);
+        rootRef?.focus();
+      } else if (selectedAnnotationId()) closeBubble();
       else props.onExit();
     } else if (e.altKey && (e.key === 'd' || e.key === 'D')) {
       e.stopPropagation();
@@ -507,6 +522,7 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
       selection: { kind: 'region', bounds: { x: 0, y: 0, width, height } },
       comment: text.trim(),
     };
+    setAskOpen(false);
     setAnnotations((prev) => [...prev, note]);
     selectAnnotation(note.id, note.comment);
     void send([note]);
@@ -649,14 +665,14 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
       position ? [{ ...position, ...bubbleSize() }] : [],
     );
   });
+  const partLabel = (selector?: string, text?: string) => {
+    const value = selector?.includes('[data-part=') ? text?.trim() : '';
+    return value ? (value.length > 40 ? `${value.slice(0, 37)}...` : value) : '';
+  };
   const kindLabel = (ann: Annotation) => {
     if (ann.sourceRange) return `Lines ${ann.sourceRange.startLine}–${ann.sourceRange.endLine}`;
     if (ann.selection.kind !== 'element') return 'Box';
-    const partText = ann.selection.selector?.includes('[data-part=')
-      ? ann.selection.text?.trim()
-      : '';
-    if (partText) return partText.length > 40 ? `${partText.slice(0, 37)}...` : partText;
-    return ann.selection.elementId.replace(/(-\d+){2}$/, '');
+    return partLabel(ann.selection.selector, ann.selection.text) || ann.selection.elementId.replace(/(-\d+){2}$/, '');
   };
   // An empty note is noise: leaving its bubble without a comment drops it.
   const selectAnnotation = (id: string | null, comment: string) => {
@@ -792,19 +808,19 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
           }
           return merged;
         });
-        setSaveStatus('Accepted');
+        setSaveStatus('Sent to chat');
       }
       else if (res.noConnectedAgent) {
         setSaveOutcome('warning');
-        setSaveStatus('No agent found. Notes copied to the clipboard.');
+        setSaveStatus('Copied — no chat open');
       } else {
         setSaveOutcome('error');
-        setSaveStatus(`Could not send: ${res.error || 'unknown error'}`);
+        setSaveStatus(`Send failed — ${res.error || 'unknown error'}`);
       }
     } catch (err: any) {
       if (!isCurrentReview()) return;
       setSaveOutcome('error');
-      setSaveStatus(`Could not send: ${err?.message || 'unknown error'}`);
+      setSaveStatus(`Send failed — ${err?.message || 'unknown error'}`);
     } finally {
       setSendingNoteIds([]);
       setIsSaving(false);
@@ -916,9 +932,9 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
                 >
                   <button
                     type="button"
-                    aria-label={`Note ${idx() + 1}`}
+                    aria-label={wasSent(ann) ? `Note ${idx() + 1} (sent)` : `Note ${idx() + 1}`}
                     aria-expanded={isSelected()}
-                    title={ann.comment || `Note ${idx() + 1}`}
+                    title={wasSent(ann) ? `${ann.comment || `Note ${idx() + 1}`} (sent)` : (ann.comment || `Note ${idx() + 1}`)}
                     style={{
                       top: `${(pins()[idx()]?.y ?? box().y) - box().y - 1}px`,
                       left: `${(pins()[idx()]?.x ?? box().x) - box().x - 1}px`,
@@ -926,17 +942,22 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
                       height: `${PIN_HEIGHT}px`,
                       'box-sizing': 'border-box',
                     }}
-                    class={`absolute max-w-[200px] truncate px-1.5 rounded-full text-[10px] font-medium pointer-events-auto cursor-pointer ${
+                    class={`absolute inline-flex items-center justify-center gap-0.5 max-w-[200px] truncate px-1 rounded-full text-[10px] font-medium pointer-events-auto cursor-pointer ${
                       isSelected()
                         ? 'bg-[var(--ui-accent)] text-[var(--ui-bg)]'
-                        : 'bg-[var(--ui-surface)] text-[var(--ui-accent)] border border-[var(--ui-accent)]'
+                        : wasSent(ann)
+                          ? 'bg-[var(--ui-surface)] text-[var(--ui-muted)] border border-[var(--ui-line-strong)]'
+                          : 'bg-[var(--ui-surface)] text-[var(--ui-accent)] border border-[var(--ui-accent)]'
                     }`}
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => {
                       selectAnnotation(ann.id, ann.comment);
                     }}
                   >
-                    {`#${idx() + 1}`}
+                    <span>{`#${idx() + 1}`}</span>
+                    <Show when={wasSent(ann)}>
+                      <Icon name="check" class="w-2.5 h-2.5 shrink-0" />
+                    </Show>
                   </button>
                 </div>
               );
@@ -964,8 +985,10 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
                       )
                     }
                   >
-                    <span class="absolute -top-4 left-0 px-1 py-0.2 rounded-lg text-[10px] font-medium bg-[var(--accent)] text-[var(--ui-bg)] whitespace-nowrap overflow-hidden max-w-[200px] text-ellipsis">
-                      {el().selector}
+                    <span
+                      class="absolute -top-4 left-0 px-1 py-0.2 rounded-lg text-[10px] font-medium bg-[var(--accent)] text-[var(--ui-bg)] whitespace-nowrap overflow-hidden max-w-[200px] text-ellipsis"
+                    >
+                      {partLabel(el().selector, el().textSnippet) || el().selector}
                     </span>
                   </Show>
                 </div>
@@ -1003,8 +1026,8 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
           <div class="design-review-toolbar relative flex shrink-0 max-w-full items-center gap-1 p-1 rounded-full border text-xs">
             <button
               type="button"
-              class="design-review-grip flex items-center px-1.5 py-1 cursor-grab select-none focus-visible:outline-2"
-              title="Drag to move"
+              class="design-review-grip inline-flex items-center justify-center w-7 h-7 rounded-full cursor-grab select-none focus-visible:outline-2"
+              title="Move controls (drag or arrow keys)"
               aria-label="Move controls"
               onMouseDown={startBarDrag}
               onKeyDown={(e) => {
@@ -1018,25 +1041,44 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
                 e.stopPropagation();
               }}
             >
-              ⠿
+              <Icon name="grip" class="w-3.5 h-3.5" />
             </button>
+            <Show when={annotations().length === 0}>
+              <button
+                type="button"
+                class="inline-flex items-center justify-center w-7 h-7 rounded-full transition-colors"
+                title="Ask about this page (/)"
+                aria-label="Ask about this page"
+                aria-expanded={askOpen()}
+                onClick={() => setAskOpen((open) => !open)}
+              >
+                <Icon name="message" class="w-3.5 h-3.5" />
+              </button>
+            </Show>
             <Show when={pendingNotes().length > 0 && (pendingNotes().length > 1 || !selectedAnnotation() || pendingNotes()[0].id !== selectedAnnotationId())}>
             <button
-              class="design-review-send px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-colors [@media(max-width:200px)]:px-1.5 [@media(max-height:127px)]:py-0.5"
+              type="button"
+              class="design-review-send inline-flex items-center justify-center gap-1.5 h-7 px-2.5 text-xs font-semibold rounded-full whitespace-nowrap transition-colors [@media(max-width:200px)]:px-1.5 [@media(max-height:127px)]:h-6"
               disabled={pendingNotes().length === 0 || isSaving()}
-              title="Send all unsent notes"
+              aria-label={`Send ${pendingNotes().length} ${pendingNotes().length === 1 ? 'note' : 'notes'} to chat`}
+              title={`Send ${pendingNotes().length} ${pendingNotes().length === 1 ? 'note' : 'notes'} to chat`}
               onClick={() => send()}
             >
-              {isSaving() ? 'Sending…' : `Send all (${pendingNotes().length})`}
+              <Icon name="send-horizontal" class="w-3.5 h-3.5" />
+              <span>{isSaving() ? '…' : pendingNotes().length}</span>
             </button>
             </Show>
+            <Show when={annotations().length === 0 || (pendingNotes().length > 0 && (pendingNotes().length > 1 || !selectedAnnotation() || pendingNotes()[0].id !== selectedAnnotationId()))}>
+              <span class="w-px h-4 bg-[var(--ui-line)] mx-0.5" aria-hidden="true" />
+            </Show>
             <button
-              class="px-3 py-1.5 text-xs font-medium rounded-full whitespace-nowrap transition-colors [@media(max-width:200px)]:px-1.5 [@media(max-height:127px)]:py-0.5"
-              title="Return to app (Escape)"
+              type="button"
+              class="inline-flex items-center justify-center w-7 h-7 rounded-full transition-colors [@media(max-height:127px)]:h-6"
+              title="Return to app (Esc)"
               aria-label="Return to app"
               onClick={() => props.onExit()}
             >
-              Return
+              <Icon name="clear" class="w-3.5 h-3.5" />
             </button>
           </div>
           <div class="flex min-h-0 max-w-full flex-col items-center gap-1 overflow-y-auto overscroll-contain">
@@ -1050,11 +1092,26 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
               </div>
             </Show>
             <Show when={deletedNote()}>
-              <div role="status" class="flex flex-wrap justify-center items-center gap-2 max-w-full px-3 py-1 bg-[var(--ui-surface)] border border-[var(--ui-line-strong)] rounded-lg text-xs text-[var(--ui-text)]">
-                Note deleted<button class="underline underline-offset-2" onClick={undoDelete}>Undo</button>
+              <div role="status" class="inline-flex flex-wrap justify-center items-center gap-2 max-w-full px-3 py-1 bg-[var(--ui-surface)] border border-[var(--ui-line-strong)] rounded-full text-xs text-[var(--ui-text)]">
+                Note deleted
+                <button type="button" class="underline underline-offset-2" onClick={undoDelete}>Undo</button>
+                <button
+                  type="button"
+                  class="inline-flex items-center justify-center w-6 h-6 rounded-full text-[var(--ui-muted)] hover:text-[var(--ui-text)]"
+                  title="Dismiss"
+                  aria-label="Dismiss"
+                  onClick={() => setDeletedNote(undefined)}
+                >
+                  <Icon name="clear" class="w-3 h-3" />
+                </button>
               </div>
             </Show>
-            <Show when={!saveStatus() && annotations().length === 0}>
+            <Show when={!saveStatus() && annotations().length === 0 && !askOpen()}>
+              <div class="px-2.5 py-1 rounded-full border border-[var(--ui-line)] bg-[var(--ui-surface)]/95 text-[11px] text-[var(--ui-muted)] whitespace-nowrap [@media(max-height:200px)]:hidden">
+                {isAdb() || frameSource()?.kind === 'terminal' ? 'Drag to pin · / ask' : 'Click/drag · ↑↓ · Shift+click · / ask'}
+              </div>
+            </Show>
+            <Show when={annotations().length === 0 && askOpen()}>
               <div class="flex flex-col items-center gap-1 max-w-full break-words px-3 py-2 rounded-xl border border-[var(--ui-line)] bg-[var(--ui-surface)] text-center text-xs text-[var(--ui-text)] [@media(max-height:200px)]:px-2 [@media(max-height:200px)]:py-1">
                 <textarea
                   ref={(el) => queueMicrotask(() => el.focus())}
@@ -1062,7 +1119,7 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
                   spellcheck={false}
                   aria-label="Ask the agent about this page"
                   class="awrit-feedback-input w-72 max-w-full shrink-0 box-border px-3 py-2 text-xs bg-[var(--ui-bg)] border border-[var(--ui-line-strong)] rounded-lg text-[var(--ui-text)] focus:outline-none focus:border-[var(--ui-accent)] resize-none [@media(max-height:200px)]:h-9 [@media(max-height:200px)]:px-2 [@media(max-height:200px)]:py-1"
-                  placeholder="Ask about this page…"
+                  placeholder="Ask about this page… (Esc closes)"
                   onKeyDown={(e) => {
                     if (e.isComposing || e.keyCode === 229) return;
                     if (e.key === 'Enter' && !e.shiftKey) {
@@ -1074,11 +1131,7 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
                     }
                   }}
                 />
-                <span class="text-[11px] text-[var(--ui-muted)] [@media(max-height:200px)]:hidden">↵ Send · ⇧↵ New line</span>
-                <span class="[@media(max-height:200px)]:hidden">{isAdb() || frameSource()?.kind === 'terminal' ? 'Drag to add a note' : 'Click or drag to add a note'}</span>
-                <Show when={!isAdb() && frameSource()?.kind !== 'terminal'}>
-                  <span class="text-[11px] text-[var(--ui-muted)] [@media(max-height:200px)]:hidden">↑ ↓ adjust element · Shift+click adds to note</span>
-                </Show>
+                <span class="text-[11px] text-[var(--ui-muted)] [@media(max-height:200px)]:hidden">↵ Send · ⇧↵ New line · Esc close</span>
               </div>
             </Show>
             <div
@@ -1132,8 +1185,14 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
                     }}
                   >
                     <div class="design-review-note-header flex shrink-0 items-center gap-1 text-[11px] text-[var(--ui-muted)]">
-                      <span class="mr-auto truncate">
-                        #{annotations().findIndex((a) => a.id === ann().id) + 1} {kindLabel(ann())}
+                      <span class="mr-auto truncate inline-flex items-center gap-1.5">
+                        <span class="truncate">#{annotations().findIndex((a) => a.id === ann().id) + 1} {kindLabel(ann())}</span>
+                        <Show when={wasSent(ann())}>
+                          <span class="inline-flex items-center gap-0.5 shrink-0 px-1.5 py-px rounded-full border border-[var(--ui-line-strong)] text-[10px] text-[var(--ui-muted)]">
+                            <Icon name="check" class="w-2.5 h-2.5" />
+                            Sent
+                          </span>
+                        </Show>
                       </span>
                       <Show when={annotations().length > 1}>
                         <nav aria-label="Review notes" class="flex items-center gap-0.5">
@@ -1193,18 +1252,17 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
                       }}
                     />
                     <div class="design-review-note-actions flex shrink-0 items-center justify-between gap-2 text-[10px] text-[var(--ui-muted)]">
-                      <span title="Enter sends · Shift+Enter adds a new line">↵ Send · ⇧↵ New line</span>
+                      <span title="Enter sends · Shift+Enter adds a new line">↵ · ⇧↵</span>
                       <button
+                      type="button"
                       class="design-review-note-send shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-full disabled:opacity-50"
                       disabled={isSaving() || wasSent(ann()) || !ann().comment.trim()}
                       onClick={() => send([ann()])}
-                      aria-label={wasSent(ann()) ? 'Note sent' : sendingNoteIds().includes(ann().id) ? 'Sending note' : 'Send note'}
-                      title={wasSent(ann()) ? 'Sent' : ann().comment.trim() ? 'Send this note' : 'Write a note first'}
+                      aria-label={wasSent(ann()) ? 'Note sent' : sendingNoteIds().includes(ann().id) ? 'Sending note' : 'Send note to chat'}
+                      title={wasSent(ann()) ? 'Already sent to chat' : ann().comment.trim() ? 'Send note (Enter)' : 'Write a note first'}
                     >
                       <Show when={!sendingNoteIds().includes(ann().id)} fallback={<span aria-hidden="true">…</span>}>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          {wasSent(ann()) ? <path d="m5 12 4 4L19 6" /> : <path d="M12 19V5m-6 6 6-6 6 6" />}
-                        </svg>
+                        <Icon name={wasSent(ann()) ? 'check' : 'send-horizontal'} class="w-4 h-4" />
                       </Show>
                     </button>
                     </div>
