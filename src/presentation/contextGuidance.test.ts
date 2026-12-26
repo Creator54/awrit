@@ -43,7 +43,7 @@ test('guidance is short and has no duplicated rules', () => {
   expect(guidance).not.toContain('Commands reference');
 });
 
-test('browsing preference changes only the first rule', () => {
+test('browsing preference changes web and visual proactive/passive rules', () => {
   expect(contextGuidance('generic', 'always').split('\n')[0]).toContain(
     'Use it for all web browsing and research.',
   );
@@ -53,6 +53,10 @@ test('browsing preference changes only the first rule', () => {
   expect(contextGuidance('generic').split('\n')[0]).toBe(
     contextGuidance('generic', 'useful').split('\n')[0],
   );
+  expect(contextGuidance('generic', 'useful')).toContain('proactively when a figure helps');
+  expect(contextGuidance('generic', 'always')).toContain('proactively for architecture, flow, data, or mechanisms');
+  expect(contextGuidance('generic', 'asked')).toContain('only when the user asks for a visual');
+  expect(contextGuidance('generic', 'asked')).not.toContain('proactively');
 });
 
 test('still images follow what each harness can show', () => {

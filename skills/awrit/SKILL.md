@@ -15,7 +15,7 @@ Use the `awrit` CLI to show visuals. Check what works before promising anything.
 
 ## Visual explanations
 
-When a visual would materially improve the answer, run `awrit context --visualize` to load creation guidance and the bundled Anatomy drawing kit. The user need not name a tool or explicitly ask for a drawing. Prefer text when sufficient; respect permission to open a viewer. Create portable HTML/SVG, inspect the actual result, and reuse the artifact and viewer for revisions. Detailed kit instructions stay out of normal session context.
+When `awrit context` directs proactive use, run `awrit context --visualize` without waiting to be asked whenever a visual would clarify the answer. When it says only when asked, wait for the user. Prefer text when sufficient; respect permission to open a viewer. Create portable HTML/SVG, inspect the actual result, and reuse the artifact and viewer for revisions. Detailed kit instructions stay out of normal session context.
 
 ## Commands
 

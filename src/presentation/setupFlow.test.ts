@@ -7,7 +7,7 @@ import path from 'node:path';
 function menu(choices: string[]) {
   return async (title: string, _labels: string[], options?: { items?: Array<{ id: string; label: string }> }) => {
     if (/modifier/i.test(title)) return 'alt';
-    if (title === 'When should agents show web pages?') return 'useful';
+    if (title === 'When should agents use Awrit?') return 'useful';
     const choice = choices.shift();
     if (choice === undefined) throw new Error(`Unexpected prompt: ${title}`);
     return options?.items?.find(item => item.label.startsWith(choice))?.id ?? choice;

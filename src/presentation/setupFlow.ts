@@ -279,26 +279,30 @@ export async function setupAll(o: SetupFlowOptions): Promise<SetupFlowReceipt> {
       {
         id: 'useful',
         label: 'When useful (recommended)',
-        description: 'Use the visible viewer for browsing and research when available',
+        description: 'Proactively browse and create visual explanations when helpful',
       },
       {
         id: 'always',
-        label: 'Always when browsing',
-        description: 'Prefer a visible browser whenever supported',
+        label: 'Always proactive',
+        description: 'Always use the viewer for browsing and visual explanations',
       },
-      { id: 'asked', label: 'Only when asked', description: 'Show the browser only when asked' },
+      {
+        id: 'asked',
+        label: 'Only when asked',
+        description: 'Passive mode: open viewer or visuals only when asked',
+      },
     ];
     let picked: string | null = null;
     if (o.selectOne) {
       picked = await o.selectOne(
-        'When should agents show web pages?',
+        'When should agents use Awrit?',
         browsingItems.map((b) => b.label),
         { defaultChoice: 'useful', items: browsingItems },
       );
     } else {
       const { selectPrompt } = await import('./prompt');
       picked = await selectPrompt({
-        title: 'When should agents show web pages?',
+        title: 'When should agents use Awrit?',
         items: browsingItems,
         defaultId: 'useful',
       });
@@ -824,7 +828,7 @@ export function formatSetupSummary(r: SetupFlowReceipt): string {
   if (!r.uninstall && r.browsing && r.selected.length > 0) {
     const BROWSING_LABELS: Record<BrowsingPreference, string> = {
       useful: 'When useful',
-      always: 'Always when browsing',
+      always: 'Always proactive',
       asked: 'Only when asked',
     };
     lines.unshift(
@@ -841,7 +845,13 @@ export function formatSetupSummary(r: SetupFlowReceipt): string {
   }
   if (!r.uninstall && r.selected.length > 0) {
     out.push(`${cyan}│${reset}`);
-    out.push(`${cyan}│${reset}  ${cyan}Visual explanations:${reset} bundled guide and drawing kit; agents load it when useful.`);
+    const visualMode =
+      r.browsing === 'asked'
+        ? 'agents load it only when asked.'
+        : r.browsing === 'always'
+          ? 'agents load it proactively whenever a visual fits.'
+          : 'agents load it proactively when useful.';
+    out.push(`${cyan}│${reset}  ${cyan}Visual explanations:${reset} bundled guide and drawing kit; ${visualMode}`);
     if (!r.dryRun) {
       out.push(
         `${cyan}│${reset}  ${dim}Next:${reset} ${bold}Start a new agent session and ask "show me the app".${reset}`,

@@ -32,7 +32,7 @@ export function presentationHelp(command: PresentationCommand): string {
   };
 
   if (command === 'setup') {
-    return `Usage: ${usage.setup}\n\nChoose agents, then when to show web pages. Adds Awrit instructions for browsing and visual explanations, with a bundled drawing kit loaded on demand, and where needed a plugin or feedback extension. Your existing instructions are kept outside the marked Awrit section.\n\nPreview: awrit setup --dry-run\nRemove:  awrit setup --uninstall\nAlso delete saved reviews, captures and logs: awrit setup --uninstall --purge\n`;
+    return `Usage: ${usage.setup}\n\nChoose agents, then proactive vs passive mode (--browsing useful|always|asked controls both browsing and visual explanations). Adds Awrit instructions, bundled drawing kit loaded on demand, and where needed a plugin or feedback extension. Your existing instructions are kept outside the marked Awrit section.\n\nPreview: awrit setup --dry-run\nRemove:  awrit setup --uninstall\nAlso delete saved reviews, captures and logs: awrit setup --uninstall --purge\n`;
   }
 
   return `Usage: ${usage[command]}\n${notes[command] ? `\n${notes[command]}` : ''}`;

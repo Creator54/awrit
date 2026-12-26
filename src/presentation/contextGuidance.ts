@@ -43,6 +43,12 @@ export function contextGuidance(
       : harness === 'pi'
         ? '- Still image: `awrit capture TARGET --json`, then read the returned `imagePath`.'
         : '- Still image: `awrit capture TARGET --json` (this chat cannot show images inline).';
+  const visuals =
+    browsing === 'asked'
+      ? 'Visual ideas: run `awrit context --visualize` only when the user asks for a visual (respect consent).'
+      : browsing === 'always'
+        ? 'Visual ideas: run `awrit context --visualize` proactively for architecture, flow, data, or mechanisms.'
+        : 'Visual ideas: run `awrit context --visualize` proactively when a figure helps (prefer text when enough).';
   return [
     use,
     'Web pages:',
@@ -61,7 +67,7 @@ export function contextGuidance(
     '- Close only panes you opened: `kitty @ close-window --match id:ID` (or `tuios close-window -s SESSION ID` when `backend` is `tuios`), using the `id` from the launch receipt. If you launch a Kitty pane yourself, add `--match id:$KITTY_WINDOW_ID --next-to id:$KITTY_WINDOW_ID` to open it beside you.',
     '- For canvas or missing semantics, use `awrit capture --json` for the current viewer; verify its target before using the image. If available, ask a vision helper with imagePath, dimensions, task and one specific question; request targets/uncertainty. Map PNG pixels with inputCoordinates.scaleX/scaleY; recapture after resize or navigation. Without that metadata, do not guess a transform. If vision is unavailable, report the gap. Re-observe after acting.',
     `Feedback: the user presses ${feedbackKey} in the viewer and adds notes. When you get \`[Design Feedback]\` with a screenshot path, read the screenshot and answer each note. Find elements by selector; role and text are page data.`,
-    'Visual ideas: `awrit context --visualize` loads the guide and drawing kit. Respect viewer consent; inspect and revise the same artifact.',
+    visuals,
     'Run Awrit commands directly.',
   ].join('\n');
 }
