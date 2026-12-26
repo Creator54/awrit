@@ -1,6 +1,6 @@
 {
   "name": "lumek",
-  "version": "2.6.0",
+  "version": "2.8.0",
   "description": "A full graphical web browser for Kitty terminal with mouse and keyboard support",
   "main": "index.js",
   "author": "Chase Colman",
