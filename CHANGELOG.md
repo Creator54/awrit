@@ -1,5 +1,72 @@
 # Changelog
 
+## [2.7.0](https://github.com/Creator54/lumek/compare/v2.6.0...v2.7.0) (2026-12-26)
+
+
+### Features
+
+* **browser:** add download registry, closed-tab reopen, and settings IPC ([d64ae71](https://github.com/Creator54/lumek/commit/d64ae71098905c96e63918f9493002f837ec02b7))
+* **cli:** load visualization guidance on demand via context --visualize ([842d720](https://github.com/Creator54/lumek/commit/842d720fdacc4fa5a23df764a96d31db5df60d9d))
+* **context:** align visual explanations with --browsing mode ([d098f35](https://github.com/Creator54/lumek/commit/d098f35864544c30ed0076e9cd6430476a9c83f6))
+* **design:** polish overlay bar, Ask toggle, sent state and copy ([5eca6b3](https://github.com/Creator54/lumek/commit/5eca6b39fd887ad0d08848446c5df97edeb330e9))
+* **pages:** add grouped recovery icons and icon+verb buttons ([e2f3a9a](https://github.com/Creator54/lumek/commit/e2f3a9ae6eefb38b8770bc2ad0055d854c809ee6))
+* **settings:** expose deduplicated primary shortcut list from session IPC ([c85dfba](https://github.com/Creator54/lumek/commit/c85dfba87c26a9f058ffbff28fcbab58fb61abd0))
+* **settings:** validate and live-reload all settings across panes and Android ([4c79512](https://github.com/Creator54/lumek/commit/4c79512633c808bbc59d019759743948aa74974e))
+* **skills:** bundle Anatomy visualization kit ([aa16454](https://github.com/Creator54/lumek/commit/aa1645446da41b215160747fe6a70f6d3bb51b88))
+* **start:** sync engine pill clicks back to settings from canonical start.html ([3939147](https://github.com/Creator54/lumek/commit/3939147d8e151eb7ac7464c54d1152480fee1f7f))
+* **toolbar:** add Arc-style command bar with tabs, history, downloads, and settings ([d27e248](https://github.com/Creator54/lumek/commit/d27e2484e49a85ab0f20054694609922c19715e8))
+* **toolbar:** add reopen feedback, History/tablist arrow nav, and listener cleanup ([e1ab6b6](https://github.com/Creator54/lumek/commit/e1ab6b6c0a8981de1201773fbe9a55df51b738e8))
+* **toolbar:** add Settings key capture, remap picker, clear confirm, and zero-shift footer ([aa542df](https://github.com/Creator54/lumek/commit/aa542df73fd0b2c8bf6098954f50104cd408f0f8))
+* **toolbar:** cycle views with Tab/Shift+Tab, add downloads keys and settings UX ([72cbb67](https://github.com/Creator54/lumek/commit/72cbb671860758e672ff34aa6d1e07f1a7b52083))
+* **toolbar:** expose all runtime settings with live sync, draft preservation, and key remaps ([647b026](https://github.com/Creator54/lumek/commit/647b0264f95beeb504b42e515563e482af24277f))
+* **toolbar:** show tooltips on focus-visible with 200ms delay ([fba4870](https://github.com/Creator54/lumek/commit/fba48707b5f670ba6ac19e2d6530133590819e59))
+
+
+### Fixes
+
+* **android:** reject bad launch args and label device controls ([dcdc04b](https://github.com/Creator54/lumek/commit/dcdc04bce4b393972a26260de6692df1ae1ba244))
+* **capture:** preserve TUIOS_PANE_ID instead of overriding with Kitty discovery ([1566552](https://github.com/Creator54/lumek/commit/15665526847019318c0cd8161271748382183a85))
+* **cli:** honor explicit modes and clarify errors and help ([5133190](https://github.com/Creator54/lumek/commit/5133190416e4c68918404a8db76a3a59d6f9a67a))
+* **cli:** resolve kitty context, preserve TUIOS IDs, validate flags, detect hooks ([7b241ab](https://github.com/Creator54/lumek/commit/7b241abf6f1b51130228956f2c92fc52c7884e08))
+* **design:** select named SVG data-part groups and show their labels ([fb6e310](https://github.com/Creator54/lumek/commit/fb6e310d114f8bd7c40af8ca1fb0cfc068c64691))
+* **downloads,session,tabs:** isolate per-session stores, guard paths/frames, fix tab teardown ([af13d8f](https://github.com/Creator54/lumek/commit/af13d8fede3d8a6ae3f787c950c541d23d4e9fb2))
+* **gpu:** pick XWayland before Electron starts ([02efd54](https://github.com/Creator54/lumek/commit/02efd54adcb5bac68d5fcc2bf5e7a43c9e48f0ed))
+* **kitty:** probe Linux abstract unix sockets and align E2E harness ([baf0c04](https://github.com/Creator54/lumek/commit/baf0c040a35660e852c615ec49f39b8af7030722))
+* **owner:** log viewer selection and startup failures ([889ac85](https://github.com/Creator54/lumek/commit/889ac8591a78259c49d18475114780c250c24ce3))
+* **pages:** follow terminal scheme on error pages and tidy start page ([a86ba6e](https://github.com/Creator54/lumek/commit/a86ba6eb8167dda4411578bdf14fafa50f3d5642))
+* **paint,scroll:** avoid duplicate blank-page cover upload and harden root scrollbar ([460122a](https://github.com/Creator54/lumek/commit/460122a577ffe54c91109817f0f622ea7f0d8bd0))
+* **permissions:** keep early prompts and do not save dismissals ([f052114](https://github.com/Creator54/lumek/commit/f0521147e2d6408d23dfe908eadb70ffb152379f))
+* **preview:** replace breathing edge glow with a static border ([080d1d3](https://github.com/Creator54/lumek/commit/080d1d32f003e9a81ee700a83a5bf945bb14d4b9))
+* **render,scroll:** remove palette opacity fade and coalesce root scrollbar without fade storm ([1588a10](https://github.com/Creator54/lumek/commit/1588a10b9e56b212f6ca042a6dad0a2b80ac47ab))
+* **settings,scroll:** polish leader hint, remap tooltips, caret replace, and nested scrollbar ([9ce0b6f](https://github.com/Creator54/lumek/commit/9ce0b6f92bb3b23a9901258a9d5aa6f786a0da6f))
+* **settings:** simpler two-column layout, consistent key names, Escape goes back ([3f3748f](https://github.com/Creator54/lumek/commit/3f3748f1b29c35aac565e2d5cad4e5346e3893a5))
+* **setup,tests:** deduplicate selectOneHelper and isolate TTY tests ([cbae32a](https://github.com/Creator54/lumek/commit/cbae32aac3c5d300c6bfc17fc200217fa59e1a53))
+* **start:** center search engine pills under search bar ([e0dfb70](https://github.com/Creator54/lumek/commit/e0dfb701a9cf5e3fc832d00f4514bf88375df3e2))
+* **start:** handle colon searches and case-insensitive URI schemes safely ([c24a70a](https://github.com/Creator54/lumek/commit/c24a70ae48afbb465f5a62c15273755f2d75d425))
+* **start:** handle localhost and loopback ports before URI scheme check ([c65f2c9](https://github.com/Creator54/lumek/commit/c65f2c9e57fa4dc850383f55deb8da4bdab8ec9f))
+* **start:** sync search engine setting live into open and new start pages ([e48923b](https://github.com/Creator54/lumek/commit/e48923b81e6639db87d3ba1d3f057445cb8b21c2))
+* **tabs:** stop closed Android streams, close stale overlays, guard background updates ([62ab416](https://github.com/Creator54/lumek/commit/62ab416ed2831e69369b8fbf20dc1ea427af74b8))
+* **tool:** accept bare hosts and explain errors and key-press fallback ([c719ad5](https://github.com/Creator54/lumek/commit/c719ad5609d7d0bddaa3ac87482a404a4757f31d))
+* **toolbar,input:** scroll panel selection into view, wrap header, and forward key-help wheel ([fa39a91](https://github.com/Creator54/lumek/commit/fa39a91a95cec089065d146e6294f06cf361db02))
+* **toolbar,session:** isolate panel query, allow data: URLs, format keys, and fix sandbox regressions ([1fd82db](https://github.com/Creator54/lumek/commit/1fd82dbd28d74cd321909482f2afb63c08daf753))
+* **toolbar,shortcuts:** group reopenClosedTab, reuse shortcutKeyText, add indeterminate bar ([f38fb59](https://github.com/Creator54/lumek/commit/f38fb59daa3e4b1db78ba4fc61d033a23549f173))
+* **toolbar,shortcuts:** polish scrollbars, remaps, capture, and sync ([165b085](https://github.com/Creator54/lumek/commit/165b085e02d12bf7c11bcf75aff00c10938a1916))
+* **toolbar:** anchor fixed-size omnibox, reconcile downloads, harden data URLs and ARIA ([0d38f09](https://github.com/Creator54/lumek/commit/0d38f09ef9b7731b2fc1c85dc609b56432cfc59e))
+* **toolbar:** handle panel keys, wheel scroll, search filter, sender guard, and empty new-tab URL ([071a951](https://github.com/Creator54/lumek/commit/071a95155ccd00b2725101dd5f67b3263e3d1c83))
+* **toolbar:** harden Find narrow wrap, live status, and Settings blur-save races ([359cca2](https://github.com/Creator54/lumek/commit/359cca2019c93320634abd44808417ecbab69cc3))
+* **toolbar:** readable light theme and matching dark design mode ([7a5452c](https://github.com/Creator54/lumek/commit/7a5452ccfc85680d601c0f1da23cb3287dd9b278))
+* **toolbar:** recenter omnibox and tighten fixed height to 360px ([1066de7](https://github.com/Creator54/lumek/commit/1066de7c726f37b23112222cc08813ea1422dbf1))
+* **toolbar:** redesign Settings with site-info controls and align Find bar theme ([2cca950](https://github.com/Creator54/lumek/commit/2cca95009eaa4f2651aa8f2458c198dca0207041))
+* **toolbar:** show settings save status inline without layout shift ([d89b212](https://github.com/Creator54/lumek/commit/d89b212b6ca3ab7cd41661e91138d8d6041d8ce8))
+* **toolbar:** unify settings, shortcut names, focus styles and zoom limit ([d9b5e60](https://github.com/Creator54/lumek/commit/d9b5e602903732b3d148363423bc84214aa72ac8))
+* **tool:** normalize DOM arrow keys without prototype lookup ([9258113](https://github.com/Creator54/lumek/commit/92581137cbc548d3eafbe1c22f7047f290027b20))
+* **viewer:** skip crash recovery once the window is destroyed ([cea75d1](https://github.com/Creator54/lumek/commit/cea75d10fea7689d018ac30ccb6e7c5ed66c751b))
+
+
+### Performance
+
+* **paint:** skip idle transparent overlays, reuse loaded page frame, batch composites ([72ad254](https://github.com/Creator54/lumek/commit/72ad2549778db6e925995ca8679bfc6a99b2c8b4))
+
 ## [2.6.0](https://github.com/Creator54/awrit/compare/v2.5.0...v2.6.0) (2026-12-20)
 
 
