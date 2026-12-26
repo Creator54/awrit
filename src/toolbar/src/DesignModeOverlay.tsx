@@ -649,8 +649,15 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
       position ? [{ ...position, ...bubbleSize() }] : [],
     );
   });
-  const kindLabel = (ann: Annotation) =>
-    ann.sourceRange ? `Lines ${ann.sourceRange.startLine}–${ann.sourceRange.endLine}` : ann.selection.kind === 'element' ? ann.selection.elementId.replace(/(-\d+){2}$/, '') : 'Box';
+  const kindLabel = (ann: Annotation) => {
+    if (ann.sourceRange) return `Lines ${ann.sourceRange.startLine}–${ann.sourceRange.endLine}`;
+    if (ann.selection.kind !== 'element') return 'Box';
+    const partText = ann.selection.selector?.includes('[data-part=')
+      ? ann.selection.text?.trim()
+      : '';
+    if (partText) return partText.length > 40 ? `${partText.slice(0, 37)}...` : partText;
+    return ann.selection.elementId.replace(/(-\d+){2}$/, '');
+  };
   // An empty note is noise: leaving its bubble without a comment drops it.
   const selectAnnotation = (id: string | null, comment: string) => {
     const previous = selectedAnnotationId();

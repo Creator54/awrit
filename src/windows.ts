@@ -1577,6 +1577,20 @@ export async function createWindowWithToolbar(
               el = document.elementFromPoint(scaledX, scaledY);
             }
             if (!el || typeof el !== 'object' || !('getBoundingClientRect' in el)) return null;
+            // Named SVG parts are useful editing targets; individual shading paths are not.
+            if (el.namespaceURI === 'http://www.w3.org/2000/svg' && typeof el.closest === 'function') {
+              let part = el.closest('[data-part]');
+              while (part && part.namespaceURI === 'http://www.w3.org/2000/svg') {
+                if (typeof part.getAttribute === 'function' && part.getAttribute('data-part')?.trim()) {
+                  el = part;
+                  break;
+                }
+                part =
+                  part.parentElement && typeof part.parentElement.closest === 'function'
+                    ? part.parentElement.closest('[data-part]')
+                    : null;
+              }
+            }
             // Arrow keys in the overlay select an ancestor; stop below <body> so the whole page is never picked.
             for (let i = 0; i < ${up}; i++) {
               const parent = el.parentElement;
@@ -1600,8 +1614,15 @@ export async function createWindowWithToolbar(
             if (!Number.isFinite(rect.left) || !Number.isFinite(rect.top) || !Number.isFinite(rect.width) || !Number.isFinite(rect.height)) return null;
             let selector = tag;
             const id = typeof el.getAttribute === 'function' ? el.getAttribute('id') : null;
+            const rawPartName =
+              el.namespaceURI === 'http://www.w3.org/2000/svg' && typeof el.getAttribute === 'function'
+                ? el.getAttribute('data-part')
+                : null;
+            const partName = rawPartName?.trim() ? rawPartName : null;
             if (id) {
               selector += '#' + CSS.escape(id);
+            } else if (partName) {
+              selector += '[data-part=' + CSS.escape(partName) + ']';
             } else if ('classList' in el && el.classList && typeof el.classList[Symbol.iterator] === 'function') {
               const classList = Array.from(el.classList).slice(0, 3);
               if (classList.length > 0) {
@@ -1647,6 +1668,7 @@ export async function createWindowWithToolbar(
               if (name && (!textSnippet || el.getAttribute('aria-label'))) textSnippet = name.length > 100 ? name.slice(0, 97) + '...' : name;
             }
 
+            if (!textSnippet && partName) textSnippet = partName.trim().slice(0, 100);
             const roleAttr = typeof el.getAttribute === 'function' ? el.getAttribute('role') : null;
             const implicitRoles = { a: 'link', button: 'button', select: 'combobox', textarea: 'textbox', img: 'image', nav: 'navigation', h1: 'heading', h2: 'heading', h3: 'heading', h4: 'heading', h5: 'heading', h6: 'heading', li: 'listitem', ul: 'list', ol: 'list', table: 'table', form: 'form' };
             const inputRoles = { checkbox: 'checkbox', radio: 'radio', button: 'button', submit: 'button', range: 'slider' };

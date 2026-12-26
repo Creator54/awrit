@@ -479,15 +479,20 @@ describe('DesignModeOverlay regressions', () => {
     expect(sent).toHaveLength(1);
   });
 
-  test('bubble header preserves custom element names', () => {
+  test('bubble header preserves custom element names and shows SVG part labels', () => {
     const start = overlaySource.indexOf('const kindLabel =');
     const end = overlaySource.indexOf('// An empty note', start);
     const script = new Bun.Transpiler({ loader: 'ts' }).transformSync(
       `${overlaySource.slice(start, end)}\nkindLabel(annotation);`,
     );
-    expect(vm.runInNewContext(script, {
-      annotation: { selection: { kind: 'element', elementId: 'user-card-12-34' } },
-    })).toBe('user-card');
+    const label = (selection: Record<string, unknown>) =>
+      vm.runInNewContext(script, { annotation: { selection } });
+    expect(label({ kind: 'element', elementId: 'user-card-12-34' })).toBe('user-card');
+    expect(label({ kind: 'element', elementId: 'input-1-2', selector: 'input', text: '••••••••' })).toBe('input');
+    expect(label({ kind: 'element', elementId: 'g-10-20', selector: 'g[data-part=carriage]', text: 'carriage' })).toBe('carriage');
+    expect(
+      label({ kind: 'element', elementId: 'g-10-20', selector: 'g[data-part=long]', text: 'a'.repeat(50) }),
+    ).toBe(`${'a'.repeat(37)}...`);
   });
 
   test('frozen frame image markup uses object-contain matching coordinate math', () => {
