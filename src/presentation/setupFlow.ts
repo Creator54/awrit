@@ -318,6 +318,34 @@ export async function setupAll(o: SetupFlowOptions): Promise<SetupFlowReceipt> {
   let designKey = savedDesignKey;
   let leaderKey = readLeaderKey(o.settingsFile);
   let androidKeys = readAndroidKeys(o.settingsFile);
+  const selectOneHelper = async (
+    title: string,
+    items: import('./prompt').PromptItem[],
+    defaultId?: string,
+  ): Promise<string | null> => {
+    if (o.selectOne) {
+      const raw = await o.selectOne(
+        title,
+        items.map((m) => m.label),
+        { defaultChoice: defaultId, items },
+      );
+      if (raw === null) return null;
+      const match = items.find(
+        (i) =>
+          i.id === raw ||
+          i.label === raw ||
+          i.label.toLowerCase().startsWith(raw.toLowerCase()),
+      );
+      return match ? match.id : (defaultId ?? raw);
+    }
+    const { selectPrompt } = await import('./prompt');
+    return selectPrompt({
+      title,
+      items,
+      defaultId,
+    });
+  };
+
   if (!o.uninstall && !o.yes && selected.length > 0) {
     const modifierItems: import('./prompt').PromptItem[] = [
       {
@@ -336,33 +364,6 @@ export async function setupAll(o: SetupFlowOptions): Promise<SetupFlowReceipt> {
         description: 'Super/Cmd+T new tab, Super/Cmd+W close, Super/Cmd+N/P next/prev, Super/Cmd+1-9 jump',
       },
     ];
-    const selectOneHelper = async (
-      title: string,
-      items: import('./prompt').PromptItem[],
-      defaultId?: string,
-    ): Promise<string | null> => {
-      if (o.selectOne) {
-        const raw = await o.selectOne(
-          title,
-          items.map((m) => m.label),
-          { defaultChoice: defaultId, items },
-        );
-        if (raw === null) return null;
-        const match = items.find(
-          (i) =>
-            i.id === raw ||
-            i.label === raw ||
-            i.label.toLowerCase().startsWith(raw.toLowerCase()),
-        );
-        return match ? match.id : (defaultId ?? raw);
-      }
-      const { selectPrompt } = await import('./prompt');
-      return selectPrompt({
-        title,
-        items,
-        defaultId,
-      });
-    };
 
     let pickedMod: string | null = null;
     pickedMod = await selectOneHelper('Modifier key:', modifierItems, savedModifier);
@@ -384,34 +385,6 @@ export async function setupAll(o: SetupFlowOptions): Promise<SetupFlowReceipt> {
   const bindingRemaps = { ...savedRemaps };
 
   if (!o.uninstall && !o.yes && selected.length > 0) {
-    const selectOneHelper = async (
-      title: string,
-      items: import('./prompt').PromptItem[],
-      defaultId?: string,
-    ): Promise<string | null> => {
-      if (o.selectOne) {
-        const raw = await o.selectOne(
-          title,
-          items.map((m) => m.label),
-          { defaultChoice: defaultId, items },
-        );
-        if (raw === null) return null;
-        const match = items.find(
-          (i) =>
-            i.id === raw ||
-            i.label === raw ||
-            i.label.toLowerCase().startsWith(raw.toLowerCase()),
-        );
-        return match ? match.id : (defaultId ?? raw);
-      }
-      const { selectPrompt } = await import('./prompt');
-      return selectPrompt({
-        title,
-        items,
-        defaultId,
-      });
-    };
-
     const shortcutChoice = await selectOneHelper(
       'Shortcuts — keep current or customize',
       [

@@ -400,7 +400,15 @@ describe('Android Manager', () => {
 
     registry.devices['delete-guard'].status = 'stopped';
     writeFileSync(registryPath, JSON.stringify(registry));
-    const nonInteractive = await executeDeviceAction('delete', 'delete-guard');
+    const prevTty = Object.getOwnPropertyDescriptor(process.stdin, 'isTTY');
+    Object.defineProperty(process.stdin, 'isTTY', { value: false, configurable: true });
+    let nonInteractive: Awaited<ReturnType<typeof executeDeviceAction>>;
+    try {
+      nonInteractive = await executeDeviceAction('delete', 'delete-guard');
+    } finally {
+      if (prevTty) Object.defineProperty(process.stdin, 'isTTY', prevTty);
+      else delete (process.stdin as { isTTY?: boolean }).isTTY;
+    }
     expect(nonInteractive.ok).toBe(false);
     expect(nonInteractive.message).toContain('--force');
     expect(JSON.parse(readFileSync(registryPath, 'utf8')).devices['delete-guard']).toBeDefined();

@@ -81,6 +81,11 @@ function fixture() {
   return { home, calls, base };
 }
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: strip ANSI color codes
+const plain = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, '');
+const defaultChoice = async (_p: string, _c: string[], opts?: { defaultChoice?: string }) =>
+  opts?.defaultChoice ?? 'useful';
+
 describe('setupAll', () => {
   test('visualization guidance is consented, idempotent and removable without touching user text', async () => {
     const { home, base } = fixture();
@@ -132,6 +137,8 @@ describe('setupAll', () => {
     const { home, calls, base } = fixture();
     const r = await setupAll({
       ...base,
+      settingsFile: path.join(home, 'settings.json'),
+      selectOne: defaultChoice,
       selectMany: (_p, c) => c.filter((x) => x === LABELS.codex || x === LABELS.claude),
     });
     expect(r.selected).toEqual(['claude', 'codex']);
@@ -351,7 +358,13 @@ describe('setupAll', () => {
     const pi = path.join(home, 'pi-agent');
     const env = { PI_CODING_AGENT_DIR: pi };
     const picked = (_p: string, c: string[]) => c.filter((x) => /Pi/.test(x));
-    await setupAll({ ...base, env, selectMany: picked });
+    await setupAll({
+      ...base,
+      env,
+      settingsFile: path.join(home, 'settings.json'),
+      selectOne: defaultChoice,
+      selectMany: picked,
+    });
     expect(readFileSync(path.join(pi, 'AGENTS.md'), 'utf8')).toContain('awrit show PATH');
     expect(existsSync(path.join(pi, 'extensions', 'awrit.ts'))).toBe(true);
     await setupAll({ ...base, env, uninstall: true, selectMany: picked });
@@ -442,7 +455,7 @@ describe('setup preselection and choices', () => {
 
     const r = await setupAll({ ...base, uninstall: true, selectMany: () => [] });
     expect(r.selected).toEqual([]);
-    const text = formatSetupSummary(r);
+    const text = plain(formatSetupSummary(r));
     expect(text).toBe('No agents selected. No changes made.');
   });
   test('uninstall when no agents configured reports nothing to remove', async () => {
@@ -475,9 +488,14 @@ describe('setup preselection and choices', () => {
 
 describe('setup summary', () => {
   test('install: installed, then unchanged on rerun', async () => {
-    const { calls, base } = fixture();
-    const o = { ...base, selectMany: (_p: string, c: string[]) => c };
-    const first = formatSetupSummary(await setupAll(o));
+    const { home, calls, base } = fixture();
+    const o = {
+      ...base,
+      settingsFile: path.join(home, 'settings.json'),
+      selectOne: defaultChoice,
+      selectMany: (_p: string, c: string[]) => c,
+    };
+    const first = plain(formatSetupSummary(await setupAll(o)));
     expect(calls).toHaveLength(2);
     expect(first).toContain('Setup finished.');
     expect(first).toContain('Claude Code: plugin installed');
@@ -486,19 +504,21 @@ describe('setup summary', () => {
     expect(first).toContain('Browsing: When useful');
     expect(first).toContain('Remove: awrit setup --uninstall');
     expect(first).toContain('Next: Start a new agent session and ask "show me the app".');
-    const second = formatSetupSummary(await setupAll(o));
+    const second = plain(formatSetupSummary(await setupAll(o)));
     expect(second).toContain('Codex: instructions unchanged');
     expect(second).not.toContain('Codex: instructions installed');
   });
   test('uninstall: removed, plugin note, unavailable listed', async () => {
-    const { base } = fixture();
+    const { home, base } = fixture();
     const all = {
       ...base,
+      settingsFile: path.join(home, 'settings.json'),
+      selectOne: defaultChoice,
       onPath: (b: string) => b !== 'opencode',
       selectMany: (_p: string, c: string[]) => c,
     };
     await setupAll(all);
-    const text = formatSetupSummary(await setupAll({ ...all, uninstall: true }));
+    const text = plain(formatSetupSummary(await setupAll({ ...all, uninstall: true })));
     expect(text).toContain('Removal finished.');
     expect(text).toContain('Codex: instructions removed');
     expect(text).toContain('Claude Code: plugin uninstalled');
@@ -508,7 +528,7 @@ describe('setup summary', () => {
   test('dry-run keeps exact commands and block', async () => {
     const { base } = fixture();
     const r = await setupAll({ ...base, yes: true, dryRun: true, selectMany: () => null });
-    const text = formatSetupSummary(r);
+    const text = plain(formatSetupSummary(r));
     expect(text).toContain('Dry run. No changes made.');
     expect(text).toContain('claude plugin marketplace add /r');
     expect(text).toContain('claude plugin install awrit-chat@awrit');
@@ -550,7 +570,7 @@ describe('setup summary', () => {
     expect(codexBlockAsked).toContain('Open it only when the user asks');
     const claudeSettingsAsked = readFileSync(path.join(homeAsked, '.claude/settings.json'), 'utf8');
     expect(claudeSettingsAsked).toContain('--browsing asked');
-    expect(formatSetupSummary(rAsked)).toContain('Browsing: Only when asked');
+    expect(plain(formatSetupSummary(rAsked))).toContain('Browsing: Only when asked');
   });
 
   test('user cancel on selectOne aborts writes and returns selected: []', async () => {
