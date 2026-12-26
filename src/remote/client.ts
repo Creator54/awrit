@@ -1,3 +1,4 @@
+import { BIN } from '../bin';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -297,7 +298,7 @@ export function createRemoteClient(deps: RemoteClientDeps): RemoteClient {
 
   /** Connection state in the window title; the remote view has no toolbar. */
   function status(state: 'Connecting' | 'Attached' | 'Disconnected, reconnecting'): void {
-    terminal.output.setTitle(`${deps.alias} · ${state} · awrit`);
+    terminal.output.setTitle(`${deps.alias} · ${state} · ${BIN}`);
   }
 
   function write(message: ControlMessage) {
@@ -965,8 +966,8 @@ export function createRemoteClient(deps: RemoteClientDeps): RemoteClient {
       finish(
         0,
         deps.android !== undefined
-          ? `Disconnected; the device stream stays on ${deps.alias} for 10 minutes. Reattach: awrit device view ${deps.android} --host ${deps.alias} --remote-awrit ${deps.runtimePath} --session ${kept}`
-          : `Disconnected; the page stays on ${deps.alias} for 10 minutes. Reattach: awrit show ${deps.url} --host ${deps.alias} --session ${kept}`,
+          ? `Disconnected; the device stream stays on ${deps.alias} for 10 minutes. Reattach: ${BIN} device view ${deps.android} --host ${deps.alias} --remote-awrit ${deps.runtimePath} --session ${kept}`
+          : `Disconnected; the page stays on ${deps.alias} for 10 minutes. Reattach: ${BIN} show ${deps.url} --host ${deps.alias} --session ${kept}`,
         'detach',
       );
       return;
@@ -1064,7 +1065,7 @@ export async function runRemoteShow(options: RemoteShowOptions): Promise<number>
   try {
     if (!features.keyboard || !features.images)
       throw new Error(
-        'This terminal lacks Kitty keyboard and graphics support. Run awrit in Kitty.',
+        `This terminal lacks Kitty keyboard and graphics support. Run ${BIN} in Kitty.`,
       );
     const terminal = createTerminalContext(
       'remote',
@@ -1146,7 +1147,7 @@ export async function runRemoteShow(options: RemoteShowOptions): Promise<number>
           })
           .catch((error: unknown) => {
             const reason = error instanceof Error ? error.message : String(error);
-            process.stderr.write(`awrit: cannot publish this remote viewer: ${reason}\n`);
+            process.stderr.write(`${BIN}: cannot publish this remote viewer: ${reason}\n`);
           })
           .finally(() => {
             if (starting === session) starting = undefined;

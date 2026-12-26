@@ -1,3 +1,4 @@
+import { BIN } from '../bin';
 import { parsePresentationArgs } from './args';
 import type { CapabilitiesReport } from './capabilities';
 import { CAPTURE_NEXT_STEP, contextGuidance, OVERLAY_NEXT_STEP } from './contextGuidance';
@@ -28,9 +29,9 @@ function describeOverlay(o: ToggleOverlayResult): string {
   return JSON.stringify(o);
 }
 
-const TOOL_HELP = `Usage: awrit tool <name|list> [JSON] [--pane ID]
+const TOOL_HELP = `Usage: ${BIN} tool <name|list> [JSON] [--pane ID]
 
-Control the page in the open Awrit viewer. "awrit tool list" shows each tool and its inputs.
+Control the page in the open Awrit viewer. "${BIN} tool list" shows each tool and its inputs.
 Example: awrit tool click '{"selector":"#go"}'
 `;
 
@@ -78,7 +79,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
     const channelIndex = argv.indexOf('--channel');
     const channel = channelIndex >= 0 ? argv[channelIndex + 1] : undefined;
     if (!channel) {
-      process.stderr.write('awrit remote-bridge: --channel <control|media|bulk> is required\n');
+      process.stderr.write(`${BIN} remote-bridge: --channel <control|media|bulk> is required\n`);
       return 2;
     }
     const kindIndex = argv.indexOf('--kind');
@@ -97,7 +98,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
       parseRemoteOwnerKind(kind ?? 'browser');
     } catch (error) {
       process.stderr.write(
-        `awrit remote-bridge: ${error instanceof Error ? error.message : String(error)}\n`,
+        `${BIN} remote-bridge: ${error instanceof Error ? error.message : String(error)}\n`,
       );
       return 2;
     }
@@ -109,7 +110,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
           : remoteOwnerEntry(process.env, process.argv[1]);
       build = ownerBuildIdentity(entry);
     } catch (error) {
-      process.stderr.write(`awrit remote-bridge: cannot read the owner build: ${String(error)}\n`);
+      process.stderr.write(`${BIN} remote-bridge: cannot read the owner build: ${String(error)}\n`);
       return 1;
     }
     return runBridge({
@@ -121,7 +122,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
     });
   }
   if (argv[0] === 'status') {
-    const STATUS_USAGE = 'Usage: awrit status [--json]';
+    const STATUS_USAGE = `Usage: ${BIN} status [--json]`;
     let showHelp = false;
     for (let i = 1; i < argv.length; i++) {
       const arg = argv[i];
@@ -134,7 +135,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
     }
     if (showHelp) {
       process.stdout.write(
-        'Usage: awrit status [--json]\n\nShows the Awrit viewer in this terminal window and what to do next, as JSON.\n',
+        `Usage: ${BIN} status [--json]\n\nShows the Awrit viewer in this terminal window and what to do next, as JSON.\n`,
       );
       return 0;
     }
@@ -194,7 +195,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
         // The remote browser's localhost is its host, not this machine.
         if (isLoopbackUrl(args.target ?? ''))
           process.stderr.write(
-            'awrit: localhost here means the remote host. To reach a service on this machine, use --forward <port>.\n',
+            `${BIN}: localhost here means the remote host. To reach a service on this machine, use --forward <port>.\n`,
           );
       }
       const { resolveRemoteRuntime } = await import('../remote/resolveRuntime');
@@ -276,11 +277,11 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
       }
       if (android.length === 1) {
         liveLines.push(
-          `- android: ready=[${android[0]}] (\`awrit device view ${android[0]}\`, skip emulator; screenshots/taps via \`awrit tool\`/\`awrit capture\`, not adb)`,
+          `- android: ready=[${android[0]}] (\`${BIN} device view ${android[0]}\`, skip emulator; screenshots/taps via \`${BIN} tool\`/\`${BIN} capture\`, not adb)`,
         );
       } else if (android.length > 1) {
         liveLines.push(
-          `- android: ready=[${android.join(', ')}] (ask user which before device view; screenshots/taps via \`awrit tool\`/\`awrit capture\`, not adb)`,
+          `- android: ready=[${android.join(', ')}] (ask user which before device view; screenshots/taps via \`${BIN} tool\`/\`${BIN} capture\`, not adb)`,
         );
       }
       if (adbStates.unauthorized.length > 0) {

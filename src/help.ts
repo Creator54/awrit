@@ -1,3 +1,4 @@
+import { BIN } from './bin';
 import { ANDROID_COMMANDS, DEVICE_COMMAND_OPTIONS } from './adb/androidCli';
 import { type Option, options, type ParsedOptions, possibleOptions } from './args';
 
@@ -23,19 +24,19 @@ export function showHelp(opts: ParsedOptions = options): void {
   const command = ANDROID_COMMANDS.find((value) => value === opts.deviceCommand);
   const device = opts.deviceCommand !== undefined;
   const groups: [string, Option[]][] = [];
-  let usage = 'awrit [options] [url]\n       awrit device VERB [NAME] [options]';
+  let usage = `${BIN} [options] [url]\n       ${BIN} device VERB [NAME] [options]`;
   let footer = [
     'Examples:',
-    '  awrit https://example.com',
-    '  awrit device create phone    Then: awrit device start phone, awrit device view phone',
+    `  ${BIN} https://example.com`,
+    `  ${BIN} device create phone    Then: ${BIN} device start phone, ${BIN} device view phone`,
     '',
     'Commands: device, status, setup, show, capture, overlay, snapshot, video, capabilities, context, tool',
-    'More: awrit COMMAND --help, awrit --dev --help',
+    `More: ${BIN} COMMAND --help, ${BIN} --dev --help`,
     '',
   ].join('\n');
 
   if (device) {
-    usage = `awrit device ${command ?? 'VERB'} [NAME] [options]`;
+    usage = `${BIN} device ${command ?? 'VERB'} [NAME] [options]`;
     const overviewOptions: Option[] = [
       'api',
       'image',
@@ -52,7 +53,7 @@ export function showHelp(opts: ParsedOptions = options): void {
       ['help', 'json', ...(command ? DEVICE_COMMAND_OPTIONS[command] : overviewOptions)],
     ]);
     if (command) {
-      footer = 'More: awrit device --help\n';
+      footer = `More: ${BIN} device --help\n`;
     } else {
       const lines = ['Commands:'];
       let title = '';
@@ -63,20 +64,20 @@ export function showHelp(opts: ParsedOptions = options): void {
         }
         lines.push(`    ${verb}  ${description}`);
       }
-      footer = `${lines.join('\n')}\n\nUse awrit device VERB --help for command options.\n`;
+      footer = `${lines.join('\n')}\n\nUse ${BIN} device VERB --help for command options.\n`;
     }
     if (command && ['create', 'start', 'stop', 'delete'].includes(command)) {
-      usage = `awrit device ${command} NAME [options]`;
+      usage = `${BIN} device ${command} NAME [options]`;
     }
-    if (command === 'view') usage = 'awrit device view NAME|SERIAL [options]';
-    if (command === 'install') usage = 'awrit device install NAME APK [options]';
-    if (command === 'reverse') usage = 'awrit device reverse NAME PORT[:PORT] [options]';
+    if (command === 'view') usage = `${BIN} device view NAME|SERIAL [options]`;
+    if (command === 'install') usage = `${BIN} device install NAME APK [options]`;
+    if (command === 'reverse') usage = `${BIN} device reverse NAME PORT[:PORT] [options]`;
     if (command === 'build' || command === 'doctor' || command === 'list') {
-      usage = `awrit device ${command} [options]`;
+      usage = `${BIN} device ${command} [options]`;
     }
     if (command === 'build')
       footer =
-        'Builds an SDK-only base image. It cannot run Android. The minimal AOSP 13 image builds itself on first start: awrit device create NAME --image=localhost/awrit-android-aosp:latest\n';
+        `Builds an SDK-only base image. It cannot run Android. The minimal AOSP 13 image builds itself on first start: ${BIN} device create NAME --image=localhost/awrit-android-aosp:latest\n`;
     if (command === 'create')
       footer =
         'Default: minimal AOSP 13 (same as --image=aosp; built locally on first start, about 2 GB, no Play Services).\nGoogle APIs Android (12 GB, with Play Services): --api=13.\n';
@@ -94,7 +95,7 @@ export function showHelp(opts: ParsedOptions = options): void {
         'debug-port',
       ],
     ]);
-    footer = 'More: awrit --help, awrit device --help\n';
+    footer = `More: ${BIN} --help, ${BIN} device --help\n`;
   } else {
     groups.push(['Options', ['help', 'pick', 'version', 'url']]);
   }

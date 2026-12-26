@@ -14,6 +14,8 @@ import {
   type VideoMarkerPayload,
 } from './video';
 
+const BIN = 'awrit';
+
 interface ImageCacheEntry {
   base64: string;
   width: number;
@@ -119,7 +121,7 @@ interface PaneTools {
 async function capturePaneFrame($: PaneTools, target?: string): Promise<PaneFrame | string> {
   try {
     if (target) {
-      const res = await $.process.run(['awrit', 'device', 'screenshot', target, '--json']);
+      const res = await $.process.run([BIN, 'device', 'screenshot', target, '--json']);
       if (res.exitCode !== 0) return 'Capture failed';
       const data = JSON.parse(res.stdout);
       const base64 = typeof data.base64 === 'string' ? data.base64 : '';
@@ -132,7 +134,7 @@ async function capturePaneFrame($: PaneTools, target?: string): Promise<PaneFram
         status: `Live (${dims.width}x${dims.height})`,
       };
     }
-    const res = await $.process.run(['awrit', 'capture', '--json']);
+    const res = await $.process.run([BIN, 'capture', '--json']);
     if (res.exitCode !== 0) return 'Capture failed';
     const data = JSON.parse(res.stdout);
     const readRes = await $.fs.read(data.imagePath, { as: 'bytes' });
@@ -807,7 +809,7 @@ export const register: Register = async (on) => {
 
   on('command.run', { command: 'awrit-overlay' }, async ($, e) => {
     const rawArgs = e.args.trim();
-    const launcher = 'awrit';
+    const launcher = BIN;
     const cmdArgs = ['overlay'];
     if (rawArgs === 'close') cmdArgs.push('close');
     else if (rawArgs === 'status') cmdArgs.push('status');
@@ -846,7 +848,7 @@ export const register: Register = async (on) => {
 
   on('command.run', { command: 'awrit-capture' }, async ($, e) => {
     const rawArgs = e.args.trim();
-    const launcher = 'awrit';
+    const launcher = BIN;
     const cmdArgs = ['capture'];
     if (rawArgs) {
       cmdArgs.push('--comment', rawArgs);
@@ -912,7 +914,7 @@ export const register: Register = async (on) => {
     }
 
     try {
-      const res = await $.process.run(['awrit', 'video', '--json', '--', path], { timeoutMs: 120000 });
+      const res = await $.process.run([BIN, 'video', '--json', '--', path], { timeoutMs: 120000 });
       if (res.exitCode !== 0) {
         let err = 'command failed';
         try {
@@ -1096,7 +1098,7 @@ export const register: Register = async (on) => {
     // Only declared tool properties are read below; the event envelope carries host-defined
     // keys (prompt_id, permission_mode, agent_id, ...) that must not be rejected.
     if (input.adb !== undefined) {
-      return { deny: '`adb` was replaced by: awrit device view NAME' };
+      return { deny: `\`adb\` was replaced by: ${BIN} device view NAME` };
     }
     let target: string | undefined;
     if (input.target !== undefined) {
@@ -1118,7 +1120,7 @@ export const register: Register = async (on) => {
     if (target !== undefined) args.push(target);
     if (comment !== undefined) args.push('--comment', comment);
     args.push('--json');
-    const res = await $.process.run(['awrit', ...args]);
+    const res = await $.process.run([BIN, ...args]);
     if (res.exitCode !== 0) {
       let err = 'unknown error';
       try {
@@ -1130,7 +1132,7 @@ export const register: Register = async (on) => {
         if (res.stderr) err = res.stderr.trim();
         else if (res.stdout) err = res.stdout.trim();
       }
-      return { deny: `awrit capture failed (exit code ${res.exitCode}): ${err}` };
+      return { deny: `${BIN} capture failed (exit code ${res.exitCode}): ${err}` };
     }
     try {
       const data = JSON.parse(res.stdout);
@@ -1154,9 +1156,9 @@ export const register: Register = async (on) => {
       const extra = view ? `\n${VIEW_PREFIX}${JSON.stringify(view)}` : '';
       return { result: `Captured; inline preview: ${width}x${height} capture (${id}).\n${marker}${extra}` };
     } catch {
-      return { deny: 'awrit capture returned unreadable output' };
+      return { deny: `${BIN} capture returned unreadable output` };
     }
-  }).catch(() => ({ deny: 'awrit capture failed' }));
+  }).catch(() => ({ deny: `${BIN} capture failed` }));
 
   on('tool.call', { tool: /^mcp__awrit-chat__awrit_video$/ }, async ($, e) => {
     const input = e as Record<string, unknown>;
@@ -1193,7 +1195,7 @@ export const register: Register = async (on) => {
     const invalid = invalidViewInput(input);
     if (invalid) return { deny: invalid };
 
-    const res = await $.process.run(['awrit', 'video', '--json', '--', input.path], { timeoutMs: 120000 });
+    const res = await $.process.run([BIN, 'video', '--json', '--', input.path], { timeoutMs: 120000 });
     if (res.exitCode !== 0) {
       let err = 'unknown error';
       try {
@@ -1205,14 +1207,14 @@ export const register: Register = async (on) => {
         if (res.stderr) err = res.stderr.trim();
         else if (res.stdout) err = res.stdout.trim();
       }
-      return { deny: `awrit video failed (exit code ${res.exitCode}): ${err}` };
+      return { deny: `${BIN} video failed (exit code ${res.exitCode}): ${err}` };
     }
 
     let parsed: unknown;
     try {
       parsed = JSON.parse(res.stdout);
     } catch {
-      return { deny: 'awrit video returned unreadable output' };
+      return { deny: `${BIN} video returned unreadable output` };
     }
 
     const receipt = parseVideoReceipt(parsed);
@@ -1245,7 +1247,7 @@ export const register: Register = async (on) => {
     return {
       result: `Video loaded (${receipt.width}x${receipt.height}, ${receipt.count} frames, ${receipt.duration}s).\nawrit-video:${JSON.stringify(payload)}${extra}`,
     };
-  }).catch(() => ({ deny: 'awrit video failed' }));
+  }).catch(() => ({ deny: `${BIN} video failed` }));
 
   on('ui.render', { component: 'ToolResult' }, ($, e, next) => {
     const props = e.props as { tool: string; output: unknown; isErrored: boolean };

@@ -1,3 +1,4 @@
+import { BIN, NO_RUNNING_VIEWER_ERROR } from '../bin';
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -212,8 +213,8 @@ export async function createFrozenCapture(
   if (!targetDevice && !targetUrl) {
     throw new Error(
       connectedCount > 1
-        ? 'Several devices are connected; pass a TARGET or run: awrit device screenshot NAME --out FILE'
-        : 'No viewer or connected device; pass a TARGET or run: awrit device screenshot NAME --out FILE',
+        ? `Several devices are connected; pass a TARGET or run: ${BIN} device screenshot NAME --out FILE`
+        : `No viewer or connected device; pass a TARGET or run: ${BIN} device screenshot NAME --out FILE`,
     );
   }
 
@@ -387,7 +388,7 @@ async function captureViewerFrame(
     }
   }
   const remote = findRemotePane({ ...(windowId ? { windowId } : {}), paneId });
-  if (!remote) throw new Error('No running Awrit viewer. Open a page first, for example: awrit show <url>');
+  if (!remote) throw new Error(NO_RUNNING_VIEWER_ERROR);
   return request(remote.socket, 'capture:request', wait, REMOTE_TIMEOUT_MS);
 }
 

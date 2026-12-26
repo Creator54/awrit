@@ -9,6 +9,7 @@ import * as path from 'node:path';
 import * as fs from 'node:fs';
 import { execFile } from 'node:child_process';
 
+// Keep in sync with getSocketPath() in src/ipc/socketServer.ts.
 function getSocketPath(): string {
   if (process.env.AWRIT_IPC_SOCKET) return process.env.AWRIT_IPC_SOCKET;
   if (process.env.XDG_RUNTIME_DIR) {

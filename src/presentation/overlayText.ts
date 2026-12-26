@@ -1,3 +1,4 @@
+import { NO_RUNNING_VIEWER_ERROR } from '../bin';
 import { getSocketPath } from '../ipc/socketServer';
 import { loadOverlayState } from './overlayToggle';
 import { request } from './toolClient';
@@ -77,7 +78,7 @@ export async function updateOverlayText(options: UpdateOverlayTextOptions): Prom
   } catch (error) {
     if (
       error instanceof Error &&
-      (error.message.includes('No running Awrit viewer') || error.message.includes('timed out'))
+      (error.message.includes(NO_RUNNING_VIEWER_ERROR) || error.message.includes('timed out'))
     )
       throw new Error('Could not reach the overlay viewer');
     throw error;

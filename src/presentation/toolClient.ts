@@ -1,3 +1,4 @@
+import { BIN, NO_RUNNING_VIEWER_ERROR } from '../bin';
 import { randomBytes } from 'node:crypto';
 import net from 'node:net';
 import { encodeToolResult } from '../browserOwner/tools/encode';
@@ -16,7 +17,7 @@ export interface ParsedToolArgs {
   target: ToolTarget;
 }
 
-const USAGE = 'Usage: awrit tool <name|list> [JSON input] [--pane ID]';
+const USAGE = `Usage: ${BIN} tool <name|list> [JSON input] [--pane ID]`;
 const REQUEST_TIMEOUT_MS = 35_000; // owner caps a tool at 30s
 export const REMOTE_TIMEOUT_MS = 60_000; // ssh round trip plus the owner's own cap
 const REMOTE_STATUS_TIMEOUT_MS = 2_000;
@@ -69,7 +70,7 @@ export async function request(
   timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<unknown> {
   if (!(await isSocketAlive(socketPath, 200))) {
-    throw new Error('No running Awrit viewer. Open a page first, for example: awrit show <url>');
+    throw new Error(NO_RUNNING_VIEWER_ERROR);
   }
   const requestId = randomBytes(4).toString('hex');
   const client = net.connect(socketPath);
@@ -145,7 +146,7 @@ export function listOwnerTools(socketPath: string, target: ToolTarget = {}): Pro
 /** The local owner either is not running or has no viewer for this window. */
 export function isLocalMiss(message: string): boolean {
   return (
-    message.includes('No running Awrit viewer') ||
+    message.includes(NO_RUNNING_VIEWER_ERROR) ||
     message.includes('No matching active viewer pane')
   );
 }
@@ -210,7 +211,7 @@ export async function runToolCommand(args: string[]): Promise<number> {
         // Never fall back to another window's viewer: it belongs to a different task.
         if (message.includes('No matching active viewer pane') && !target.paneId)
           throw new Error(
-            'No viewer is open in this terminal window. Open one with: awrit show URL --mode split --json',
+            `No viewer is open in this terminal window. Open one with: ${BIN} show URL --mode split --json`,
           );
         throw err;
       }
@@ -252,14 +253,14 @@ export function describeStatus(viewers: WindowViewer[]): ViewerStatus {
     return {
       viewer: true,
       viewers,
-      next: 'Several viewers in this window. Add --pane ID to awrit tool commands.',
+      next: `Several viewers in this window. Add --pane ID to ${BIN} tool commands.`,
     };
   const [only] = viewers;
   if (only.mode === 'android')
     return {
       viewer: true,
       viewers,
-      next: `Android viewer open${only.serial ? ` (${only.serial})` : ''}: use awrit tool snapshot|click|type|key|scroll|open (not navigate).`,
+      next: `Android viewer open${only.serial ? ` (${only.serial})` : ''}: use ${BIN} tool snapshot|click|type|key|scroll|open (not navigate).`,
     };
   if (only.designMode)
     return {
@@ -271,12 +272,12 @@ export function describeStatus(viewers: WindowViewer[]): ViewerStatus {
     return {
       viewer: true,
       viewers,
-      next: 'Page is loading. Run: awrit tool wait, then awrit tool text',
+      next: `Page is loading. Run: ${BIN} tool wait, then ${BIN} tool text`,
     };
   return {
     viewer: true,
     viewers,
-    next: 'Use this viewer: awrit tool text to read it, awrit tool navigate \'{"url":"URL"}\' to open a page.',
+    next: `Use this viewer: ${BIN} tool text to read it, ${BIN} tool navigate '{"url":"URL"}' to open a page.`,
   };
 }
 
