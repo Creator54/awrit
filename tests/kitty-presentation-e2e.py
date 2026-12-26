@@ -102,7 +102,7 @@ def free_port():
 
 
 def clean_env(extra=None):
-    drop = ("CLAUDE", "AI_AGENT", "CODEX", "KITTY_", "LUMEK_")
+    drop = ("CLAUDE", "AI_AGENT", "CODEX", "KITTY_", "LUMEK_", "TUIOS_")
     e = {k: v for k, v in os.environ.items() if not k.startswith(drop)}
     e.update(extra or {}); return e
 
@@ -124,7 +124,10 @@ def main():
     src_txt = [l for l in open(launcher).read().splitlines(True) if "export LUMEK_LAUNCHER=" not in l]
     plain, wrapper = os.path.join(tmp, "plain.sh"), os.path.join(tmp, "cdp.sh")
     open(plain, "w").write("".join(src_txt))
-    open(wrapper, "w").write("".join(src_txt).replace('--high-dpi-support=1 "$@"', f'--high-dpi-support=1 --debug-port={port} "$@"'))
+    raw_wrapper = "".join(src_txt)
+    wrapped = raw_wrapper.replace('dist/terminal/main.js "$@"', f'dist/terminal/main.js --debug-port={port} "$@"')
+    assert wrapped != raw_wrapper, "launcher wrapper missing dist/terminal/main.js exec line"
+    open(wrapper, "w").write(wrapped)
     for f in (plain, wrapper): os.chmod(f, 0o755)
     page = os.path.join(tmp, "page.html")
     open(page, "w").write(HTML % "".join(f"@media(max-width:{l - 1}px){{body{{background:#{c}}}}}"
@@ -234,7 +237,7 @@ sleep 600
         new = wait(lambda: set(wins()) - before, "kitten-launched window"); tracked += list(new)
         nw = wins()[next(iter(new))]
         if "__show_error__" in nw["cmdline"][1]: sys.exit("kitten reported error: " + text(nw["id"]).strip())
-        pc = [x for x in pw["cmdline"] if not x.startswith("--debug-port")]
+        pc = [x for x in pw["cmdline"] if not x.startswith(("--debug-port", "--source-window-id="))]
         assert nw["cmdline"] == pc and nw["cmdline"][-1] == "file://" + page, (nw["cmdline"], pc)
         log(f"PASS kitten: new window {nw['id']} cmdline={nw['cmdline']}")
         assert wins()[src]["is_focused"]

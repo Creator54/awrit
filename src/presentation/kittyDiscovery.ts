@@ -18,17 +18,22 @@ export async function probeSocket(endpoint: string, timeoutMs = 40): Promise<boo
   const trimmed = endpoint.trim();
   if (!trimmed.startsWith('unix:')) return false;
 
-  const sockPath = trimmed.replace(/^unix:/, '');
-  try {
-    if (!fs.existsSync(sockPath)) return false;
-    const stat = fs.statSync(sockPath);
-    if (!stat.isSocket()) return false;
-    // Security check: must be owned by the current user
-    if (typeof process.getuid === 'function' && stat.uid !== process.getuid()) {
+  const rawPath = trimmed.replace(/^unix:/, '');
+  const isAbstract = process.platform === 'linux' && rawPath.startsWith('@');
+  // Abstract Unix sockets have no filesystem entry; Node/Bun address them with a leading NUL byte.
+  const sockPath = isAbstract ? `\0${rawPath.slice(1)}` : rawPath;
+  if (!isAbstract) {
+    try {
+      if (!fs.existsSync(rawPath)) return false;
+      const stat = fs.statSync(rawPath);
+      if (!stat.isSocket()) return false;
+      // Security check: must be owned by the current user
+      if (typeof process.getuid === 'function' && stat.uid !== process.getuid()) {
+        return false;
+      }
+    } catch {
       return false;
     }
-  } catch {
-    return false;
   }
 
   return new Promise<boolean>((resolve) => {

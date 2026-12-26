@@ -15,6 +15,19 @@ describe('kittyDiscovery', () => {
     expect(await probeSocket('tcp:127.0.0.1:1', 20)).toBe(false);
   });
 
+  it.skipIf(process.platform !== 'linux')('probeSocket connects to Linux abstract unix sockets', async () => {
+    const net = await import('node:net');
+    const name = `lumek-kd-abs-${process.pid}-${Date.now()}`;
+    const server = net.createServer((c) => c.end()).listen(`\0${name}`);
+    await new Promise((r) => server.once('listening', r));
+    try {
+      expect(await probeSocket(`unix:@${name}`, 40)).toBe(true);
+      expect(await probeSocket(`unix:@${name}-missing`, 20)).toBe(false);
+    } finally {
+      server.close();
+    }
+  });
+
   it('getProcessAncestors returns an array including current process PID', () => {
     const ancestors = getProcessAncestors();
     expect(Array.isArray(ancestors)).toBe(true);
