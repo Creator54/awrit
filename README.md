@@ -38,19 +38,19 @@
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Creator54/awrit/electron/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/creator54/lumek/main/install.sh | sh
 ```
 
 With Nix:
 
 ```bash
-nix profile install github:creator54/awrit
+nix profile install github:creator54/lumek
 ```
 
 From source:
 
 ```bash
-git clone https://github.com/Creator54/awrit.git lumek
+git clone https://github.com/creator54/lumek.git
 cd lumek && nix run .
 ```
 

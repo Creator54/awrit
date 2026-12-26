@@ -28,7 +28,7 @@ Thanks for taking time to contribute! `lumek` is a project I work on in my spare
 ## Code of Conduct
 
 This project and everyone participating in it is governed by the
-[Lumek Code of Conduct](https://github.com/Creator54/awrit/blob/electron/CODE_OF_CONDUCT.md).
+[Lumek Code of Conduct](https://github.com/creator54/lumek/blob/main/CODE_OF_CONDUCT.md).
 By participating, you are expected to uphold this code. Violations of the code of conduct may lead to issues and discussions being closed.
 
 ## Reporting Bugs
@@ -42,7 +42,7 @@ Before you file a bug report:
 
 - Make sure that you are using the latest version, run `git pull` in the root of the repository and run `lumek` again to see if it still occurs.
 - Determine if the bug is caused by using an unsupported terminal or version. Only recent versions of Kitty and Ghostty are supported.
-- Check if other users have experienced (and perhaps solved) the same bug in [Issues](https://github.com/Creator54/awrit/issues?q=label%3Abug).
+- Check if other users have experienced (and perhaps solved) the same bug in [Issues](https://github.com/creator54/lumek/issues?q=label%3Abug).
 - Use GitHub CoPilot to see if there's a general solution that you can contribute.
 - Finally, collect information about the bug:
   - OS, Platform and Version (Windows, Linux, macOS, x86, ARM)
@@ -54,7 +54,7 @@ Before you file a bug report:
 
 We use GitHub issues to track bugs and errors. If you run into an issue with the project:
 
-- Open an [Issue](https://github.com/Creator54/awrit/issues/new). (Since we can't be sure at this point whether it is a bug or not, we ask you not to talk about a bug yet and not to label the issue.)
+- Open an [Issue](https://github.com/creator54/lumek/issues/new). (Since we can't be sure at this point whether it is a bug or not, we ask you not to talk about a bug yet and not to label the issue.)
 - Explain the behavior you would expect and the actual behavior.
 - Please provide as much context as possible and describe the *reproduction steps* that someone else can follow to recreate the issue on their own. For good bug reports you should isolate the problem and create a reduced test case.
 - Provide the information you collected in the previous section.
@@ -67,12 +67,12 @@ Once it's filed:
 
 ## I Have a Question
 
-Before you ask a question, it is best to search for existing [Issues](https://github.com/Creator54/awrit/issues) and [Discussions](https://github.com/Creator54/awrit/discussions) that might help you.
+Before you ask a question, it is best to search for existing [Issues](https://github.com/creator54/lumek/issues) and [Discussions](https://github.com/creator54/lumek/discussions) that might help you.
 In case you have found a suitable issue or discussion and still need clarification, you can write your question there. It is also advisable to search the internet for answers first.
 
 If you then still feel the need to ask a question and need clarification, we recommend the following:
 
-- Create a [Q&A Discussion](https://github.com/Creator54/awrit/discussions/new?category=q-a).
+- Create a [Q&A Discussion](https://github.com/creator54/lumek/discussions/new?category=q-a).
 - Provide any details that lead to your question, depending on what seems relevant.
 
 ## I Want To Contribute
@@ -90,13 +90,13 @@ This section guides you through submitting an enhancement suggestion for Lumek, 
 
 - Make sure that you are using the latest version.
 - Use GitHub CoPilot to see if the feature already exists.
-- Perform a [search](https://github.com/Creator54/awrit/issues) to see if the enhancement has already been suggested. If it has, add a 👍 reaction to the issue so the team can better prioritize.
+- Perform a [search](https://github.com/creator54/lumek/issues) to see if the enhancement has already been suggested. If it has, add a 👍 reaction to the issue so the team can better prioritize.
 - Find out whether your idea fits with the scope and aims of the project. It's up to you to make a strong case to convince the project's developers of the merits of this feature. Keep in mind that we want features that will be useful to the majority of our users and not just a small subset. If you're just targeting a minority of users, consider forking the project and/or contributing a pull request.
 
 <!-- omit in toc -->
 #### How Do I Submit a Good Enhancement Suggestion?
 
-Enhancement suggestions are tracked as [Issues](https://github.com/Creator54/awrit/issues).
+Enhancement suggestions are tracked as [Issues](https://github.com/creator54/lumek/issues).
 
 - Use a **clear and descriptive title** for the issue to identify the suggestion.
 - Provide a **step-by-step description of the suggested enhancement** in as many details as possible.
