@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { getAppDataPath } from './paths';
+import { resolveAppDataPath } from './paths';
 
 export const DEFAULT_DESIGN_KEY = '<A-d>';
 export const DEFAULT_MODIFIER = 'alt';
@@ -87,7 +87,7 @@ export function keyLabel(binding: string): string {
   return [...parts.map((m) => MODIFIER_NAMES[m] ?? m), last.length === 1 ? last.toUpperCase() : last].join('+');
 }
 
-const settingsFile = () => path.join(getAppDataPath(), 'settings.json');
+const settingsFile = () => path.join(resolveAppDataPath(), 'settings.json');
 
 function readKey(name: 'designKey' | 'leaderKey', fallback: string, file: string): string {
   try {

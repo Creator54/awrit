@@ -4,7 +4,7 @@ resize, and the custom kitten. Usage:
   tests/kitty-presentation-e2e.py --launcher /path/to/lumek --evidence-dir DIR
 Isolation: own kitty (--config NONE), abstract unix socket (no path-length limit),
 temp HOME/XDG, local file fixtures only. Cleans up only its own windows/PIDs."""
-import argparse, base64, hashlib, http.client, json, os, shutil, signal, socket, struct
+import argparse, base64, hashlib, http.client, json, os, re, shutil, signal, socket, struct
 import subprocess, sys, tempfile, time, zlib
 from collections import Counter
 
@@ -125,8 +125,8 @@ def main():
     plain, wrapper = os.path.join(tmp, "plain.sh"), os.path.join(tmp, "cdp.sh")
     open(plain, "w").write("".join(src_txt))
     raw_wrapper = "".join(src_txt)
-    wrapped = raw_wrapper.replace('dist/terminal/main.js "$@"', f'dist/terminal/main.js --debug-port={port} "$@"')
-    assert wrapped != raw_wrapper, "launcher wrapper missing dist/terminal/main.js exec line"
+    wrapped, count = re.subn(r'(dist/terminal/main\.js"? )("\$@")', rf'\1--debug-port={port} \2', raw_wrapper)
+    assert count >= 1, "launcher wrapper missing dist/terminal/main.js exec line"
     open(wrapper, "w").write(wrapped)
     for f in (plain, wrapper): os.chmod(f, 0o755)
     page = os.path.join(tmp, "page.html")

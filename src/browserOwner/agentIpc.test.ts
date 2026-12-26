@@ -250,6 +250,17 @@ test('runToolBatch enforces deadline, cancellation, output budget, and loading n
   expect(timed.failedAt).toBe(0);
   expect(timed.results).toHaveLength(1);
 
+  const timedCont = await runToolBatch(
+    { steps: [{ name: 'slow' }, { name: 'never' }], stopOnError: false },
+    async () => {
+      await Bun.sleep(60);
+      return { ok: true };
+    },
+    { deadlineMs: 15 },
+  );
+  expect(timedCont.failedAt).toBe(0);
+  expect(timedCont.results).toHaveLength(1);
+
   const nanBudget = await runToolBatch(
     { steps: [{ name: 'a' }] },
     async () => ({ ok: true }),

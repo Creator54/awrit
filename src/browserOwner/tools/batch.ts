@@ -2,6 +2,7 @@ export const BATCH_MAX_STEPS = 20;
 export const BATCH_DEADLINE_MS = 30_000;
 const BATCH_MAX_NAME_LENGTH = 64;
 const BATCH_MAX_OUTPUT_BYTES = 56_000; // safely below encodeToolResult's 65_536-byte cap
+const BATCH_TIMEOUT_ERROR = 'Batch timeout exceeded';
 
 export const BATCH_TOOL_METADATA = {
   name: 'batch',
@@ -91,7 +92,8 @@ function unwrapStepResult(raw: unknown): unknown {
 
 function raceTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Batch timeout exceeded')), ms);
+    const timer = setTimeout(() => reject(new Error(BATCH_TIMEOUT_ERROR)), ms);
+    timer.unref?.();
     promise.then(
       (value) => {
         clearTimeout(timer);
@@ -153,7 +155,7 @@ export async function runToolBatch(
         index: i,
         name: step.name,
         ok: false,
-        result: { ok: false, error: 'Batch timeout exceeded' },
+        result: { ok: false, error: BATCH_TIMEOUT_ERROR },
       });
       if (failedAt === undefined) failedAt = i;
       break;
@@ -205,7 +207,13 @@ export async function runToolBatch(
       }
     } else {
       if (failedAt === undefined) failedAt = i;
-      if (stopOnError) break;
+      if (
+        stopOnError ||
+        Date.now() >= deadline ||
+        (result && typeof result === 'object' && own(result, 'error') === BATCH_TIMEOUT_ERROR)
+      ) {
+        break;
+      }
     }
   }
   return {

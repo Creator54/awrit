@@ -170,6 +170,9 @@ jobs:
     needs: [version, build]
     if: ${{ !cancelled() && needs.version.result == 'success' && needs.version.outputs.created == 'true' }}
     runs-on: ubuntu-24.04
+    concurrency:
+      group: release-publish-main
+      cancel-in-progress: false
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -177,10 +180,33 @@ jobs:
       - run: |
           set -euo pipefail
           tag="${{ needs.version.outputs.tag }}"
-          count=$(gh release view "$tag" --json assets --jq '.assets | length')
-          if [ "$count" -eq 0 ]; then
-            echo "Refusing to publish empty release $tag" >&2
-            exit 1
+          assets=$(gh release view "$tag" --json assets --jq '.assets[].name')
+          for required in lumek-linux-x64.tar.gz lumek-linux-x64.tar.gz.sha256; do
+            if ! printf '%s\n' "$assets" | grep -qx "$required"; then
+              echo "Refusing to publish $tag without $required" >&2
+              exit 1
+            fi
+          done
+          is_latest=$(python3 - "$tag" <<'PY'
+          import json, re, subprocess, sys
+          tag = sys.argv[1]
+          semver = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+          def key(t):
+              m = semver.match(t)
+              return tuple(map(int, m.groups())) if m else None
+          raw = subprocess.check_output(
+              ["gh", "release", "list", "--limit", "50", "--json", "tagName,isDraft,isPrerelease"],
+              text=True,
+          )
+          published = [r["tagName"] for r in json.loads(raw) if not r["isDraft"] and not r["isPrerelease"]]
+          nums = [k for k in (key(t) for t in published) if k is not None]
+          cur = key(tag)
+          print("true" if cur is not None and (not nums or cur >= max(nums)) else "false")
+          PY
+          )
+          if [ "$is_latest" = "true" ]; then
+            gh release edit "$tag" --draft=false --latest
+          else
+            gh release edit "$tag" --draft=false --latest=false
           fi
-          gh release edit "$tag" --draft=false --latest
-          echo "Published $tag with $count asset(s)"
+          echo "Published $tag (latest=$is_latest)"

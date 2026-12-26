@@ -1,3 +1,4 @@
+import type { Socket } from 'node:net';
 import type { WebContents } from 'electron';
 import { showUserInControl } from './preview';
 import { waitForUserIdle } from './userActivity';
@@ -10,7 +11,7 @@ export interface DocumentId {
 
 export interface PaneBinding {
   currentDocument: DocumentId;
-  clientSocket: NodeJS.Socket;
+  clientSocket: Socket;
   webContents: WebContents;
 }
 
@@ -19,7 +20,7 @@ interface QueueEntry {
   name: string;
   input: unknown;
   webContents: WebContents;
-  clientSocket: NodeJS.Socket;
+  clientSocket: Socket;
   expectedDoc: DocumentId;
   deadline: number;
   isObservation: boolean;
@@ -41,7 +42,7 @@ export interface ToolDispatcher {
     expectedDoc: DocumentId,
     timeoutMs: number,
   ): Promise<unknown>;
-  disconnectSocket(socket: NodeJS.Socket): void;
+  disconnectSocket(socket: Socket): void;
   invalidateDocument(doc: DocumentId): void;
 }
 
@@ -78,6 +79,13 @@ export function createDispatcher(registry: ToolRegistry): ToolDispatcher {
           return;
         }
 
+        // Re-check after waiting for user idle so a timed-out or disconnected caller never runs the mutation.
+        const remaining = entry.deadline - Date.now();
+        if (entry.clientSocket.destroyed || remaining <= 0) {
+          entry.resolve({ ok: false, outcome: entry.isObservation && remaining <= 0 ? 'observation-timeout' : 'not-started' });
+          return;
+        }
+
         const resultPromise = Promise.resolve().then(() =>
           def.handler(entry.input, { webContents: entry.webContents }),
         );
@@ -89,7 +97,7 @@ export function createDispatcher(registry: ToolRegistry): ToolDispatcher {
               reject(
                 new Error(entry.isObservation ? 'observation-timeout' : 'unknown'),
               ),
-            timeLeft,
+            remaining,
           ),
         );
 
@@ -181,7 +189,7 @@ export function createDispatcher(registry: ToolRegistry): ToolDispatcher {
       });
     },
 
-    disconnectSocket(socket: NodeJS.Socket) {
+    disconnectSocket(socket: Socket) {
       // Abort only this client's queued calls; other clients' calls on the same page stay.
       for (const [key, lane] of docLanes) {
         const kept = [];

@@ -12,13 +12,12 @@ import {
   BATCH_TOOL_METADATA,
   runToolBatch,
 } from './tools/batch';
+import { createBrowserToolRegistry } from './tools/browserTools';
 import { createDispatcher, type DocumentId } from './tools/dispatch';
 import { createNavigationTracker } from './tools/navigation';
 import { markAgentActivity, showUserInControl } from './tools/preview';
 import { waitForUserIdle } from './tools/userActivity';
 import { associateViewer } from './viewerAssociation';
-
-import { createBrowserToolRegistry } from './tools/browserTools';
 
 export interface AgentPane extends PaneIdentity {
   view: WindowView;
@@ -261,6 +260,7 @@ export async function startOwnerAgentIpc(getPanes: () => AgentPane[]): Promise<I
     const runSingle = async (stepName: string, stepInput: unknown, stepTimeoutMs: number) => {
       if (socket.destroyed) return { ok: false, error: 'Client disconnected' };
       if (android) {
+        const deadline = Date.now() + stepTimeoutMs;
         if (
           stepName !== 'snapshot' &&
           !(await waitForUserIdle(() => (wc ? showUserInControl(wc) : true)))
@@ -270,6 +270,8 @@ export async function startOwnerAgentIpc(getPanes: () => AgentPane[]): Promise<I
             error: 'The user is using the device right now. Try again in a moment.',
           };
         }
+        if (socket.destroyed) return { ok: false, error: 'Client disconnected' };
+        if (Date.now() >= deadline) return { ok: false, error: 'Timed out waiting for user idle' };
         return android.call(stepName, stepInput);
       }
       const liveWc = safeWebContents(pane);

@@ -8,7 +8,7 @@ import path from 'node:path';
  * macOS: ~/Library/Application Support/lumek
  * Windows: %LOCALAPPDATA%/lumek
  */
-export function getAppDataPath() {
+export function resolveAppDataPath() {
   const home = os.homedir();
   let appData: string;
 
@@ -23,7 +23,11 @@ export function getAppDataPath() {
     appData = path.join(home, '.local', 'share');
   }
 
-  const p = path.join(appData, 'lumek');
+  return path.join(appData, 'lumek');
+}
+
+export function getAppDataPath() {
+  const p = resolveAppDataPath();
 
   // Ensure the directory exists
   if (!fs.existsSync(p)) {

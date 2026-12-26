@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { getLogPath } from './paths';
 
-const LOG_FILE = getLogPath();
+let logFile: string | undefined;
 
 const MAX_LOG_BYTES = 10 * 1024 * 1024;
 
@@ -38,9 +38,10 @@ export const console_ = {
     const timestamp = new Date().toISOString();
     const line = `[${timestamp}] ${msg}\n`;
 
-    // Write to file
+    // Write to file (resolve lazily so read-only commands like setup --dry-run do not mkdir app data)
     try {
-      appendLogLine(LOG_FILE, line);
+      logFile ??= getLogPath();
+      appendLogLine(logFile, line);
     } catch {}
   },
   log: (...args: unknown[]) => {
