@@ -206,7 +206,15 @@ export function isConfigured(id: SetupItemId, home: string, env: NodeJS.ProcessE
       }
     } catch {}
 
-    return hasPlugin || hasHook;
+    const skill = path.join(home, '.claude', 'skills', 'awrit', 'SKILL.md');
+    let hasSkill = false;
+    try {
+      if (existsSync(skill)) {
+        hasSkill = readFileSync(skill, 'utf8').includes('<!-- awrit-managed: skill v1 -->');
+      }
+    } catch {}
+
+    return hasPlugin || hasHook || hasSkill;
   }
 
   const file = instructionsFile(id, home, env);
@@ -216,6 +224,34 @@ export function isConfigured(id: SetupItemId, home: string, env: NodeJS.ProcessE
       hasInstructions = readFileSync(file, 'utf8').includes('<!-- awrit:begin');
     }
   } catch {}
+
+  if (id === 'codex') {
+    const hooksFile = path.join(env.CODEX_HOME ?? path.join(home, '.codex'), 'hooks.json');
+    let hasHook = false;
+    try {
+      if (existsSync(hooksFile)) {
+        hasHook = readFileSync(hooksFile, 'utf8').includes('# awrit-managed:v1');
+      }
+    } catch {}
+    return hasInstructions || hasHook;
+  }
+
+  if (id === 'agy') {
+    const hooksFile = path.join(home, '.gemini', 'config', 'hooks.json');
+    let hasHook = false;
+    try {
+      if (existsSync(hooksFile)) {
+        const raw = readFileSync(hooksFile, 'utf8');
+        if (raw.includes('# awrit-managed:v1')) {
+          hasHook = true;
+        } else {
+          const data = JSON.parse(raw);
+          hasHook = Boolean(data && typeof data === 'object' && !Array.isArray(data) && 'awrit' in data);
+        }
+      }
+    } catch {}
+    return hasInstructions || hasHook;
+  }
 
   if (id === 'pi') {
     return hasInstructions || isPiExtensionInstalled(home, env);

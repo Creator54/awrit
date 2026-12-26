@@ -122,7 +122,17 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
   }
   if (argv[0] === 'status') {
     const STATUS_USAGE = 'Usage: awrit status [--json]';
-    if (argv.includes('--help') || argv.includes('-h')) {
+    let showHelp = false;
+    for (let i = 1; i < argv.length; i++) {
+      const arg = argv[i];
+      if (arg === '--') break;
+      if (arg === '--help' || arg === '-h') {
+        showHelp = true;
+        break;
+      }
+      if (!arg.startsWith('-')) break;
+    }
+    if (showHelp) {
       process.stdout.write(
         'Usage: awrit status [--json]\n\nShows the Awrit viewer in this terminal window and what to do next, as JSON.\n',
       );
@@ -140,7 +150,21 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
   }
   if (argv[0] === 'tool') {
     // Tool input is JSON, which the shared flag parser would reject, so it is handled here.
-    if (argv.includes('--help') || argv.includes('-h')) {
+    let showHelp = false;
+    for (let i = 1; i < argv.length; i++) {
+      const arg = argv[i];
+      if (arg === '--') break;
+      if (arg === '--pane') {
+        i++;
+        continue;
+      }
+      if (arg.startsWith('{') || arg.startsWith('[')) continue;
+      if (arg === '--help' || arg === '-h') {
+        showHelp = true;
+        break;
+      }
+    }
+    if (showHelp) {
       process.stdout.write(TOOL_HELP);
       return 0;
     }
@@ -442,6 +466,10 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
       /\.(mp4|mov|m4v|webm)$/i.test(args.target.split(/[?#]/)[0]) &&
       resolvePresentationTarget(args.target).kind === 'file'
     ) {
+      if (args.columns || args.layout || args.width !== undefined || args.height !== undefined)
+        throw new UsageError(
+          '--columns, --layout, --width and --height do not apply to a video overlay',
+        );
       args.command = 'video';
       args.mode = 'overlay';
     }
@@ -538,8 +566,10 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
         resolvePresentationTarget(args.target).kind === 'file'
       ) {
         const { createVideoPage } = await import('./videoPage');
-        if (args.columns || args.layout)
-          throw new UsageError('--columns and --layout do not apply to a video split');
+        if (args.columns || args.layout || args.width !== undefined || args.height !== undefined)
+          throw new UsageError(
+            '--columns, --layout, --width and --height do not apply to a video split',
+          );
         args.target = await createVideoPage(args.target, args.text);
         args.text = undefined;
       }
@@ -719,12 +749,19 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
         });
 
         if (navOutcome.outcome === 'navigated') {
-          const viewerId = navOutcome.kittyWindowId
-            ? parseInt(String(navOutcome.kittyWindowId), 10)
-            : undefined;
+          const parseId = (value: string | number): string | number =>
+            typeof value === 'number'
+              ? value
+              : /^\d+$/.test(value)
+                ? parseInt(value, 10)
+                : value;
+          const viewerId =
+            navOutcome.kittyWindowId !== undefined && navOutcome.kittyWindowId !== ''
+              ? parseId(navOutcome.kittyWindowId)
+              : undefined;
 
           // Optionally focus the viewer window if running in Kitty
-          if (viewerId) {
+          if (typeof viewerId === 'number' && Number.isInteger(viewerId) && viewerId > 0) {
             try {
               const { focusKittyWindow } = await import('./kitty');
               await focusKittyWindow(viewerId, { endpoint: resolvedEndpoint });
@@ -733,7 +770,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
 
           const receipt = {
             id: viewerId ?? 0,
-            source: resolvedSourceWindowId ? parseInt(resolvedSourceWindowId, 10) : 0,
+            source: resolvedSourceWindowId ? parseId(resolvedSourceWindowId) : 0,
             mode: 'split',
             readiness: 'navigated',
             url: navOutcome.url,
@@ -845,7 +882,9 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
     if (args.command === 'video') {
       if (!args.target) throw new UsageError('video requires a local recording path');
       if (args.mode === 'overlay') {
-        const sourceWindowId = process.env.KITTY_WINDOW_ID;
+        const { resolveKittyContext } = await import('./kittyDiscovery');
+        const ctx = await resolveKittyContext({ timeoutMs: 40 });
+        const sourceWindowId = ctx?.sourceWindowId ?? process.env.KITTY_WINDOW_ID;
         if (!sourceWindowId) throw new Error('KITTY_WINDOW_ID is required for video overlay');
         const { createVideoPage } = await import('./videoPage');
         const { toggleOverlay } = await import('./overlayToggle');
@@ -854,6 +893,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
           try {
             return await toggleOverlay({
               sourceWindowId,
+              endpoint: ctx?.endpoint,
               target: resolvePresentationTarget(page).url,
             });
           } catch (error) {
@@ -893,7 +933,11 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
         }
         regionBox = { x: parts[0], y: parts[1], width: parts[2], height: parts[3] };
       }
-      const parsedWid = process.env.KITTY_WINDOW_ID ? Number(process.env.KITTY_WINDOW_ID) : NaN;
+      const { resolveKittyContext } = await import('./kittyDiscovery');
+      const ctx = await resolveKittyContext({ timeoutMs: 40 });
+      const parsedWid =
+        ctx?.sourceWindowId ??
+        (process.env.KITTY_WINDOW_ID ? Number(process.env.KITTY_WINDOW_ID) : NaN);
       const sourceWindowId =
         Number.isSafeInteger(parsedWid) && parsedWid > 0 ? parsedWid : undefined;
       const capture = await createFrozenCapture({

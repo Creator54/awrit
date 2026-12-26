@@ -20,6 +20,7 @@ import {
   formatSetupSummary,
   INSTRUCTION_AGENTS,
   instructionsFile,
+  isConfigured,
   LABELS,
   setupAll,
 } from './setupFlow';
@@ -389,6 +390,28 @@ describe('setupAll', () => {
     expect(existsSync(path.join(home, '.codex'))).toBe(false);
     expect(JSON.stringify(r.results.codex)).toContain('awrit:end');
   });
+  test('isConfigured detects Claude SKILL.md and Codex/Agy hooks.json', () => {
+    const home = tmp();
+    const skillFile = path.join(home, '.claude', 'skills', 'awrit', 'SKILL.md');
+    mkdirSync(path.dirname(skillFile), { recursive: true });
+    writeFileSync(skillFile, '<!-- awrit-managed: skill v1 -->\nskill\n');
+    expect(isConfigured('claude', home, {})).toBe(true);
+
+    const codexHome = path.join(home, 'codex');
+    mkdirSync(codexHome, { recursive: true });
+    writeFileSync(
+      path.join(codexHome, 'hooks.json'),
+      JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: '/bin/awrit context --harness codex --hook # awrit-managed:v1' }] }] } }),
+    );
+    expect(isConfigured('codex', home, { CODEX_HOME: codexHome })).toBe(true);
+
+    const agyHooks = path.join(home, '.gemini', 'config', 'hooks.json');
+    mkdirSync(path.dirname(agyHooks), { recursive: true });
+    writeFileSync(agyHooks, JSON.stringify({ awrit: { SessionStart: [{ type: 'command', command: '/bin/awrit' }] } }));
+    expect(isConfigured('agy', home, {})).toBe(true);
+    expect(isConfigured('opencode', home, {})).toBe(false);
+  });
+
   test('uninstall removes block and keeps the rest', async () => {
     const { home, base } = fixture();
     const file = path.join(home, '.codex/AGENTS.md');

@@ -177,6 +177,32 @@ describe('runAndroidCli', () => {
     }
   });
 
+  test('rejects unsupported flags for remote device view before SSH lookup', async () => {
+    const runtime = await import('../remote/resolveRuntime');
+    const resolve = spyOn(runtime, 'resolveRemoteRuntime');
+    const error = spyOn(console, 'error').mockImplementation(() => {});
+    const log = spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      expect(
+        await runAndroidCli(parseArgs(['device', 'view', 'phone', '--host', 'phoenix', '--ram=2048'])),
+      ).toBe(2);
+      expect(String(error.mock.calls.at(-1)?.[0])).toContain('--ram is not valid for remote');
+      expect(
+        await runAndroidCli(
+          parseArgs(['device', 'view', 'phone', '--host', 'phoenix', '--bitrate=4M', '--json']),
+        ),
+      ).toBe(2);
+      expect(JSON.parse(String(log.mock.calls.at(-1)?.[0])).error).toContain(
+        '--bitrate is not valid for remote',
+      );
+      expect(resolve).not.toHaveBeenCalled();
+    } finally {
+      resolve.mockRestore();
+      error.mockRestore();
+      log.mockRestore();
+    }
+  });
+
   test('rejects unknown subcommands instead of silently listing', async () => {
     const log = spyOn(console, 'log').mockImplementation(() => {});
     const error = spyOn(console, 'error').mockImplementation(() => {});

@@ -726,6 +726,152 @@ test('status --json prints the viewer state as before', async () => {
   expect(JSON.parse(result.stdout)).toMatchObject({ viewer: false, viewers: [] });
 });
 
+test('status and tool do not treat --help after values or -- as help', async () => {
+  const statusAfterArg = await run(['status', 'bogus', '--help'], {
+    ...hostIsolatedEnv(),
+    KITTY_WINDOW_ID: '',
+  });
+  expect(statusAfterArg.code).toBe(2);
+  expect(statusAfterArg.stderr).toContain('Unexpected argument: bogus');
+
+  const toolPaneVal = await run(['tool', '--pane', '--help'], {
+    ...hostIsolatedEnv(),
+    KITTY_WINDOW_ID: '',
+  });
+  expect(toolPaneVal.code).toBe(2);
+  expect(toolPaneVal.stderr).toContain('Missing value for --pane');
+
+  const toolAfterDash = await run(['tool', 'click', '--', '--help'], {
+    ...hostIsolatedEnv(),
+    KITTY_WINDOW_ID: '',
+  });
+  expect(toolAfterDash.code).toBe(2);
+  expect(toolAfterDash.stderr).toContain('Unknown option: --');
+});
+
+test('show navigated receipt preserves non-numeric TUIOS pane IDs', async () => {
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const net = await import('node:net');
+  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-tuios-nav-'));
+  const testSock = path.join(dir, 'nav.sock');
+  const sourcePane = '7a43ee45-a646-4619-9a51-a57c9e96d9be';
+  const viewerPane = '9b11ff22-1234-5678-9abc-def012345678';
+  const server = net.createServer((sock) => {
+    let buf = '';
+    sock.on('data', (d) => {
+      buf += d.toString();
+      const lines = buf.split('\n');
+      buf = lines.pop() || '';
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const msg = JSON.parse(line);
+        if (msg.type === 'viewer:navigate') {
+          sock.write(
+            JSON.stringify({
+              type: 'viewer:navigate:response',
+              requestId: msg.requestId,
+              ok: true,
+              data: { navigated: true, url: msg.target, kittyWindowId: viewerPane },
+            }) + '\n',
+          );
+        }
+      }
+    });
+  });
+  await new Promise((resolve) => server.listen(testSock, () => resolve(undefined)));
+  try {
+    const child = Bun.spawn([process.execPath, entry, 'show', 'https://example.com', '--json'], {
+      env: {
+        ...hostIsolatedEnv(),
+        TUIOS_SESSION: 's1',
+        TUIOS_PANE_ID: sourcePane,
+        AWRIT_LAUNCHER: '/fake/awrit',
+        AWRIT_IPC_SOCKET: testSock,
+      },
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+    const [text, code] = await Promise.all([new Response(child.stdout).text(), child.exited]);
+    expect(code).toBe(0);
+    expect(JSON.parse(text)).toEqual({
+      id: viewerPane,
+      source: sourcePane,
+      mode: 'split',
+      readiness: 'navigated',
+      url: 'https://example.com/',
+    });
+  } finally {
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('show video rejects unsupported layout flags instead of dropping them', async () => {
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-video-flags-'));
+  const source = path.join(dir, 'clip.mp4');
+  writeFileSync(source, 'fixture');
+  try {
+    for (const extra of [
+      ['--text', 'hi', '--columns', '40:40'],
+      ['--text', 'hi', '--layout', 'media-left'],
+      ['--width', '40'],
+      ['--height', '20'],
+    ]) {
+      const res = await run(['show', source, ...extra, '--json']);
+      expect(res.code).toBe(2);
+      expect(JSON.parse(res.stdout).error).toContain('do not apply to a video overlay');
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('video --mode overlay resolves Kitty context when KITTY_WINDOW_ID is unset', async () => {
+  const { mkdtempSync, writeFileSync, chmodSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-video-ctx-'));
+  const source = path.join(dir, 'clip.mp4');
+  writeFileSync(source, 'fixture');
+  const preload = path.join(dir, 'mock-discovery.ts');
+  writeFileSync(
+    preload,
+    `import { mock } from 'bun:test'; mock.module(${JSON.stringify(path.join(import.meta.dir, 'kittyDiscovery.ts'))}, () => ({ resolveKittyContext: async () => ({ sourceWindowId: 7, endpoint: 'unix:/test-socket' }) }));\n`,
+  );
+  const binary = path.join(dir, 'kitten');
+  writeFileSync(
+    binary,
+    `#!/usr/bin/env node\nconst args=process.argv.slice(2); if(args.includes('ls')) console.log(JSON.stringify([{tabs:[{windows:[{id:7,columns:120},{id:8,foreground_processes:[{cmdline:['/x/awrit','show']}]}]}]}])); else if(args.includes('launch')) console.log('8'); else process.exit(0);\n`,
+  );
+  chmodSync(binary, 0o755);
+  try {
+    const env = hostIsolatedEnv();
+    delete env.KITTY_WINDOW_ID;
+    const child = Bun.spawn(
+      [process.execPath, '--preload', preload, entry, 'video', source, '--mode', 'overlay', '--json'],
+      {
+        env: {
+          ...env,
+          PATH: dir + path.delimiter + process.env.PATH,
+          KITTY_LISTEN_ON: 'unix:/test-socket',
+          AWRIT_LAUNCHER: '/fake/awrit',
+          AWRIT_IPC_SOCKET: path.join(dir, 'missing.sock'),
+          XDG_DATA_HOME: dir,
+        },
+        stdout: 'pipe',
+        stderr: 'pipe',
+      },
+    );
+    const [text, code] = await Promise.all([new Response(child.stdout).text(), child.exited]);
+    expect(code).toBe(0);
+    expect(JSON.parse(text)).toMatchObject({ action: 'opened', source: 7, id: 8 });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('runtime failures exit 1, not 2', async () => {
   const result = await run(['snapshot', 'page.html', '--out', 'shot.png', '--json'], {
     ...hostIsolatedEnv(),

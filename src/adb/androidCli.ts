@@ -56,9 +56,27 @@ function isJsonObjectMessage(message: string): boolean {
  * null for `view`, which needs the Electron viewer and is handled by the caller.
  */
 export async function runAndroidCli(options: ParsedOptions): Promise<number | null> {
+  const usageError = (msg: string) => {
+    if (options.json) console.log(JSON.stringify({ error: msg }));
+    else console.error(msg);
+    return 2;
+  };
+  const supplied = Object.keys(options).filter(
+    (key) =>
+      key !== 'url' &&
+      Object.hasOwn(possibleOptions, key) &&
+      (options as Record<string, unknown>)[key] !== undefined,
+  );
   if (options.host !== undefined) {
     const subcommand = typeof options.deviceCommand === 'string' ? options.deviceCommand.trim() : 'list';
     if (subcommand === 'view' && options.nonFlagArgs?.[0]) {
+      const remoteViewOptions = ['host', 'remote-awrit', 'session', 'help', 'json'];
+      const unsupported = supplied.find((key) => !remoteViewOptions.includes(key));
+      if (unsupported) {
+        return usageError(
+          `--${unsupported} is not valid for remote awrit device view. Use: awrit device view --help`,
+        );
+      }
       if (options.json || options.nonFlagArgs.length !== 1)
         throw new Error(
           'Remote Android view needs one device and an interactive terminal, not --json.',
@@ -103,21 +121,10 @@ export async function runAndroidCli(options: ParsedOptions): Promise<number | nu
     : ['doctor', 'list', 'prune', 'build'].includes(targetCmd)
       ? 0
       : 1;
-  const usageError = (msg: string) => {
-    if (options.json) console.log(JSON.stringify({ error: msg }));
-    else console.error(msg);
-    return 2;
-  };
   const globalOptions = ['help', 'json'];
   // reverse takes its port mapping through --port as well as a positional.
   const verbOptions: string[] = [...DEVICE_COMMAND_OPTIONS[targetCmd]];
   if (targetCmd === 'reverse') verbOptions.push('port');
-  const supplied = Object.keys(options).filter(
-    (key) =>
-      key !== 'url' &&
-      Object.hasOwn(possibleOptions, key) &&
-      (options as Record<string, unknown>)[key] !== undefined,
-  );
   // view hands every flag to the Electron viewer (--overlay, --design, ...), which owns that set.
   const unsupported = targetCmd !== 'view' && supplied.find(
     (key) => !globalOptions.includes(key) && !verbOptions.includes(key),

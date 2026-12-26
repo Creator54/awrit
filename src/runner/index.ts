@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { $, type Subprocess } from 'bun';
-import { launchArgumentError, options, parseArgs } from '../args';
 import { childExitCode } from './exitCode';
 import { colorsToTailwind, queryColors, terminalBackground, terminalScheme } from './kittyColors';
 
@@ -41,12 +40,11 @@ if (
   process.env.AWRIT_ELECTRON = getElectronPath();
 }
 
-const { isPresentationCommand } = await import('../presentation/args');
-if (isPresentationCommand(launchArgs[0]) && process.env.AWRIT_CALLER_CWD) {
+// Restore caller cwd before importing ../args, which resolves relative paths at load time.
+if (process.env.AWRIT_CALLER_CWD) {
   process.chdir(process.env.AWRIT_CALLER_CWD);
 }
-// Clean up any remaining environment hints
-delete process.env.AWRIT_CALLER_CWD;
+const { launchArgumentError, options, parseArgs } = await import('../args');
 const { runPresentationCli } = await import('../presentation/cli');
 const presentationExit = await runPresentationCli(launchArgs);
 if (presentationExit !== null) process.exit(presentationExit);
@@ -115,7 +113,7 @@ if (options.help) {
 }
 
 if (options.version) {
-  const version = (await $`git rev-parse --short HEAD`.quiet()).text().trim();
+  const version = (await $`git rev-parse --short HEAD`.cwd(resolve(__dirname, '../../')).quiet()).text().trim();
   if (stdout.isTTY) {
     stdout.write(`${BOLD_GREEN}awrit${RESET} ${version}\n`);
   } else {
