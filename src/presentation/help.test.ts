@@ -15,11 +15,10 @@ test('capture and snapshot help expose page-ready controls with a valid example'
   }
 });
 
-test('preview help exposes layout and sizing controls', () => {
-  for (const command of ['show', 'inline'] as const) {
-    const help = presentationHelp(command);
-    for (const option of ['--width', '--height', '--layout', 'text-left', 'media-left']) {
-      expect(help).toContain(option);
-    }
+test('preview and context help expose current flags', () => {
+  const showHelp = presentationHelp('show');
+  for (const option of ['--mode inline', '--width', '--height', '--layout', 'text-left', 'media-left']) {
+    expect(showHelp).toContain(option);
   }
+  expect(presentationHelp('context')).toContain('--hook');
 });

@@ -33,7 +33,7 @@ Apply KISS, YAGNI and DRY to every change. Prefer no change, deletion, existing 
 |---|---|
 | Browser viewer (Electron owner/client, offscreen render to terminal) | `src/browserOwner/`, `src/terminal/`, `src/windows.ts`, `src/paint.ts`, `src/inputHandler.ts` |
 | Android devices (Podman emulators, ADB stream/control) | `src/adb/` (`androidManager.ts`, `adbControl.ts`, `template.ts`) |
-| Presentation CLI (`capture`, `overlay`, `show`, `inline`, `snapshot`, `setup`, `context`) | `src/presentation/cli.ts`, `args.ts` |
+| Presentation CLI (`capture`, `overlay`, `show`, `snapshot`, `setup`, `context`) | `src/presentation/cli.ts`, `args.ts` |
 | Overlay toggle and ownership | `src/presentation/overlayToggle.ts`, `kitty.ts` |
 | Frozen captures | `src/presentation/collaborativeCapture.ts` |
 | Agent guidance (single source) and `next_step` hints | `src/presentation/contextGuidance.ts` |

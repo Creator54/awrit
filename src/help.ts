@@ -29,7 +29,7 @@ export function showHelp(opts: ParsedOptions = options): void {
     '  awrit https://example.com',
     '  awrit device create phone    Then: awrit device start phone, awrit device view phone',
     '',
-    'Commands: device, status, setup, show, capture, overlay, inline, snapshot, video, capabilities, context, tool',
+    'Commands: device, status, setup, show, capture, overlay, snapshot, video, capabilities, context, tool',
     'More: awrit COMMAND --help, awrit --dev --help',
     '',
   ].join('\n');

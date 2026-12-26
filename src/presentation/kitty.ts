@@ -492,7 +492,7 @@ export async function launchKitty(options: KittyLaunchOptions): Promise<KittyLau
     });
 
   const launchBinary = spec.binary;
-  if (['show', 'inline', 'capabilities', 'snapshot', 'setup'].includes(spec.argv[0] ?? '')) {
+  if (['show', 'capabilities', 'snapshot', 'setup'].includes(spec.argv[0] ?? '')) {
     throw new Error('Viewer launch must use a URL, not presentation commands');
   }
   const launchArgv = [...spec.argv];

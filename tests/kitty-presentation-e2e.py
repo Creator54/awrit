@@ -134,7 +134,7 @@ def main():
     open(fx, "w").write(f'''#!/bin/sh
 echo ---BEFORE---
 while [ ! -e "{go}" ]; do sleep 0.2; done
-AWRIT_TERMINAL_OWNER=shell timeout 60 "{launcher}" inline "{FINCH}" {('--text="SAME-PANE NOTES\nExplanation beside the image.\nSecond paragraph stays left.\nMedia occupies the right column.\nBoth start on the same row." --columns=30:30 --height=10' if a.same_pane else '--width=30 --height=10')}
+AWRIT_TERMINAL_OWNER=shell timeout 60 "{launcher}" show "{FINCH}" --mode inline {('--text="SAME-PANE NOTES\nExplanation beside the image.\nSecond paragraph stays left.\nMedia occupies the right column.\nBoth start on the same row." --columns=30:30 --height=10' if a.same_pane else '--width=30 --height=10')}
 echo ---RC=$?---
 echo ---AFTER---
 sleep 600

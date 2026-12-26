@@ -42,7 +42,7 @@ case "${1-}" in
     esac
     exec kitten @ kitten --match "id:$KITTY_WINDOW_ID" "$AWRIT_KITTEN_PATH" design "$AWRIT_LAUNCHER" ;;
   -v|--version) version=$("$node" -p 'require(process.argv[1]).version' "$app/package.json") || exit; printf 'awrit %s\n' "$version"; exit 0 ;;
-  capabilities|inline|show|snapshot|setup|context|overlay|capture|video|tool|status|remote-bridge)
+  capabilities|show|snapshot|setup|context|overlay|capture|video|tool|status|remote-bridge)
     exec "$node" "$app/dist/presentation-cli.js" "$@" ;;
 esac
 android_cmd= is_remote= is_view= is_help= prev=

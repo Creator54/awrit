@@ -69,7 +69,7 @@ test('help stays concise and exits before picking or running a device action', (
     expect(remove).toContain('--force');
     expect(remove).toContain('--yes');
     expect(help('context')).toContain('claude');
-    expect(help('inline')).toContain('AWRIT_TERMINAL_OWNER=shell');
+    expect(help('show')).toContain('AWRIT_TERMINAL_OWNER=shell');
     expect(help('device', 'build')).toContain('--tools-sha256=');
     expect(help('device', 'doctor')).toContain('doctor [options]');
     expect(help('device', 'list')).toContain('list [options]');

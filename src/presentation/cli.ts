@@ -496,7 +496,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
         }
       }
     }
-    if (args.command === 'inline' || (args.command === 'show' && args.mode === 'inline')) {
+    if (args.command === 'show' && args.mode === 'inline') {
       const { assertTerminalEligibility, presentInlineImage, presentSideBySideImage } =
         await import('./images');
       if (args.json) throw new UsageError('Inline graphics cannot use JSON stdout');
@@ -528,7 +528,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
       const { resolvePresentationTarget } = await import('./target');
       const target = resolvePresentationTarget(args.target ?? '');
       if (target.kind !== 'file')
-        throw new UsageError('inline requires a local image; snapshot HTML/URLs first');
+        throw new UsageError('show --mode inline requires a local image; snapshot HTML/URLs first');
       await present(target.path);
       return 0;
     }

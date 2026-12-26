@@ -33,7 +33,7 @@ test('captured capabilities stdout stays JSON and unverified', async () => {
   expect(result.stdout).not.toContain('\x1b');
 });
 test('command help and invalid JSON requests do not launch Electron', async () => {
-  expect((await run(['inline', '--help'])).stdout).toContain('Usage: awrit inline');
+  expect((await run(['show', '--help'])).stdout).toContain('Usage: awrit show');
   expect((await run(['video', '--help'])).stdout).toContain('Usage: awrit video PATH');
   const missingVideo = await run(['video', '--json']);
   expect(missingVideo.code).toBe(2);
@@ -581,7 +581,7 @@ test('show missing socket falls back to launch as existing behavior', async () =
 });
 
 test('removed --adb refuses before terminal or device access', async () => {
-  const result = await run(['inline', '--adb=explicit-phone']);
+  const result = await run(['show', '--mode=inline', '--adb=explicit-phone']);
   expect(result.code).toBe(2);
   expect(result.stdout).toBe('');
   expect(result.stderr).toContain('Unknown presentation option: --adb');

@@ -31,11 +31,11 @@ Current:
 Other commands (check installed help and reported capability limitations):
 
 - `awrit snapshot TARGET --out FILE.png` writes a static PNG. Use it when no preview pane is available and report the file path.
-- `awrit inline IMAGE` draws in the terminal only when the session owns the TTY. Agent TUIs that capture or redraw output cannot display inline graphics, so do not use it from them and do not try to write to the terminal device directly.
+- `awrit show IMAGE --mode inline` draws in the terminal only when the session owns the TTY. Agent TUIs that capture or redraw output cannot display inline graphics, so do not use it from them and do not try to write to the terminal device directly.
 
 ## Rules
 
 - A successful show receipt reports launched, not page-ready; verify visible content before claiming it was shown.
-- Inline requires AWRIT_TERMINAL_OWNER=shell in an owned plain shell; never set it to bypass a harness-owned TUI. In that shell only, `awrit inline IMAGE --text "Notes" --columns 40:40` renders text beside a static image.
+- Inline requires AWRIT_TERMINAL_OWNER=shell in an owned plain shell; never set it to bypass a harness-owned TUI. In that shell only, `awrit show IMAGE --mode inline --text "Notes" --columns 40:40` renders text beside a static image.
 - Ask before opening new panes or tabs if the user did not request a preview.
 - This setup was installed by the user via `awrit setup agents --claude`; remove with `--uninstall`.

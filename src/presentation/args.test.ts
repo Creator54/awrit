@@ -36,24 +36,25 @@ test('preserves target values and inline equals signs', () => {
   expect(
     parsePresentationArgs(['show', 'https://example.com/?a=b=c', '--mode=split', '--json']),
   ).toMatchObject({ target: 'https://example.com/?a=b=c', mode: 'split', json: true });
-  expect(parsePresentationArgs(['inline', '--', '-image ü.png'])?.target).toBe('-image ü.png');
-  expect(parsePresentationArgs(['inline', '--', '--mode=split'])?.target).toBe('--mode=split');
-  expect(() => parsePresentationArgs(['inline', '--adb=phone'])).toThrow(
+  expect(parsePresentationArgs(['inline', 'image.png'])).toBeNull();
+  expect(parsePresentationArgs(['show', '--mode=inline', '--', '-image ü.png'])?.target).toBe('-image ü.png');
+  expect(parsePresentationArgs(['show', '--mode=inline', '--', '--mode=split'])?.target).toBe('--mode=split');
+  expect(() => parsePresentationArgs(['show', '--mode=inline', '--adb=phone'])).toThrow(
     'Unknown presentation option: --adb',
   );
 });
 test('rejects ambiguous output and invalid input without fallback', () => {
   for (const argv of [
-    ['inline', 'x', '--json'],
+    ['show', 'x', '--mode=inline', '--json'],
     ['capabilities', ''],
-    ['inline', '', '--adb=phone'],
-    ['inline', 'x', '--adb=phone'],
+    ['show', '--mode=inline', '', '--adb=phone'],
+    ['show', '--mode=inline', 'x', '--adb=phone'],
     ['show', 'x', 'y'],
-    ['inline'],
+    ['show', '--mode=inline'],
     ['show', 'x', '--mode=bogus'],
     ['show', 'x', '--unknown'],
-    ['inline', 'x', '--width=12junk'],
-    ['inline', 'x', '--width=0'],
+    ['show', 'x', '--mode=inline', '--width=12junk'],
+    ['show', 'x', '--mode=inline', '--width=0'],
     ['show', 'x', '--mode'],
     ['capabilities', '--mode=split'],
     ['snapshot', 'x'],
@@ -67,7 +68,7 @@ test('bounded snapshots, help and setup dry runs parse', () => {
   expect(
     parsePresentationArgs(['snapshot', 'a.html', '--out', 'shot.png', '--viewport=800x600']),
   ).toMatchObject({ out: 'shot.png', viewport: { width: 800, height: 600 } });
-  expect(parsePresentationArgs(['inline', '--help'])?.help).toBe(true);
+  expect(parsePresentationArgs(['show', '--help'])?.help).toBe(true);
   expect(parsePresentationArgs(['setup', 'agents', '--claude', '--dry-run'])).toMatchObject({
     claude: true,
     dryRun: true,
@@ -80,19 +81,21 @@ test('context and explicit reversible setup options parse independently', () => 
     uninstall: true,
     dryRun: true,
   });
-  expect(() => parsePresentationArgs(['inline', 'image.png', '--uninstall'])).toThrow();
+  expect(() => parsePresentationArgs(['show', 'image.png', '--mode=inline', '--uninstall'])).toThrow();
 });
 
 test('parses same-pane text, column ratios, layout, and companion mode', () => {
   const parsed = parsePresentationArgs([
-    'inline',
+    'show',
     'image.png',
+    '--mode=inline',
     '--text=Hello world\nSecond line',
     '--columns=45:55',
     '--layout=text-left',
   ]);
   expect(parsed).toMatchObject({
-    command: 'inline',
+    command: 'show',
+    mode: 'inline',
     target: 'image.png',
     text: 'Hello world\nSecond line',
     columns: { text: 45, media: 55 },
@@ -117,29 +120,29 @@ test('parses same-pane text, column ratios, layout, and companion mode', () => {
 
 test('validates --text, --columns, and --layout bounds and rejects invalid inputs', () => {
   // Reject control characters in --text
-  expect(() => parsePresentationArgs(['inline', 'image.png', '--text=bad\x00char'])).toThrow(
+  expect(() => parsePresentationArgs(['show', 'image.png', '--mode=inline', '--text=bad\x00char'])).toThrow(
     '--text contains invalid control characters',
   );
 
   // Reject --text exceeding 64 KiB
   const hugeText = 'a'.repeat(65537);
-  expect(() => parsePresentationArgs(['inline', 'image.png', `--text=${hugeText}`])).toThrow(
+  expect(() => parsePresentationArgs(['show', 'image.png', '--mode=inline', `--text=${hugeText}`])).toThrow(
     '--text exceeds the 64 KiB limit',
   );
 
   // Reject malformed --columns
-  expect(() => parsePresentationArgs(['inline', 'image.png', '--columns=40'])).toThrow(
+  expect(() => parsePresentationArgs(['show', 'image.png', '--mode=inline', '--columns=40'])).toThrow(
     '--columns must be TEXT:MEDIA',
   );
-  expect(() => parsePresentationArgs(['inline', 'image.png', '--columns=0:50'])).toThrow(
+  expect(() => parsePresentationArgs(['show', 'image.png', '--mode=inline', '--columns=0:50'])).toThrow(
     '--columns values must be integers between 1 and 1000',
   );
-  expect(() => parsePresentationArgs(['inline', 'image.png', '--columns=50:1001'])).toThrow(
+  expect(() => parsePresentationArgs(['show', 'image.png', '--mode=inline', '--columns=50:1001'])).toThrow(
     '--columns values must be integers between 1 and 1000',
   );
 
   // Reject invalid --layout
-  expect(() => parsePresentationArgs(['inline', 'image.png', '--layout=top-down'])).toThrow(
+  expect(() => parsePresentationArgs(['show', 'image.png', '--mode=inline', '--layout=top-down'])).toThrow(
     "--layout must be 'text-left' or 'media-left'",
   );
 
@@ -155,12 +158,12 @@ test('validates --text, --columns, and --layout bounds and rejects invalid input
 test('rejects unused or contradictory same-pane options', () => {
   for (const argv of [
     ['show', 'x', '--mode=companion'],
-    ['inline', 'x', '--columns=20:20'],
+    ['show', 'x', '--mode=inline', '--columns=20:20'],
     ['show', 'x', '--layout=text-left'],
-    ['inline', 'x', '--text=notes', '--width=40'],
+    ['show', 'x', '--mode=inline', '--text=notes', '--width=40'],
     ['show', 'x', '--text=notes', '--height=4'],
-    ['inline', 'x', '--text=bad\u009b2J'],
-    ['inline', 'x', '--text=bad\rtext'],
+    ['show', 'x', '--mode=inline', '--text=bad\u009b2J'],
+    ['show', 'x', '--mode=inline', '--text=bad\rtext'],
   ])
     expect(() => parsePresentationArgs(argv)).toThrow();
 });
@@ -281,7 +284,7 @@ test('--browsing option parses valid values, rejects invalid values, and restric
   expect(() =>
     parsePresentationArgs(['show', 'https://example.com', '--browsing', 'always']),
   ).toThrow();
-  expect(() => parsePresentationArgs(['inline', 'image.png', '--browsing', 'useful'])).toThrow();
+  expect(() => parsePresentationArgs(['show', 'image.png', '--mode=inline', '--browsing', 'useful'])).toThrow();
   expect(() => parsePresentationArgs(['capabilities', '--browsing', 'useful'])).toThrow();
 
   // Rejects on setup targets other than agents or full setup
@@ -335,7 +338,7 @@ test('show --host parses a remote view and leaves local show unchanged', () => {
   for (const argv of [
     ['show', 'https://example.com', '--host'],
     ['show', 'https://example.com', '--remote-awrit', '/opt/awrit'],
-    ['inline', 'x', '--host', 'phoenix', '--remote-awrit', '/opt/awrit'],
+    ['show', 'x', '--mode=inline', '--host', 'phoenix', '--remote-awrit', '/opt/awrit'],
     ['show', 'https://example.com', '--host', 'phoenix', '--json'],
     ['show', 'https://example.com', '--host', 'phoenix', '--mode', 'split'],
     ['show', 'https://example.com', '--host', 'phoenix', '--adb', 'phone'],
@@ -372,7 +375,7 @@ test('show --forward takes a port and requires --host', () => {
   expect(() =>
     parsePresentationArgs(['show', 'http://localhost:3000/', '--forward', '3000']),
   ).toThrow('--forward requires --host');
-  expect(() => parsePresentationArgs(['inline', 'x', '--forward', '3000'])).toThrow();
+  expect(() => parsePresentationArgs(['show', 'x', '--mode=inline', '--forward', '3000'])).toThrow();
 });
 
 test('show --host accepts a session id to reattach', () => {

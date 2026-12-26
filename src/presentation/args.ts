@@ -8,7 +8,6 @@ import { UsageError } from './usageError';
 
 export const PRESENTATION_COMMANDS = [
   'capabilities',
-  'inline',
   'show',
   'snapshot',
   'setup',
@@ -285,7 +284,7 @@ function parsePresentationArgsUnchecked(argv: string[]): PresentationArgs | null
   if (result.command === 'video' && !result.target)
     throw new Error('video requires a local recording path');
   if (result.target !== undefined && !result.target) throw new Error('Target must not be empty');
-  if (result.command === 'inline' || result.command === 'show') {
+  if (result.command === 'show') {
     if (!result.target) throw new Error('A target is required');
   }
   if (result.command === 'snapshot' && (!result.target || !result.out)) {
@@ -300,7 +299,6 @@ function parsePresentationArgsUnchecked(argv: string[]): PresentationArgs | null
   const allowed: Record<PresentationCommand, string[]> = {
     capabilities: [],
     context: ['--claude', '--hook', '--harness', '--browsing', '--visualize'],
-    inline: ['--width', '--height', '--text', '--columns', '--layout'],
     show: [
       '--mode',
       '--width',
@@ -364,7 +362,7 @@ function parsePresentationArgsUnchecked(argv: string[]): PresentationArgs | null
     result.mode !== 'inline'
   )
     throw new Error('--height with --text is only supported for inline output');
-  if (result.command === 'inline' && result.json)
+  if (result.command === 'show' && result.mode === 'inline' && result.json)
     throw new Error('inline graphics cannot use --json');
   if (
     result.command === 'setup' &&

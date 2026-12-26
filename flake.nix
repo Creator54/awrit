@@ -177,7 +177,7 @@
               exit 1
             fi
             exec kitten @ kitten --match "id:\$KITTY_WINDOW_ID" "\$AWRIT_KITTEN_PATH" design "\$AWRIT_LAUNCHER";;
-          capabilities|inline|show|snapshot|setup|context|overlay|capture|video|tool|status|remote-bridge)
+          capabilities|show|snapshot|setup|context|overlay|capture|video|tool|status|remote-bridge)
             exec "${pkgs.nodejs}/bin/node" $out/lib/awrit/dist/presentation-cli.js "\$@";;
         esac
 
