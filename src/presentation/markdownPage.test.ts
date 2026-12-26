@@ -7,7 +7,7 @@ import { createMarkdownPage, localMarkdownPath, MAX_MARKDOWN_BYTES, renderMarkdo
 
 const tempDirs: string[] = [];
 const tmp = () => {
-  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'awrit-md-')));
+  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'lumek-md-')));
   tempDirs.push(dir);
   return dir;
 };

@@ -14,7 +14,7 @@ test('Android launch preserves device selection and bounded stream options', () 
     normalizePaneLaunch(['device', 'view', 'phone', '--max-size=720', '--bitrate=2M'], '/tmp')
       .android,
   ).toEqual({ target: 'phone', maxSize: 720, bitrate: '2M' });
-  expect(normalizePaneLaunch(['awrit://adb/phone'], '/tmp').android).toEqual({ target: 'phone' });
+  expect(normalizePaneLaunch(['lumek://adb/phone'], '/tmp').android).toEqual({ target: 'phone' });
   expect(normalizePaneLaunch(['device', 'list'], '/tmp').android).toBeUndefined();
   expect(normalizePaneLaunch(['https://example.com'], '/tmp').android).toBeUndefined();
   expect(() => normalizePaneLaunch(['device', 'view', 'phone', '--max-size=-1'], '/tmp')).toThrow();

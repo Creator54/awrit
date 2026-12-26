@@ -33,8 +33,8 @@ test('captured capabilities stdout stays JSON and unverified', async () => {
   expect(result.stdout).not.toContain('\x1b');
 });
 test('command help and invalid JSON requests do not launch Electron', async () => {
-  expect((await run(['show', '--help'])).stdout).toContain('Usage: awrit show');
-  expect((await run(['video', '--help'])).stdout).toContain('Usage: awrit video PATH');
+  expect((await run(['show', '--help'])).stdout).toContain('Usage: lumek show');
+  expect((await run(['video', '--help'])).stdout).toContain('Usage: lumek video PATH');
   const missingVideo = await run(['video', '--json']);
   expect(missingVideo.code).toBe(2);
   expect(JSON.parse(missingVideo.stdout).error).toContain('local recording path');
@@ -47,7 +47,7 @@ test('command help and invalid JSON requests do not launch Electron', async () =
 test.skipIf(!Bun.which('ffmpeg') || !Bun.which('ffprobe'))('video JSON can render prepared frames without another decode', async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-video-cli-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-video-cli-'));
   try {
     const source = path.join(dir, 'clip.mp4');
     const encode = Bun.spawn(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=32x32:d=1', '-y', source], { stdout: 'ignore', stderr: 'pipe' });
@@ -59,8 +59,8 @@ test.skipIf(!Bun.which('ffmpeg') || !Bun.which('ffprobe'))('video JSON can rende
     });
     expect(result.code).toBe(0);
     const receipt = JSON.parse(result.stdout);
-    const prepared = JSON.parse(receipt.marker.slice('awrit-video:'.length));
-    expect(receipt.marker).toStartWith('awrit-video:');
+    const prepared = JSON.parse(receipt.marker.slice('lumek-video:'.length));
+    expect(receipt.marker).toStartWith('lumek-video:');
     expect(prepared.id).toBe(receipt.id);
     expect(prepared.dir).toBe(receipt.dir);
     expect(prepared.count).toBeGreaterThan(0);
@@ -74,7 +74,7 @@ test.skipIf(!Bun.which('ffmpeg') || !Bun.which('ffprobe'))('video JSON can rende
 test('plain Node bundle supports capabilities without Electron dependencies', async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-presentation-node-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-presentation-node-'));
   try {
     const output = path.join(dir, 'cli.cjs');
     const build = await Bun.build({
@@ -100,7 +100,7 @@ test('plain Node bundle supports capabilities without Electron dependencies', as
 test('show returns source-targeted launch receipt under captured stdout', async () => {
   const { mkdtempSync, writeFileSync, chmodSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-launch-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-cli-launch-'));
   try {
     const binary = path.join(dir, 'kitten');
     writeFileSync(
@@ -114,8 +114,8 @@ test('show returns source-targeted launch receipt under captured stdout', async 
         PATH: dir + path.delimiter + process.env.PATH,
         KITTY_WINDOW_ID: '7',
         KITTY_LISTEN_ON: 'unix:/test-socket',
-        AWRIT_LAUNCHER: '/fake/awrit',
-        AWRIT_IPC_SOCKET: path.join(dir, 'test.sock'),
+        LUMEK_LAUNCHER: '/fake/lumek',
+        LUMEK_IPC_SOCKET: path.join(dir, 'test.sock'),
       },
       stdout: 'pipe',
       stderr: 'pipe',
@@ -137,7 +137,7 @@ test('show reclaims and navigates existing viewer session via IPC when socket is
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const net = await import('node:net');
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-nav-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-cli-nav-'));
   const testSock = path.join(dir, 'nav.sock');
 
   const server = net.createServer((sock) => {
@@ -171,8 +171,8 @@ test('show reclaims and navigates existing viewer session via IPC when socket is
         ...hostIsolatedEnv(),
         KITTY_WINDOW_ID: '7',
         KITTY_LISTEN_ON: 'unix:/test-socket',
-        AWRIT_LAUNCHER: '/fake/awrit',
-        AWRIT_IPC_SOCKET: testSock,
+        LUMEK_LAUNCHER: '/fake/lumek',
+        LUMEK_IPC_SOCKET: testSock,
       },
       stdout: 'pipe',
       stderr: 'pipe',
@@ -201,7 +201,7 @@ test('show --mode tab does not reuse the open viewer', async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const net = await import('node:net');
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-nav-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-cli-nav-'));
   const testSock = path.join(dir, 'nav.sock');
   const logFile = path.join(dir, 'kitten.log');
   createFakeKittenHarness(dir, logFile); // a new tab must never reach the real Kitty
@@ -238,8 +238,8 @@ test('show --mode tab does not reuse the open viewer', async () => {
         PATH: dir + path.delimiter + process.env.PATH,
         KITTY_WINDOW_ID: '7',
         KITTY_LISTEN_ON: 'unix:/test-socket',
-        AWRIT_LAUNCHER: '/fake/awrit',
-        AWRIT_IPC_SOCKET: testSock,
+        LUMEK_LAUNCHER: '/fake/lumek',
+        LUMEK_IPC_SOCKET: testSock,
       },
       stdout: 'pipe',
       stderr: 'pipe',
@@ -292,7 +292,7 @@ test('show navigation delayed 1100ms succeeds with 0 launches', async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const net = await import('node:net');
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-nav-delayed-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-cli-nav-delayed-'));
   const testSock = path.join(dir, 'nav.sock');
   const logFile = path.join(dir, 'kitten.log');
   createFakeKittenHarness(dir, logFile);
@@ -333,8 +333,8 @@ test('show navigation delayed 1100ms succeeds with 0 launches', async () => {
         PATH: dir + path.delimiter + process.env.PATH,
         KITTY_WINDOW_ID: '7',
         KITTY_LISTEN_ON: 'unix:/test-socket',
-        AWRIT_LAUNCHER: '/fake/awrit',
-        AWRIT_IPC_SOCKET: testSock,
+        LUMEK_LAUNCHER: '/fake/lumek',
+        LUMEK_IPC_SOCKET: testSock,
       },
       stdout: 'pipe',
       stderr: 'pipe',
@@ -380,7 +380,7 @@ test('show navigation refusal, server-error, invalid response, or disconnect exi
   ];
 
   for (const mode of modes) {
-    const dir = mkdtempSync(path.join(tmpdir(), `awrit-cli-nav-${mode}-`));
+    const dir = mkdtempSync(path.join(tmpdir(), `lumek-cli-nav-${mode}-`));
     const testSock = path.join(dir, 'nav.sock');
     const logFile = path.join(dir, 'kitten.log');
     createFakeKittenHarness(dir, logFile);
@@ -456,8 +456,8 @@ test('show navigation refusal, server-error, invalid response, or disconnect exi
           PATH: dir + path.delimiter + process.env.PATH,
           KITTY_WINDOW_ID: '7',
           KITTY_LISTEN_ON: 'unix:/test-socket',
-          AWRIT_LAUNCHER: '/fake/awrit',
-          AWRIT_IPC_SOCKET: testSock,
+          LUMEK_LAUNCHER: '/fake/lumek',
+          LUMEK_IPC_SOCKET: testSock,
         },
         stdout: 'pipe',
         stderr: 'pipe',
@@ -483,7 +483,7 @@ test('show explicit no-matching-viewer response permits fallback to launch', asy
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const net = await import('node:net');
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-nav-nomatch-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-cli-nav-nomatch-'));
   const testSock = path.join(dir, 'nav.sock');
   const logFile = path.join(dir, 'kitten.log');
   createFakeKittenHarness(dir, logFile);
@@ -520,8 +520,8 @@ test('show explicit no-matching-viewer response permits fallback to launch', asy
         PATH: dir + path.delimiter + process.env.PATH,
         KITTY_WINDOW_ID: '7',
         KITTY_LISTEN_ON: 'unix:/test-socket',
-        AWRIT_LAUNCHER: '/fake/awrit',
-        AWRIT_IPC_SOCKET: testSock,
+        LUMEK_LAUNCHER: '/fake/lumek',
+        LUMEK_IPC_SOCKET: testSock,
       },
       stdout: 'pipe',
       stderr: 'pipe',
@@ -546,7 +546,7 @@ test('show explicit no-matching-viewer response permits fallback to launch', asy
 test('show missing socket falls back to launch as existing behavior', async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-nav-missing-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-cli-nav-missing-'));
   const testSock = path.join(dir, 'nonexistent.sock');
   const logFile = path.join(dir, 'kitten.log');
   createFakeKittenHarness(dir, logFile);
@@ -558,8 +558,8 @@ test('show missing socket falls back to launch as existing behavior', async () =
         PATH: dir + path.delimiter + process.env.PATH,
         KITTY_WINDOW_ID: '7',
         KITTY_LISTEN_ON: 'unix:/test-socket',
-        AWRIT_LAUNCHER: '/fake/awrit',
-        AWRIT_IPC_SOCKET: testSock,
+        LUMEK_LAUNCHER: '/fake/lumek',
+        LUMEK_IPC_SOCKET: testSock,
       },
       stdout: 'pipe',
       stderr: 'pipe',
@@ -603,23 +603,23 @@ async function context(args: string[], env: Record<string, string>) {
   const [text, code] = await Promise.all([new Response(child.stdout).text(), child.exited]);
   return { text, code };
 }
-const kitty = { KITTY_WINDOW_ID: '1', KITTY_LISTEN_ON: 'unix:/tmp/awrit-test-sock' };
+const kitty = { KITTY_WINDOW_ID: '1', KITTY_LISTEN_ON: 'unix:/tmp/lumek-test-sock' };
 
 test('Claude context uses SessionStart envelope and the inline marker guidance', async () => {
   const { text, code } = await context(['--claude'], kitty);
   expect(code).toBe(0);
   const envelope = JSON.parse(text).hookSpecificOutput;
   expect(envelope.hookEventName).toBe('SessionStart');
-  expect(envelope.additionalContext).toContain('awrit capture TARGET --json');
+  expect(envelope.additionalContext).toContain('lumek capture TARGET --json');
   expect(envelope.additionalContext).toContain('marker` on its own line');
-  expect(envelope.additionalContext).toContain('awrit tool snapshot');
-  expect(envelope.additionalContext).toContain('awrit overlay TARGET --json');
+  expect(envelope.additionalContext).toContain('lumek tool snapshot');
+  expect(envelope.additionalContext).toContain('lumek overlay TARGET --json');
 });
 
 test('context --hook emits compact live card without duplicating AGENTS.md rules', async () => {
   const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
-  const bin = mkdtempSync(path.join(tmpdir(), 'awrit-ctx-adb-'));
+  const bin = mkdtempSync(path.join(tmpdir(), 'lumek-ctx-adb-'));
   try {
     writeFileSync(
       path.join(bin, 'adb'),
@@ -631,10 +631,10 @@ test('context --hook emits compact live card without duplicating AGENTS.md rules
     const agy = await context(['--harness', 'agy', '--hook'], env);
     expect(agy.code).toBe(0);
     const agyText = JSON.parse(agy.text).injectSteps[0].systemMessage.systemMessage;
-    expect(agyText).toContain('Awrit live:');
+    expect(agyText).toContain('Lumek live:');
     expect(agyText).toContain('android: ready=[172.17.183.47:5555]');
     expect(agyText).toContain('skip emulator');
-    expect(agyText).not.toContain('Awrit is a browser');
+    expect(agyText).not.toContain('Lumek is a browser');
     expect(agyText.length).toBeLessThan(500);
 
     const codex = await context(['--harness', 'codex', '--hook'], env);
@@ -642,7 +642,7 @@ test('context --hook emits compact live card without duplicating AGENTS.md rules
     const codexEnv = JSON.parse(codex.text).hookSpecificOutput;
     expect(codexEnv.hookEventName).toBe('SessionStart');
     expect(codexEnv.additionalContext).toContain('android: ready=[172.17.183.47:5555]');
-    expect(codexEnv.additionalContext).not.toContain('Awrit is a browser');
+    expect(codexEnv.additionalContext).not.toContain('Lumek is a browser');
 
     writeFileSync(
       path.join(bin, 'adb'),
@@ -661,8 +661,8 @@ test('context --hook emits compact live card without duplicating AGENTS.md rules
 test('non-Claude harness context prioritizes split and shares the path', async () => {
   for (const harness of ['codex', 'opencode', 'generic']) {
     const { text } = await context(['--harness', harness], kitty);
-    expect(text).toContain('awrit show TARGET --mode split --json');
-    expect(text).toContain('awrit capture TARGET --json');
+    expect(text).toContain('lumek show TARGET --mode split --json');
+    expect(text).toContain('lumek capture TARGET --json');
     expect(text).not.toContain('chat renders it inline');
   }
 });
@@ -688,17 +688,17 @@ test('context is empty outside Kitty', async () => {
 });
 
 test('visualization guide is available without an open viewer and errors on a missing bundle', async () => {
-  const skill = path.resolve('skills/awrit/SKILL.md');
-  const result = await context(['--visualize', '--json'], { AWRIT_SKILL_PATH: skill });
+  const skill = path.resolve('skills/lumek/SKILL.md');
+  const result = await context(['--visualize', '--json'], { LUMEK_SKILL_PATH: skill });
   expect(result.code).toBe(0);
   expect(JSON.parse(result.text).guidance).toContain('Create → show → inspect → revise');
-  const missing = await context(['--visualize'], { AWRIT_SKILL_PATH: '/nonexistent/SKILL.md' });
+  const missing = await context(['--visualize'], { LUMEK_SKILL_PATH: '/nonexistent/SKILL.md' });
   expect(missing.code).not.toBe(0);
   const setupMissing = await run(['setup', 'agents', '--claude', '--dry-run'], {
     ...hostIsolatedEnv(),
-    HOME: '/nonexistent-awrit-home',
-    AWRIT_LAUNCHER: '/fake/awrit',
-    AWRIT_SKILL_PATH: '/nonexistent/SKILL.md',
+    HOME: '/nonexistent-lumek-home',
+    LUMEK_LAUNCHER: '/fake/lumek',
+    LUMEK_SKILL_PATH: '/nonexistent/SKILL.md',
   });
   expect(setupMissing.code).not.toBe(0);
   expect(setupMissing.stderr).toContain('Missing visualization asset: GUIDE.md');
@@ -712,12 +712,12 @@ test('status rejects extra arguments and unknown options', async () => {
   for (const args of [['bogus'], ['--bogus']]) {
     const result = await run(['status', ...args], { ...hostIsolatedEnv(), KITTY_WINDOW_ID: '' });
     expect(result.code).toBe(2);
-    expect(result.stderr).toContain('Usage: awrit status [--json]');
+    expect(result.stderr).toContain('Usage: lumek status [--json]');
     expect(result.stdout).toBe('');
   }
   const asJson = await run(['status', 'bogus', '--json'], { ...hostIsolatedEnv(), KITTY_WINDOW_ID: '' });
   expect(asJson.code).toBe(2);
-  expect(JSON.parse(asJson.stdout).error).toContain('Usage: awrit status [--json]');
+  expect(JSON.parse(asJson.stdout).error).toContain('Usage: lumek status [--json]');
 });
 
 test('status --json prints the viewer state as before', async () => {
@@ -753,7 +753,7 @@ test('show navigated receipt preserves non-numeric TUIOS pane IDs', async () => 
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const net = await import('node:net');
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-tuios-nav-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-cli-tuios-nav-'));
   const testSock = path.join(dir, 'nav.sock');
   const sourcePane = '7a43ee45-a646-4619-9a51-a57c9e96d9be';
   const viewerPane = '9b11ff22-1234-5678-9abc-def012345678';
@@ -786,8 +786,8 @@ test('show navigated receipt preserves non-numeric TUIOS pane IDs', async () => 
         ...hostIsolatedEnv(),
         TUIOS_SESSION: 's1',
         TUIOS_PANE_ID: sourcePane,
-        AWRIT_LAUNCHER: '/fake/awrit',
-        AWRIT_IPC_SOCKET: testSock,
+        LUMEK_LAUNCHER: '/fake/lumek',
+        LUMEK_IPC_SOCKET: testSock,
       },
       stdout: 'pipe',
       stderr: 'pipe',
@@ -810,7 +810,7 @@ test('show navigated receipt preserves non-numeric TUIOS pane IDs', async () => 
 test('show video rejects unsupported layout flags instead of dropping them', async () => {
   const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-video-flags-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-cli-video-flags-'));
   const source = path.join(dir, 'clip.mp4');
   writeFileSync(source, 'fixture');
   try {
@@ -832,7 +832,7 @@ test('show video rejects unsupported layout flags instead of dropping them', asy
 test('video --mode overlay resolves Kitty context when KITTY_WINDOW_ID is unset', async () => {
   const { mkdtempSync, writeFileSync, chmodSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-video-ctx-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-cli-video-ctx-'));
   const source = path.join(dir, 'clip.mp4');
   writeFileSync(source, 'fixture');
   const preload = path.join(dir, 'mock-discovery.ts');
@@ -843,7 +843,7 @@ test('video --mode overlay resolves Kitty context when KITTY_WINDOW_ID is unset'
   const binary = path.join(dir, 'kitten');
   writeFileSync(
     binary,
-    `#!/usr/bin/env node\nconst args=process.argv.slice(2); if(args.includes('ls')) console.log(JSON.stringify([{tabs:[{windows:[{id:7,columns:120},{id:8,foreground_processes:[{cmdline:['/x/awrit','show']}]}]}]}])); else if(args.includes('launch')) console.log('8'); else process.exit(0);\n`,
+    `#!/usr/bin/env node\nconst args=process.argv.slice(2); if(args.includes('ls')) console.log(JSON.stringify([{tabs:[{windows:[{id:7,columns:120},{id:8,foreground_processes:[{cmdline:['/x/lumek','show']}]}]}]}])); else if(args.includes('launch')) console.log('8'); else process.exit(0);\n`,
   );
   chmodSync(binary, 0o755);
   try {
@@ -856,8 +856,8 @@ test('video --mode overlay resolves Kitty context when KITTY_WINDOW_ID is unset'
           ...env,
           PATH: dir + path.delimiter + process.env.PATH,
           KITTY_LISTEN_ON: 'unix:/test-socket',
-          AWRIT_LAUNCHER: '/fake/awrit',
-          AWRIT_IPC_SOCKET: path.join(dir, 'missing.sock'),
+          LUMEK_LAUNCHER: '/fake/lumek',
+          LUMEK_IPC_SOCKET: path.join(dir, 'missing.sock'),
           XDG_DATA_HOME: dir,
         },
         stdout: 'pipe',
@@ -875,7 +875,7 @@ test('video --mode overlay resolves Kitty context when KITTY_WINDOW_ID is unset'
 test('runtime failures exit 1, not 2', async () => {
   const result = await run(['snapshot', 'page.html', '--out', 'shot.png', '--json'], {
     ...hostIsolatedEnv(),
-    AWRIT_CAPTURE_ENTRY: '',
+    LUMEK_CAPTURE_ENTRY: '',
   });
   expect(result.code).toBe(1);
   expect(JSON.parse(result.stdout).error).toContain('Snapshot entry is missing');
@@ -906,7 +906,7 @@ test('forward misuse is usage error; missing consent terminal is a runtime failu
 test('source presentation resolves local targets in the caller directory', async () => {
   const { mkdtempSync, writeFileSync, chmodSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-source-cwd-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-source-cwd-'));
   try {
     writeFileSync(path.join(dir, 'page.html'), '<p>hello</p>');
     const binary = path.join(dir, 'kitten');
@@ -926,11 +926,11 @@ test('source presentation resolves local targets in the caller directory', async
       {
         env: {
           ...hostIsolatedEnv(),
-          AWRIT_CALLER_CWD: dir,
+          LUMEK_CALLER_CWD: dir,
           PATH: dir + path.delimiter + process.env.PATH,
           KITTY_WINDOW_ID: '7',
           KITTY_LISTEN_ON: 'unix:/fake',
-          AWRIT_IPC_SOCKET: path.join(dir, 'test.sock'),
+          LUMEK_IPC_SOCKET: path.join(dir, 'test.sock'),
         },
         stdout: 'pipe',
         stderr: 'pipe',
@@ -947,7 +947,7 @@ test('source presentation resolves local targets in the caller directory', async
 test('show split converts a local video to an escaped page and launches it', async () => {
   const { mkdtempSync, writeFileSync, readFileSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-video-split-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-cli-video-split-'));
   const source = path.join(dir, 'clip.mp4');
   const logFile = path.join(dir, 'kitten.log');
   writeFileSync(source, 'fixture');
@@ -955,8 +955,8 @@ test('show split converts a local video to an escaped page and launches it', asy
   try {
     const result = await run(['show', source, '--mode', 'split', '--text', '<script>alert("x")</script>', '--json'], {
       ...hostIsolatedEnv(), PATH: dir + path.delimiter + process.env.PATH,
-      KITTY_WINDOW_ID: '7', KITTY_LISTEN_ON: 'unix:/test-socket', AWRIT_LAUNCHER: '/fake/awrit',
-      AWRIT_IPC_SOCKET: path.join(dir, 'missing.sock'), XDG_DATA_HOME: dir,
+      KITTY_WINDOW_ID: '7', KITTY_LISTEN_ON: 'unix:/test-socket', LUMEK_LAUNCHER: '/fake/lumek',
+      LUMEK_IPC_SOCKET: path.join(dir, 'missing.sock'), XDG_DATA_HOME: dir,
     });
     expect(result.code).toBe(0);
     const receipt = JSON.parse(result.stdout);
@@ -976,13 +976,13 @@ test('show split converts a local video to an escaped page and launches it', asy
 test('source shell preserves caller cwd through Nix re-execution', async () => {
   const { mkdtempSync, realpathSync, writeFileSync, chmodSync, rmSync, readFileSync, readdirSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
-  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'awrit-reexec-')));
+  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'lumek-reexec-')));
   try {
     const fakeNix = path.join(dir, 'nix-shell');
     writeFileSync(fakeNix, '#!/usr/bin/env bash\nexport IN_NIX_SHELL=1\nexec bash -c "$3"\n');
     chmodSync(fakeNix, 0o755);
     const fakeBun = path.join(dir, 'bun');
-    writeFileSync(fakeBun, '#!/usr/bin/env bash\nprintf "%s\\n" "$AWRIT_CALLER_CWD"\n');
+    writeFileSync(fakeBun, '#!/usr/bin/env bash\nprintf "%s\\n" "$LUMEK_CALLER_CWD"\n');
     chmodSync(fakeBun, 0o755);
     // No usable `nix`: the launcher falls back to entering nix-shell.
     const fakeNixCli = path.join(dir, 'nix');
@@ -990,9 +990,9 @@ test('source shell preserves caller cwd through Nix re-execution', async () => {
     chmodSync(fakeNixCli, 0o755);
     const env = { ...hostIsolatedEnv(), PATH: dir + path.delimiter + process.env.PATH, XDG_CACHE_HOME: path.join(dir, 'cache') };
     delete env.IN_NIX_SHELL;
-    delete env.AWRIT_CALLER_CWD;
+    delete env.LUMEK_CALLER_CWD;
     const run = async () => {
-      const child = Bun.spawn(['bash', path.join(import.meta.dir, '../../awrit'), 'capabilities'], {
+      const child = Bun.spawn(['bash', path.join(import.meta.dir, '../../lumek'), 'capabilities'], {
         cwd: dir,
         env,
         stdout: 'pipe',
@@ -1010,7 +1010,7 @@ test('source shell preserves caller cwd through Nix re-execution', async () => {
       fakeNixCli,
       `#!/usr/bin/env bash\necho >> ${calls}\nprintf '%s\\n' 'IN_NIX_SHELL=impure; export IN_NIX_SHELL' 'export NIX_BUILD_TOP="$(mktemp -d ${dir}/build.XXXXXX)"'\n`,
     );
-    writeFileSync(fakeBun, '#!/usr/bin/env bash\nprintf "%s %s\\n" "$AWRIT_CALLER_CWD" "$NIX_BUILD_TOP"\n');
+    writeFileSync(fakeBun, '#!/usr/bin/env bash\nprintf "%s %s\\n" "$LUMEK_CALLER_CWD" "$NIX_BUILD_TOP"\n');
     expect(await run()).toBe(dir);
     expect(await run()).toBe(dir);
     expect(readFileSync(calls, 'utf8')).toBe('\n');
@@ -1023,7 +1023,7 @@ test('source shell preserves caller cwd through Nix re-execution', async () => {
 test('overlay command fails gracefully without KITTY_WINDOW_ID and supports status query', async () => {
   const { mkdtempSync, writeFileSync, chmodSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-overlay-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-cli-overlay-'));
   const preload = path.join(dir, 'mock-discovery.ts');
   writeFileSync(preload, `import { mock } from 'bun:test'; mock.module(${JSON.stringify(path.join(import.meta.dir, 'kittyDiscovery.ts'))}, () => ({ resolveKittyContext: async () => null }));\n`);
   const envNoKitty = hostIsolatedEnv();
@@ -1054,8 +1054,8 @@ test('overlay command fails gracefully without KITTY_WINDOW_ID and supports stat
         PATH: dir + path.delimiter + process.env.PATH,
         KITTY_WINDOW_ID: '7',
         KITTY_LISTEN_ON: 'unix:/test-socket',
-        AWRIT_LAUNCHER: '/fake/awrit',
-        AWRIT_IPC_SOCKET: path.join(dir, 'test.sock'),
+        LUMEK_LAUNCHER: '/fake/lumek',
+        LUMEK_IPC_SOCKET: path.join(dir, 'test.sock'),
         XDG_DATA_HOME: dir,
       },
       stdout: 'pipe',
@@ -1088,14 +1088,14 @@ test('capture --region rejects empty parts instead of reading them as zero', asy
 test('show --mode overlay routes through toggleOverlay and records session state', async () => {
   const { mkdtempSync, writeFileSync, chmodSync, rmSync, existsSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-overlay-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-cli-overlay-'));
   try {
     const preload = path.join(dir, 'mock-discovery.ts');
     writeFileSync(preload, `import { mock } from 'bun:test'; mock.module(${JSON.stringify(path.join(import.meta.dir, 'kittyDiscovery.ts'))}, () => ({ resolveKittyContext: async () => ({ sourceWindowId: 7, endpoint: 'unix:/test-socket' }) }));\n`);
     const binary = path.join(dir, 'kitten');
     writeFileSync(
       binary,
-      `#!/usr/bin/env node\nconst args=process.argv.slice(2); if(args.includes('ls')) console.log(JSON.stringify([{tabs:[{windows:[{id:7,columns:120},{id:8,foreground_processes:[{cmdline:['/x/awrit','show']}]}]}]}])); else if(args.includes('launch')) console.log('8'); else process.exit(0);\n`,
+      `#!/usr/bin/env node\nconst args=process.argv.slice(2); if(args.includes('ls')) console.log(JSON.stringify([{tabs:[{windows:[{id:7,columns:120},{id:8,foreground_processes:[{cmdline:['/x/lumek','show']}]}]}]}])); else if(args.includes('launch')) console.log('8'); else process.exit(0);\n`,
     );
     chmodSync(binary, 0o755);
     const run = async () => {
@@ -1107,8 +1107,8 @@ test('show --mode overlay routes through toggleOverlay and records session state
             PATH: dir + path.delimiter + process.env.PATH,
             KITTY_WINDOW_ID: '7',
             KITTY_LISTEN_ON: 'unix:/test-socket',
-            AWRIT_LAUNCHER: '/fake/awrit',
-        AWRIT_IPC_SOCKET: path.join(dir, 'test.sock'),
+            LUMEK_LAUNCHER: '/fake/lumek',
+        LUMEK_IPC_SOCKET: path.join(dir, 'test.sock'),
             XDG_DATA_HOME: dir,
           },
           stdout: 'pipe',
@@ -1131,7 +1131,7 @@ test('unified setup prints a readable dry run and preserves JSON output', async 
   const { mkdtempSync, mkdirSync, rmSync, readdirSync, realpathSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   // Kitty setup refuses symlinked parents, and macOS temp dirs sit under the /var symlink.
-  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'awrit-setup-summary-')));
+  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'lumek-setup-summary-')));
   try {
     mkdirSync(path.join(dir, '.codex'));
     mkdirSync(path.join(dir, '.config', 'opencode'), { recursive: true });
@@ -1140,10 +1140,10 @@ test('unified setup prints a readable dry run and preserves JSON output', async 
       PATH: dir,
       CODEX_HOME: path.join(dir, '.codex'),
       XDG_CONFIG_HOME: path.join(dir, '.config'),
-      AWRIT_LAUNCHER: process.execPath,
-      AWRIT_KITTEN_PATH: path.join(import.meta.dir, '../../kittens/awrit.py'),
-      AWRIT_IPC_SOCKET: path.join(dir, 'test.sock'),
-      AWRIT_SKILL_PATH: path.join(import.meta.dir, '../../skills/awrit/SKILL.md'),
+      LUMEK_LAUNCHER: process.execPath,
+      LUMEK_KITTEN_PATH: path.join(import.meta.dir, '../../kittens/lumek.py'),
+      LUMEK_IPC_SOCKET: path.join(dir, 'test.sock'),
+      LUMEK_SKILL_PATH: path.join(import.meta.dir, '../../skills/lumek/SKILL.md'),
     };
     for (const json of [false, true]) {
       const child = Bun.spawn(
@@ -1166,7 +1166,7 @@ test('unified setup prints a readable dry run and preserves JSON output', async 
       } else {
         expect(text).toContain('Dry run. No changes made.');
         expect(text).toContain('Codex: instructions would install');
-        expect(text).toContain('<!-- awrit:begin');
+        expect(text).toContain('<!-- lumek:begin');
         expect(text.startsWith('{')).toBe(false);
       }
     }

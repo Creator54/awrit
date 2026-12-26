@@ -14,7 +14,7 @@ let tempDir: string;
 
 describe('overlayToggle', () => {
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-test-appdata-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-test-appdata-'));
     process.env.XDG_DATA_HOME = tempDir;
   });
 
@@ -279,7 +279,7 @@ describe('overlayToggle', () => {
                 {
                   windows: [
                     { id: 1, columns: 120 },
-                    { id: 7, foreground_processes: [{ cmdline: ['/bin/awrit', 'show'] }] },
+                    { id: 7, foreground_processes: [{ cmdline: ['/bin/lumek', 'show'] }] },
                   ],
                 },
               ],
@@ -298,7 +298,7 @@ describe('overlayToggle', () => {
       endpoint: 'unix:@test-endpoint',
       execFileFn: mockExec as any,
       kittenBinary: 'kitten',
-      env: { AWRIT_LAUNCHER: '/bin/awrit' },
+      env: { LUMEK_LAUNCHER: '/bin/lumek' },
     });
 
     expect(res).toEqual({
@@ -334,7 +334,7 @@ describe('overlayToggle', () => {
                 {
                   windows: [
                     { id: 1, columns: 120 },
-                    { id: 8, foreground_processes: [{ cmdline: ['/bin/awrit', 'show'] }] },
+                    { id: 8, foreground_processes: [{ cmdline: ['/bin/lumek', 'show'] }] },
                   ],
                 },
               ],
@@ -352,7 +352,7 @@ describe('overlayToggle', () => {
       endpoint: 'unix:@test-endpoint',
       execFileFn: mockExec as any,
       kittenBinary: 'kitten',
-      env: { AWRIT_LAUNCHER: '/bin/awrit' },
+      env: { LUMEK_LAUNCHER: '/bin/lumek' },
     });
 
     expect(res).toEqual({
@@ -385,7 +385,7 @@ describe('overlayToggle', () => {
                   windows: [
                     { id: 1, columns: 120 },
                     { id: 5 },
-                    { id: 9, foreground_processes: [{ cmdline: ['/bin/awrit', 'show'] }] },
+                    { id: 9, foreground_processes: [{ cmdline: ['/bin/lumek', 'show'] }] },
                   ],
                 },
               ],
@@ -407,7 +407,7 @@ describe('overlayToggle', () => {
       endpoint: 'unix:@test-endpoint',
       execFileFn: mockExec as any,
       kittenBinary: 'kitten',
-      env: { AWRIT_LAUNCHER: '/bin/awrit' },
+      env: { LUMEK_LAUNCHER: '/bin/lumek' },
     });
 
     expect(closedOld).toBe(true);
@@ -432,7 +432,7 @@ describe('overlayToggle', () => {
       sourceWindowId: 1,
       target: 'https://example.com',
       endpoint: 'unix:@test-endpoint',
-      env: { AWRIT_LAUNCHER: '/bin/awrit' },
+      env: { LUMEK_LAUNCHER: '/bin/lumek' },
     };
 
     test('window vanishes -> error and overlayWindowId cleared', async () => {

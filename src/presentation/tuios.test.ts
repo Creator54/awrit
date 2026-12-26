@@ -22,7 +22,7 @@ test('launchTuiosSplit passes direct argv and returns a split receipt', async ()
 
   const receipt = await launchTuiosSplit({
     context: { session: 'kitty-1', paneId: 'pane-1' },
-    launchSpec: { binary: '/bin/awrit', argv: ['https://example.com'] },
+    launchSpec: { binary: '/bin/lumek', argv: ['https://example.com'] },
     ratio: 40,
     execFn: fakeExec,
   });
@@ -40,7 +40,7 @@ test('launchTuiosSplit passes direct argv and returns a split receipt', async ()
     '40',
     '--json',
     '--',
-    '/bin/awrit',
+    '/bin/lumek',
     'https://example.com',
     '--source-window-id=pane-1',
   ]);
@@ -62,7 +62,7 @@ test('launchTuiosSplit preserves explicit --source-window-id', async () => {
 
   await launchTuiosSplit({
     context: { session: 'kitty-1', paneId: 'pane-1' },
-    launchSpec: { binary: '/bin/awrit', argv: ['https://example.com', '--source-window-id=custom'] },
+    launchSpec: { binary: '/bin/lumek', argv: ['https://example.com', '--source-window-id=custom'] },
     execFn: fakeExec,
   });
 

@@ -7,9 +7,9 @@ import { getAppDataPath } from '../paths';
 import { ensurePrivateDir, listenPrivate } from './supervisor';
 
 /**
- * Local side of a remote pane: while `awrit show --host` is attached it publishes
+ * Local side of a remote pane: while `lumek show --host` is attached it publishes
  * one private entry file per local viewer and serves the same newline JSON requests
- * `awrit tool` already sends to the local owner socket. The entry points at that
+ * `lumek tool` already sends to the local owner socket. The entry points at that
  * socket and never leaves this machine; nothing here reaches the ssh lane.
  */
 export interface RemotePaneEntry {
@@ -46,7 +46,7 @@ const SESSION_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** Private per-user directory, chosen like `getSocketPath`. */
 export function remotePaneDir(env: NodeJS.ProcessEnv = process.env): string {
-  const base = env.XDG_RUNTIME_DIR ? path.join(env.XDG_RUNTIME_DIR, 'awrit') : getAppDataPath();
+  const base = env.XDG_RUNTIME_DIR ? path.join(env.XDG_RUNTIME_DIR, 'lumek') : getAppDataPath();
   return path.join(base, 'remote');
 }
 
@@ -201,7 +201,7 @@ async function serve(
   }
 }
 
-/** Publishes the entry and listens for `awrit tool` / `awrit status` while attached. */
+/** Publishes the entry and listens for `lumek tool` / `lumek status` while attached. */
 export async function startRemotePane(options: RemotePaneServerOptions): Promise<RemotePaneServer> {
   if (!SESSION_ID.test(options.session)) throw new Error('Invalid remote session id');
   const dir = options.dir ?? remotePaneDir();

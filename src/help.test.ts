@@ -7,7 +7,7 @@ import { ANDROID_COMMANDS } from './adb/androidCli';
 import { PRESENTATION_COMMANDS } from './presentation/args';
 
 test('help stays concise and exits before picking or running a device action', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-help-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-help-'));
   for (const binary of ['fzf', 'podman', 'adb']) {
     writeFileSync(path.join(dir, binary), '#!/bin/sh\nprintf "BACKEND_STARTED\\n"\nexit 77\n', {
       mode: 0o755,
@@ -20,7 +20,7 @@ test('help stays concise and exits before picking or running a device action', (
       env: {
         ...process.env,
         PATH: `${dir}:${process.env.PATH}`,
-        AWRIT_ANDROID_REGISTRY_PATH: path.join(dir, 'devices.json'),
+        LUMEK_ANDROID_REGISTRY_PATH: path.join(dir, 'devices.json'),
       },
     });
   const help = (...args: string[]) => {
@@ -33,25 +33,25 @@ test('help stays concise and exits before picking or running a device action', (
   try {
     const basic = help();
     expect(basic.split('\n').length).toBeLessThan(20);
-    expect(basic).toContain('awrit device VERB [NAME]');
+    expect(basic).toContain('lumek device VERB [NAME]');
     expect(basic).not.toContain('--adb');
     const commandList = basic.split('\n').find((line) => line.startsWith('Commands: '));
     expect(commandList).toBeDefined();
     const listedCommands = commandList?.replace('Commands: ', '').split(', ');
     for (const command of ['device', 'tool', 'status', ...PRESENTATION_COMMANDS]) {
       expect(listedCommands).toContain(command);
-      expect(help(command)).toContain(`awrit ${command}`);
+      expect(help(command)).toContain(`lumek ${command}`);
     }
     // Every command in the footer must be runnable, so a removed command cannot linger.
     const realCommands = new Set<string>(['device', 'tool', 'status', ...PRESENTATION_COMMANDS]);
     for (const command of listedCommands ?? []) expect(realCommands.has(command)).toBe(true);
-    expect(basic).toContain('awrit --dev --help');
+    expect(basic).toContain('lumek --dev --help');
     expect(basic).not.toContain('--tools-sha256');
     expect(help('--pick')).toBe(basic);
     expect(help('--dev')).toContain('--no-paint');
     const overview = help('device');
     expect(overview).toContain('Commands:');
-    expect(overview).toContain('awrit device VERB --help');
+    expect(overview).toContain('lumek device VERB --help');
     for (const verb of ANDROID_COMMANDS) expect(overview).toContain(verb);
     const create = help('device', 'create', 'phone');
     expect(create).toContain('device create NAME [options]');
@@ -60,7 +60,7 @@ test('help stays concise and exits before picking or running a device action', (
     const view = help('device', 'view', 'phone');
     expect(view).toContain('device view NAME|SERIAL [options]');
     expect(view).toContain('--max-size=');
-    for (const option of ['--host=', '--remote-awrit=', '--session=']) {
+    for (const option of ['--host=', '--remote-bin=', '--session=']) {
       expect(view).toContain(option);
     }
     expect(view).not.toContain('--image=');
@@ -69,7 +69,7 @@ test('help stays concise and exits before picking or running a device action', (
     expect(remove).toContain('--force');
     expect(remove).toContain('--yes');
     expect(help('context')).toContain('claude');
-    expect(help('show')).toContain('AWRIT_TERMINAL_OWNER=shell');
+    expect(help('show')).toContain('LUMEK_TERMINAL_OWNER=shell');
     expect(help('device', 'build')).toContain('--tools-sha256=');
     expect(help('device', 'doctor')).toContain('doctor [options]');
     expect(help('device', 'list')).toContain('list [options]');

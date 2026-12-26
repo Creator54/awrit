@@ -8,7 +8,7 @@ import { installDesignIpcElectronStubs } from './design/windowDesignIpcHarness';
 
 // Point settings at a temp dir so the Android leader key is deterministic on every platform.
 const savedEnv = { HOME: process.env.HOME, XDG_DATA_HOME: process.env.XDG_DATA_HOME, LOCALAPPDATA: process.env.LOCALAPPDATA };
-const dataHome = mkdtempSync(path.join(os.tmpdir(), 'awrit-input-'));
+const dataHome = mkdtempSync(path.join(os.tmpdir(), 'lumek-input-'));
 process.env.HOME = process.env.XDG_DATA_HOME = process.env.LOCALAPPDATA = dataHome;
 writeFileSync(path.join(getAppDataPath(), 'settings.json'), '{"leaderKey":"Alt+D"}');
 afterAll(() => {
@@ -329,7 +329,7 @@ describe('handleInput', () => {
     }
   });
 
-  test('ADB mode: plain keys bypass Awrit vim bindings and go to page', () => {
+  test('ADB mode: plain keys bypass Lumek vim bindings and go to page', () => {
     const { view, contentWebContents } = createView();
     view.adbMode = true;
     view.inputFocused = false;
@@ -365,7 +365,7 @@ describe('handleInput', () => {
         modifiers: ['control'],
       });
     }
-    // Every bound modifier shortcut (Ctrl+D quit, Alt+H help, ...) stays with Awrit.
+    // Every bound modifier shortcut (Ctrl+D quit, Alt+H help, ...) stays with Lumek.
     const quit = mock(() => true);
     const help = mock(() => true);
     const copy = mock(() => true);
@@ -396,7 +396,7 @@ describe('handleInput', () => {
     ).toBe(false);
     expect(copy).not.toHaveBeenCalled();
     expect(contentWebContents.events.length).toBe(sent);
-    // Ctrl+Shift+C goes to the phone instead of Awrit's page copy binding.
+    // Ctrl+Shift+C goes to the phone instead of Lumek's page copy binding.
     loadKeyBindings({ keybindings: { '<C-S-c>': copy } });
     expect(
       handleInput({
@@ -425,7 +425,7 @@ describe('handleInput', () => {
     expect(binding).toHaveBeenCalledTimes(1);
   });
 
-  test('ADB mode: the Android leader key reaches the phone instead of running Awrit bindings', () => {
+  test('ADB mode: the Android leader key reaches the phone instead of running Lumek bindings', () => {
     const { view, contentWebContents } = createView();
     view.adbMode = true;
     focusedView.current = view;
@@ -442,7 +442,7 @@ describe('handleInput', () => {
       keyCode: 'd',
       modifiers: ['alt'],
     });
-    // Outside ADB mode the same key still runs the Awrit binding.
+    // Outside ADB mode the same key still runs the Lumek binding.
     view.adbMode = false;
     expect(handleInput(altD)).toBe(true);
     expect(designToggle).toHaveBeenCalledTimes(1);

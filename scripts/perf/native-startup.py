@@ -2,7 +2,7 @@
 """Manual current-Kitty-tab startup matrix. Keeps evidence in its printed temp dir.
 
 Linux only: owner identity is measured through /proc. Requires Kitty remote
-control, Python and an absolute Awrit executable. Does not install anything.
+control, Python and an absolute Lumek executable. Does not install anything.
 """
 
 import argparse
@@ -33,17 +33,17 @@ if os.environ.get('WAYLAND_DISPLAY') and not os.path.isabs(os.environ['WAYLAND_D
     os.environ['WAYLAND_DISPLAY'] = os.path.join(
         os.environ['XDG_RUNTIME_DIR'], os.environ['WAYLAND_DISPLAY'])
 os.environ['XDG_RUNTIME_DIR'] = {profile!r}
-os.environ['AWRIT_IPC_SOCKET'] = {socket!r}
-os.execv({awrit!r}, ['awrit'] + sys.argv[1:])
+os.environ['LUMEK_IPC_SOCKET'] = {socket!r}
+os.execv({lumek!r}, ['lumek'] + sys.argv[1:])
 """
 
 
 def parse_args(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('awrit', type=pathlib.Path)
+    parser.add_argument('lumek', type=pathlib.Path)
     args = parser.parse_args(argv)
-    if not args.awrit.is_absolute() or not args.awrit.is_file():
-        parser.error('awrit must be an absolute executable path')
+    if not args.lumek.is_absolute() or not args.lumek.is_file():
+        parser.error('lumek must be an absolute executable path')
     if not pathlib.Path('/proc/self/environ').exists():
         parser.error('Linux /proc is required')
     return args
@@ -99,7 +99,7 @@ class Fixture:
             '--match', f'window_id:{chat_window_id}',
             '--type=window',
             '--location=vsplit',
-            '--title=Awrit startup matrix',
+            '--title=Lumek startup matrix',
             'sleep', '600',
         ))
         return self.source_id
@@ -159,7 +159,7 @@ def capture_marker(window):
     """This helper's own capture marker; another review's marker must not match."""
     for process in window['foreground_processes']:
         for argument in process['cmdline']:
-            if not argument.startswith('awrit://terminal-review/'):
+            if not argument.startswith('lumek://terminal-review/'):
                 continue
             images = parse_qs(urlparse(argument).query).get('image', [])
             if images and pathlib.Path(images[0] + '.ready').exists():
@@ -167,13 +167,13 @@ def capture_marker(window):
     return None
 
 
-def write_launcher(profile, awrit):
+def write_launcher(profile, lumek):
     launcher = profile / 'launch'
     launcher.write_text(LAUNCHER_TEMPLATE.format(
         config=str(profile / 'config'),
         profile=str(profile),
         socket=str(profile / 'feedback.sock'),
-        awrit=str(awrit),
+        lumek=str(lumek),
     ))
     launcher.chmod(0o700)
     return launcher
@@ -220,7 +220,7 @@ def measure_state(fixture, case, state, launcher, chat_window_id):
     fixture.kitty.call(
         'kitten',
         '--match', f'id:{fixture.source_id}',
-        REPO / 'kittens/awrit.py',
+        REPO / 'kittens/lumek.py',
         'design', launcher,
     )
     overlay, _ = wait_for_helper(fixture, launcher, f'{case}/{state}')
@@ -252,12 +252,12 @@ def measure_state(fixture, case, state, launcher, chat_window_id):
     return result
 
 
-def run_cases(fixture, awrit, chat_window_id):
+def run_cases(fixture, lumek, chat_window_id):
     results = []
     for case in CASES:
         profile = fixture.root / case
         profile.mkdir()
-        launcher = write_launcher(profile, awrit)
+        launcher = write_launcher(profile, lumek)
         if case == 'resized':
             fixture.kitty.call(
                 'resize-window',
@@ -288,12 +288,12 @@ def run_cases(fixture, awrit, chat_window_id):
 def main(argv=None):
     args = parse_args(argv)
     install_termination_handler()
-    root = pathlib.Path(tempfile.mkdtemp(prefix='awrit-startup-matrix-'))
+    root = pathlib.Path(tempfile.mkdtemp(prefix='lumek-startup-matrix-'))
     fixture = Fixture(Kitty(os.environ['KITTY_LISTEN_ON']), root)
     chat_window_id = int(os.environ['KITTY_WINDOW_ID'])
     try:
         fixture.launch_source(chat_window_id)
-        results = run_cases(fixture, args.awrit, chat_window_id)
+        results = run_cases(fixture, args.lumek, chat_window_id)
         (root / 'results.json').write_text(json.dumps(results, indent=2))
         print(root, flush=True)
     finally:

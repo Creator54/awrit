@@ -197,11 +197,11 @@ export function cycleFocus(): boolean {
 
 /**
  * Creates a new window with a transparent architecture.
- * Websites can detect 'awrit' and use the Secure Auth Bridge for external login.
+ * Websites can detect 'lumek' and use the Secure Auth Bridge for external login.
  */
 export async function createWindowWithToolbar(
   size: { width: number; height: number },
-  initialUrl = 'https://github.com/chase/awrit',
+  initialUrl = 'https://github.com/Creator54/awrit',
   windowOptions: {
     urlBarVisible?: boolean;
     searchEngine?: string;
@@ -722,7 +722,7 @@ export async function createWindowWithToolbar(
         const savedEngine = readSearchEngineSetting();
         if (savedEngine) {
           void content.webContents
-            .executeJavaScript(`window.__awritSetEngine?.(${JSON.stringify(savedEngine)})`)
+            .executeJavaScript(`window.__lumekSetEngine?.(${JSON.stringify(savedEngine)})`)
             .catch(() => {});
         }
         if (isActive()) {
@@ -743,7 +743,7 @@ export async function createWindowWithToolbar(
     content.webContents.invalidate();
 
     // Limit offscreen rendering frame rate to reduce CPU usage.
-    const rawFps = Number(process.env.AWRIT_FPS);
+    const rawFps = Number(process.env.LUMEK_FPS);
     const frameRate = Number.isInteger(rawFps) && rawFps >= 15 && rawFps <= 120 ? rawFps : 60;
     content.webContents.setFrameRate(frameRate);
     // Toolbar motion paints through this surface; it still paints only on change.
@@ -927,7 +927,7 @@ export async function createWindowWithToolbar(
       ? (terminal.identity.sourceWindowId ?? null)
       : options['source-window-id']
         ? String(options['source-window-id']).trim()
-        : process.env.AWRIT_SOURCE_WINDOW_ID || process.env.KITTY_WINDOW_ID || null;
+        : process.env.LUMEK_SOURCE_WINDOW_ID || process.env.KITTY_WINDOW_ID || null;
 
     const view: WindowView = {
       get destroyed() {

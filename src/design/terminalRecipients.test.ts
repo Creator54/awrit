@@ -45,11 +45,11 @@ function fakeClient(overrides: Partial<ConnectedClient> & { windowId: string }):
 }
 
 test('native source selection binds a real socket that delivers and acknowledges feedback', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'awrit-review-routing-'));
+  const dir = mkdtempSync(join(tmpdir(), 'lumek-review-routing-'));
   const dataHome = process.env.XDG_DATA_HOME;
-  const runtimeDir = process.env.AWRIT_RUNTIME_DIR;
+  const runtimeDir = process.env.LUMEK_RUNTIME_DIR;
   process.env.XDG_DATA_HOME = dir;
-  process.env.AWRIT_RUNTIME_DIR = dir;
+  process.env.LUMEK_RUNTIME_DIR = dir;
   const { startIpcServer } = await import('../ipc/socketServer');
   const server = await startIpcServer({ socketPath: join(dir, 'ipc.sock') });
   const socket = net.connect(join(dir, 'ipc.sock'));
@@ -116,8 +116,8 @@ test('native source selection binds a real socket that delivers and acknowledges
     await server.stop();
     if (dataHome === undefined) delete process.env.XDG_DATA_HOME;
     else process.env.XDG_DATA_HOME = dataHome;
-    if (runtimeDir === undefined) delete process.env.AWRIT_RUNTIME_DIR;
-    else process.env.AWRIT_RUNTIME_DIR = runtimeDir;
+    if (runtimeDir === undefined) delete process.env.LUMEK_RUNTIME_DIR;
+    else process.env.LUMEK_RUNTIME_DIR = runtimeDir;
     rmSync(dir, { recursive: true, force: true });
   }
 });

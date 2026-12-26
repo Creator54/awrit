@@ -3,7 +3,7 @@ from urllib.parse import unquote
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = (ROOT / 'kittens' / 'awrit.py').read_text()
+SRC = (ROOT / 'kittens' / 'lumek.py').read_text()
 ast.parse(SRC)  # syntax check without writing pycache
 
 # Fake kitty modules so the kitten imports outside kitty.
@@ -12,8 +12,8 @@ tui.result_handler = lambda **kw: (lambda f: types.SimpleNamespace(impl=f, **kw)
 for n in ('kittens', 'kittens.tui'):
     sys.modules[n] = types.ModuleType(n)
 sys.modules['kittens.tui.handler'] = tui
-mod = types.ModuleType('awrit_kitten')
-exec(compile(SRC, 'awrit.py', 'exec'), mod.__dict__)
+mod = types.ModuleType('lumek_kitten')
+exec(compile(SRC, 'lumek.py', 'exec'), mod.__dict__)
 
 
 def png_pixels(data):
@@ -50,12 +50,12 @@ class T(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         d = os.path.realpath(self.temp.name)
-        self.exe = os.path.join(d, 'awrit')
+        self.exe = os.path.join(d, 'lumek')
         Path(self.exe).write_text('#!/bin/sh\n')
         os.chmod(self.exe, 0o755)
         self.html = os.path.join(d, 'a.html')
         Path(self.html).write_text('x')
-        self.env = {'AWRIT_LAUNCHER': self.exe}
+        self.env = {'LUMEK_LAUNCHER': self.exe}
 
     def run_h(self, args, win=None):
         b = Boss(win); mod.handle_result.impl(args, '', 7, b); return b
@@ -68,7 +68,7 @@ class T(unittest.TestCase):
             callbacks.append(kw['action_on_removal'])
             return object()
         b.run_kitten_with_metadata = launch
-        mod.handle_result.impl(['awrit.py', 'design'], '', 7, b)
+        mod.handle_result.impl(['lumek.py', 'design'], '', 7, b)
         self.assertEqual(b.calls[0][1][-1], 'padding=0')
         callbacks[0](7, b)
         self.assertEqual(b.calls[-1][1][3:], ('padding-left=default', 'padding-right=3', 'padding-top=4', 'padding-bottom=default'))
@@ -79,7 +79,7 @@ class T(unittest.TestCase):
         def fail(*a, **kw):
             raise ValueError('launch failed')
         b.run_kitten_with_metadata = fail
-        mod.handle_result.impl(['awrit.py', 'design'], '', 7, b)
+        mod.handle_result.impl(['lumek.py', 'design'], '', 7, b)
         self.assertEqual(len(b.calls), 2)
         self.assertIn('padding-left=default', b.calls[-1][1])
         self.assertTrue(b.errors)
@@ -89,7 +89,7 @@ class T(unittest.TestCase):
         mod.main(['x'])  # prints usage, no Boss needed
 
     def test_split_url(self):
-        w = Win(env=self.env); b = self.run_h(['awrit.py', 'split', 'https://e.com'], w)
+        w = Win(env=self.env); b = self.run_h(['lumek.py', 'split', 'https://e.com'], w)
         (src, a), = b.calls
         self.assertIs(src, w)
         self.assertIn('--keep-focus', a); self.assertIn('--bias=40', a); self.assertIn('--location=vsplit', a)
@@ -148,55 +148,55 @@ class T(unittest.TestCase):
 
     def test_design_uses_origin_and_does_not_stack_overlays(self):
         win = Win(env=self.env)
-        boss = self.run_h([str(ROOT / 'kittens' / 'awrit.py'), 'design'], win)
+        boss = self.run_h([str(ROOT / 'kittens' / 'lumek.py'), 'design'], win)
         self.assertEqual(len(boss.calls), 3)
-        self.assertEqual(boss.calls[1][1][-2:], ('7', self.env['AWRIT_LAUNCHER']))
-        explicit = self.run_h([str(ROOT / 'kittens' / 'awrit.py'), 'design', '/chosen/awrit'], win)
-        self.assertEqual(explicit.calls[1][1][-2:], ('7', '/chosen/awrit'))
-        self.assertTrue(boss.calls[1][1][0].endswith('awrit_design.py'))
+        self.assertEqual(boss.calls[1][1][-2:], ('7', self.env['LUMEK_LAUNCHER']))
+        explicit = self.run_h([str(ROOT / 'kittens' / 'lumek.py'), 'design', '/chosen/lumek'], win)
+        self.assertEqual(explicit.calls[1][1][-2:], ('7', '/chosen/lumek'))
+        self.assertTrue(boss.calls[1][1][0].endswith('lumek_design.py'))
         win.overlay_for = 7
-        self.assertEqual(self.run_h([str(ROOT / 'kittens' / 'awrit.py'), 'design'], win).calls, [])
+        self.assertEqual(self.run_h([str(ROOT / 'kittens' / 'lumek.py'), 'design'], win).calls, [])
         sent = []
         win.write_to_child = sent.append
-        win.child.argv = ('kitty', '+runpy', str(ROOT / 'kittens' / 'awrit_design.py'), '7', '/test/awrit')
-        self.assertEqual(self.run_h([str(ROOT / 'kittens' / 'awrit.py'), 'design'], win).calls, [])
+        win.child.argv = ('kitty', '+runpy', str(ROOT / 'kittens' / 'lumek_design.py'), '7', '/test/lumek')
+        self.assertEqual(self.run_h([str(ROOT / 'kittens' / 'lumek.py'), 'design'], win).calls, [])
         self.assertEqual(sent, [b'\x1b'])
         del win.overlay_for
         win.child.cmdline = win.child.argv
         win.child.argv = ('kitty',)
         sent.clear()
-        self.run_h([str(ROOT / 'kittens' / 'awrit.py'), 'design'], win)
+        self.run_h([str(ROOT / 'kittens' / 'lumek.py'), 'design'], win)
         self.assertEqual(sent, [b'\x1b'])
         win.overlay_for = 7
         sent.clear()
         win.child.argv = ('kitty', 'unrelated_overlay.py')
         win.child.cmdline = win.child.argv
-        self.run_h([str(ROOT / 'kittens' / 'awrit.py'), 'design'], win)
+        self.run_h([str(ROOT / 'kittens' / 'lumek.py'), 'design'], win)
         self.assertEqual(sent, [])
 
-    def test_design_forwards_to_foreground_awrit(self):
+    def test_design_forwards_to_foreground_lumek(self):
         win = Win(env=self.env)
         sent = []
         win.send_key = sent.append
         win.child.foreground_processes = [{'cmdline': ['node', '/package/dist/terminal/main.js', 'https://example.com']}]
-        boss = self.run_h([str(ROOT / 'kittens' / 'awrit.py'), 'design', '--key', 'ctrl+shift+d'], win)
+        boss = self.run_h([str(ROOT / 'kittens' / 'lumek.py'), 'design', '--key', 'ctrl+shift+d'], win)
         self.assertEqual(boss.calls, [])
         self.assertEqual(sent, ['ctrl+shift+d'])
         win.child.foreground_processes = [{'cmdline': None}, {'cmdline': ['bun', '/repo/src/terminal/main.ts']}]
         sent.clear()
-        self.assertEqual(self.run_h([str(ROOT / 'kittens' / 'awrit.py'), 'design'], win).calls, [])
+        self.assertEqual(self.run_h([str(ROOT / 'kittens' / 'lumek.py'), 'design'], win).calls, [])
         self.assertEqual(sent, ['alt+d'])
         win.child.foreground_processes = [{'cmdline': ['fish']}]
         win.child.cmdline = ['node', '/package/dist/terminal/main.js']
         sent.clear()
-        boss = self.run_h([str(ROOT / 'kittens' / 'awrit.py'), 'design'], win)
+        boss = self.run_h([str(ROOT / 'kittens' / 'lumek.py'), 'design'], win)
         self.assertEqual(sent, [])
         self.assertEqual(len(boss.calls), 3)
 
     def test_design_passes_source_background(self):
         win = Win(env=self.env)
         win.screen = types.SimpleNamespace(color_profile=types.SimpleNamespace(default_bg=types.SimpleNamespace(as_sharp='#282a36')))
-        boss = self.run_h([str(ROOT / 'kittens' / 'awrit.py'), 'design'], win)
+        boss = self.run_h([str(ROOT / 'kittens' / 'lumek.py'), 'design'], win)
         self.assertEqual(boss.calls[1][1][-1], '#282a36')
 
     def test_design_reviews_only_the_focused_tuios_pane(self):
@@ -234,15 +234,15 @@ class T(unittest.TestCase):
         # An 8x4 pixel capture of a 4x4 cell grid, stored bottom-up, one byte per channel index.
         # Without its border the pane's inside is cell column 2, rows 1-2: pixel rows 1-2.
         pane['window'].update(x=1, y=0, width=3, height=4); pane['rows'] = 4
-        mod.review_pane(boss, source, pane, self.exe, {'AWRIT_TERMINAL_SCHEME': 'dark'}, run)
+        mod.review_pane(boss, source, pane, self.exe, {'LUMEK_TERMINAL_SCHEME': 'dark'}, run)
         self.assertEqual(shots[0][0], 7)
         shots[0][1](1, 7, bytes(range(128)), 8, 4)
         self.assertEqual(boss.errors, [])
         popup = calls[-1]
         self.assertEqual(popup[:8], [tuios, 'popup', '-s', 'moved', '--over', 'b', '--dim', '0'])
-        self.assertIn('AWRIT_SOURCE_WINDOW_ID=b', popup); self.assertIn('AWRIT_TERMINAL_SCHEME=dark', popup)
+        self.assertIn('LUMEK_SOURCE_WINDOW_ID=b', popup); self.assertIn('LUMEK_TERMINAL_SCHEME=dark', popup)
         self.assertEqual(popup[-2:], ['--source-window-id', 'b'])
-        self.assertIn('awrit://terminal-review/b?image=', popup[-4])
+        self.assertIn('lumek://terminal-review/b?image=', popup[-4])
 
         def refuse(cmd, **kw):
             raise mod.subprocess.CalledProcessError(1, cmd, stderr='no window')
@@ -258,19 +258,19 @@ class T(unittest.TestCase):
         self.assertEqual((w, h), (2, 3))
         self.assertEqual(out, [bytes(range(r * 28 + 8, r * 28 + 16)) for r in (2, 1, 0)])
 
-    def test_design_in_tuios_awrit_pane_sends_its_key(self):
+    def test_design_in_tuios_lumek_pane_sends_its_key(self):
         win = Win(env=self.env)
         win.child.foreground_processes = [{'pid': 9, 'cmdline': ['tuios', 'new', 'x']}]
         sent = []; win.send_key = sent.append
         self.addCleanup(setattr, mod, 'tuios_pane', mod.tuios_pane)
         mod.tuios_pane = lambda fg: {'jobs': [['node', '/p/dist/terminal/main.js']]}
-        self.assertEqual(self.run_h([str(ROOT / 'kittens' / 'awrit.py'), 'design'], win).calls, [])
+        self.assertEqual(self.run_h([str(ROOT / 'kittens' / 'lumek.py'), 'design'], win).calls, [])
         self.assertEqual(sent, ['alt+d'])
 
     def test_source_missing_and_no_launcher(self):
         b = self.run_h(['split', 'http://x.io'], None)
         self.assertEqual(b.calls, []); self.assertTrue(b.errors)
-        env = {'AWRIT_LAUNCHER': 'relative/awrit'}
+        env = {'LUMEK_LAUNCHER': 'relative/lumek'}
         b = self.run_h(['split', 'http://x.io'], Win(env=env))
         self.assertEqual(b.calls, [])
 

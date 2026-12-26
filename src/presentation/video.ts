@@ -565,7 +565,7 @@ export async function prepareVideo(
     fps: VIDEO_FPS,
     duration,
     createdAt: Date.now(),
-    marker: `![awrit:video](${posterFinalPath})`,
+    marker: `![lumek:video](${posterFinalPath})`,
   };
 
   const tmpManifest = path.join(pendingDir, 'manifest.json.tmp');

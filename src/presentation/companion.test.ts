@@ -350,7 +350,7 @@ describe('companion presentation view', () => {
         layout: 'text-left',
       });
       expect(html).toContain('<!doctype html>');
-      expect(html).toContain('Awrit Presentation Companion');
+      expect(html).toContain('Lumek Presentation Companion');
       expect(html).toContain('<div class="text-pane">');
       expect(html).toContain('<h1>Explanation</h1>');
       expect(html).toContain('<img src="file:///test.png"');

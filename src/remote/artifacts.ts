@@ -19,7 +19,7 @@ const MAX_NAME_BYTES = 255;
 const OFFER_KEYS = ['id', 'name', 'mime', 'size', 'sha256'] as const;
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const SHA256_PATTERN = /^[a-f0-9]{64}$/;
-// Mimes Awrit captures and exports actually produce: PNG/JSON evidence, the images the
+// Mimes Lumek captures and exports actually produce: PNG/JSON evidence, the images the
 // terminal can inline, and plain text.
 const ALLOWED_MIME = new Set([
   'image/png',
@@ -131,7 +131,7 @@ export async function receiveArtifact(
     }
   }
 
-  const tempPath = path.join(destDir, `.awrit-artifact-${randomBytes(8).toString('hex')}.partial`);
+  const tempPath = path.join(destDir, `.lumek-artifact-${randomBytes(8).toString('hex')}.partial`);
   const handle = await fs.open(tempPath, 'wx', 0o600);
   let closed = false;
   let published = false;

@@ -55,23 +55,23 @@ jobs:
           mkdir node-dist && tar -xf $f -C node-dist --strip-components 1
       - name: Build archive
         run: |
-          bun packaging/build.ts out/awrit node-dist node_modules/electron/dist
-          out/awrit/bin/awrit --version
-          python3 packaging/verify.py out/awrit --record
-          python3 packaging/archive.py out/awrit awrit-${{ matrix.target }}.tar.gz
+          bun packaging/build.ts out/lumek node-dist node_modules/electron/dist
+          out/lumek/bin/lumek --version
+          python3 packaging/verify.py out/lumek --record
+          python3 packaging/archive.py out/lumek lumek-${{ matrix.target }}.tar.gz
       - name: Test the archive as shipped
         run: |
-          mkdir unpacked && tar -xzf awrit-${{ matrix.target }}.tar.gz -C unpacked
-          sh packaging/smoke.sh unpacked/awrit/bin/awrit
+          mkdir unpacked && tar -xzf lumek-${{ matrix.target }}.tar.gz -C unpacked
+          sh packaging/smoke.sh unpacked/lumek/bin/lumek
       - if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
-          name: awrit-${{ matrix.target }}
+          name: lumek-${{ matrix.target }}
           path: |
-            awrit-${{ matrix.target }}.tar.gz*
+            lumek-${{ matrix.target }}.tar.gz*
       - if: needs.version.outputs.tag
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           shopt -s nullglob
-          gh release upload ${{ needs.version.outputs.tag }} awrit-${{ matrix.target }}.tar.gz* --clobber
+          gh release upload ${{ needs.version.outputs.tag }} lumek-${{ matrix.target }}.tar.gz* --clobber

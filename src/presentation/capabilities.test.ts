@@ -71,7 +71,7 @@ describe('capabilities', () => {
   describe('resolveKittenBinary', () => {
     let fixtureDir: string;
     const makeFixtureDir = () => {
-      fixtureDir = mkdtempSync(path.join(tmpdir(), 'awrit-resolve-'));
+      fixtureDir = mkdtempSync(path.join(tmpdir(), 'lumek-resolve-'));
     };
 
     test('detects executable binary in PATH', () => {
@@ -284,7 +284,7 @@ describe('capabilities', () => {
 
 test('inline eligibility distinguishes explicit shell ownership from agent-owned TUI', async () => {
   const base = { stdout: { isTTY: true }, kittenBinary: '/kitten', skipVersionProbe: true };
-  const env = { KITTY_WINDOW_ID: '1', AWRIT_TERMINAL_OWNER: 'shell' };
+  const env = { KITTY_WINDOW_ID: '1', LUMEK_TERMINAL_OWNER: 'shell' };
   expect((await detectCapabilities({ ...base, env })).modes.inline.supported).toBe(true);
   expect(
     (await detectCapabilities({ ...base, env: { ...env, CLAUDE_CODE: '1' } })).modes.inline

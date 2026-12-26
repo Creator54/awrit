@@ -47,9 +47,9 @@ export interface BuildKittyLaunchSpecOptions {
 
 export function buildKittyLaunchSpec(options: BuildKittyLaunchSpecOptions = {}): KittyLaunchSpec {
   const env = options.env ?? process.env;
-  const binary = options.launcher ?? env.AWRIT_LAUNCHER;
+  const binary = options.launcher ?? env.LUMEK_LAUNCHER;
   if (!binary) {
-    throw new Error('AWRIT_LAUNCHER environment variable or explicit launcher is required');
+    throw new Error('LUMEK_LAUNCHER environment variable or explicit launcher is required');
   }
   const argv: string[] = [];
 
@@ -526,7 +526,7 @@ export async function launchKitty(options: KittyLaunchOptions): Promise<KittyLau
   // Forward only the shell's runtime requirements, not credentials or TMPDIR.
   const shellEnv = childEnv.IN_NIX_SHELL && childEnv.ELECTRON_OVERRIDE_DIST_PATH
     ? ['IN_NIX_SHELL', 'ELECTRON_OVERRIDE_DIST_PATH', 'PATH', 'LD_LIBRARY_PATH',
-        'XDG_DATA_DIRS', 'AWRIT_ELECTRON']
+        'XDG_DATA_DIRS', 'LUMEK_ELECTRON']
         .filter((key) => childEnv[key] !== undefined)
         .map((key) => `--env=${key}=${childEnv[key]}`)
     : [];

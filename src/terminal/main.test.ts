@@ -8,7 +8,7 @@ test('non-interactive launch fails before starting an owner or enabling terminal
     timeout: 5000,
     env: {
       ...process.env,
-      AWRIT_ELECTRON: '/must-not-start-awrit-owner',
+      LUMEK_ELECTRON: '/must-not-start-lumek-owner',
       KITTY_WINDOW_ID: '',
       KITTY_LISTEN_ON: '',
     },
@@ -21,14 +21,14 @@ test('non-interactive launch fails before starting an owner or enabling terminal
 test('missing or failed Electron reports promptly without clearing an uninitialized terminal', () => {
   const script = String.raw`
 import os, pty, select, subprocess, sys, tempfile
-with tempfile.TemporaryDirectory(prefix='awrit-startup-test-') as root:
+with tempfile.TemporaryDirectory(prefix='lumek-startup-test-') as root:
     master, slave = pty.openpty()
-    env = dict(os.environ, NO_COLOR='1', HOME=root, XDG_CONFIG_HOME=root+'/config', XDG_DATA_HOME=root+'/data', AWRIT_ELECTRON=root+'/missing-electron', AWRIT_OWNER_ENTRY=sys.argv[2])
-    if os.environ.get('AWRIT_TEST_EARLY_EXIT'):
+    env = dict(os.environ, NO_COLOR='1', HOME=root, XDG_CONFIG_HOME=root+'/config', XDG_DATA_HOME=root+'/data', LUMEK_ELECTRON=root+'/missing-electron', LUMEK_OWNER_ENTRY=sys.argv[2])
+    if os.environ.get('LUMEK_TEST_EARLY_EXIT'):
         launcher = root+'/failed-electron'
         with open(launcher, 'w') as f: f.write('#!/bin/sh\nprintf "%s\\n" "$@" > "'+root+'/owner-args"\necho "FATAL sandbox helper misconfigured"\nexit 127\n')
         os.chmod(launcher, 0o700)
-        env['AWRIT_ELECTRON'] = launcher
+        env['LUMEK_ELECTRON'] = launcher
     child = subprocess.Popen([sys.argv[1], sys.argv[3]], stdin=slave, stdout=slave, stderr=slave, env=env)
     output = b''
     while True:
@@ -51,10 +51,10 @@ with tempfile.TemporaryDirectory(prefix='awrit-startup-test-') as root:
     os.close(slave)
     os.close(master)
     assert child.returncode == 1, (child.returncode, output)
-    assert (b'exited with code 127' if os.environ.get('AWRIT_TEST_EARLY_EXIT') else b'ENOENT') in output, output
-    assert (b'FATAL sandbox helper misconfigured' in output) or not os.environ.get('AWRIT_TEST_EARLY_EXIT'), output
+    assert (b'exited with code 127' if os.environ.get('LUMEK_TEST_EARLY_EXIT') else b'ENOENT') in output, output
+    assert (b'FATAL sandbox helper misconfigured' in output) or not os.environ.get('LUMEK_TEST_EARLY_EXIT'), output
     assert b'\x1b' not in output, output
-    if os.environ.get('AWRIT_TEST_EARLY_EXIT'):
+    if os.environ.get('LUMEK_TEST_EARLY_EXIT'):
         with open(root+'/owner-args') as f: args = f.read().splitlines()
         assert ('--ozone-platform=x11' in args) == (sys.platform == 'linux' and bool(env.get('DISPLAY'))), args
 `;
@@ -69,7 +69,7 @@ with tempfile.TemporaryDirectory(prefix='awrit-startup-test-') as root:
       path.join(import.meta.dir, 'main.ts'),
     ],
     { encoding: 'utf8', timeout: 10000,
-      env: { ...process.env, TERM: 'xterm-256color', AWRIT_TEST_EARLY_EXIT: earlyExit ? '1' : '' } },
+      env: { ...process.env, TERM: 'xterm-256color', LUMEK_TEST_EARLY_EXIT: earlyExit ? '1' : '' } },
   );
   expect(result.error).toBeUndefined();
   expect(result.stderr).toBe('');

@@ -699,7 +699,7 @@ test('leaving Design waits for the latest draft and stays open on save failure',
 
 
 test('draft saves finish in request order even when older source validation waits', async () => {
-  const dataHome = mkdtempSync(path.join(tmpdir(), 'awrit-design-drafts-'));
+  const dataHome = mkdtempSync(path.join(tmpdir(), 'lumek-design-drafts-'));
   const originalDataHome = process.env.XDG_DATA_HOME;
   process.env.XDG_DATA_HOME = dataHome;
   let harness: Awaited<ReturnType<typeof createDesignIpcHarness>> | undefined;
@@ -724,7 +724,7 @@ test('draft saves finish in request order even when older source validation wait
     });
     const save = (draft: object) =>
       harness.invoke('awrit:save-design-draft', draft) as Promise<{ ok: boolean; error?: string }>;
-    const draftPath = path.join(dataHome, 'awrit', 'design-drafts', `${DRAFT_ID}.json`);
+    const draftPath = path.join(dataHome, 'lumek', 'design-drafts', `${DRAFT_ID}.json`);
     const first = save(sourceDraft('note-old'));
     const latest = save(sourceDraft('note-latest'));
     await new Promise((resolve) => setTimeout(resolve, 10));

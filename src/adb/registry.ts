@@ -25,8 +25,8 @@ export interface AndroidRegistry {
 }
 
 export function getRegistryPath(): string {
-  if (process.env.AWRIT_ANDROID_REGISTRY_PATH) {
-    return process.env.AWRIT_ANDROID_REGISTRY_PATH;
+  if (process.env.LUMEK_ANDROID_REGISTRY_PATH) {
+    return process.env.LUMEK_ANDROID_REGISTRY_PATH;
   }
   return path.join(getAppDataPath(), 'android-devices.json');
 }

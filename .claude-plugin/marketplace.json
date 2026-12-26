@@ -1,11 +1,11 @@
 {
-  "name": "awrit",
-  "owner": { "name": "awrit" },
+  "name": "lumek",
+  "owner": { "name": "lumek" },
   "plugins": [
     {
-      "name": "awrit-chat",
-      "source": "./plugins/awrit-chat",
-      "description": "Awrit chat sidebar and overlay for Claude Code"
+      "name": "lumek-chat",
+      "source": "./plugins/lumek-chat",
+      "description": "Lumek chat sidebar and overlay for Claude Code"
     }
   ]
 }

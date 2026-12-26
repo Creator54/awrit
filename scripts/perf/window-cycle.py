@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Linux plain-Electron offscreen window resource control; requires a display.
 
-AWRIT_ELECTRON=/path/to/electron python3 scripts/perf/window-cycle.py
+LUMEK_ELECTRON=/path/to/electron python3 scripts/perf/window-cycle.py
 Keeps evidence in a printed temporary directory; does not change GPU/sandbox flags.
 """
 import argparse
@@ -59,15 +59,15 @@ def snapshot(owner, cycle):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--electron', default=os.environ.get('AWRIT_ELECTRON'))
+    parser.add_argument('--electron', default=os.environ.get('LUMEK_ELECTRON'))
     parser.add_argument('--cycles', type=int, default=60)
     args = parser.parse_args()
     if not args.electron or args.cycles < 1:
-        parser.error('provide --electron (or AWRIT_ELECTRON) and a positive --cycles')
-    root = pathlib.Path(tempfile.mkdtemp(prefix='awrit-window-cycle-'))
+        parser.error('provide --electron (or LUMEK_ELECTRON) and a positive --cycles')
+    root = pathlib.Path(tempfile.mkdtemp(prefix='lumek-window-cycle-'))
     print(root, flush=True)
     env = dict(os.environ, XDG_CONFIG_HOME=str(root / 'config'),
-               AWRIT_SOAK_CYCLES=str(args.cycles))
+               LUMEK_SOAK_CYCLES=str(args.cycles))
     with (root / 'electron.log').open('w') as errors, (root / 'samples.jsonl').open('w') as output:
         process = subprocess.Popen([args.electron, str(pathlib.Path(__file__).with_suffix('.cjs').resolve()),
                                     '--user-data-dir=' + str(root / 'profile')],

@@ -1,5 +1,5 @@
 // Live remote smoke over real ssh lanes, no TTY.
-// Usage: bun tests/remote-smoke.ts <ssh-alias> <absolute remote awrit path> [url] [WxH]
+// Usage: bun tests/remote-smoke.ts <ssh-alias> <absolute remote lumek path> [url] [WxH]
 // Measures time to ready and first frame, wheel-to-frame latency (includes
 // link RTT), fps under continuous scrolling, and how long frames keep arriving
 // after input stops (drain). Exits non-zero on failure.
@@ -11,7 +11,7 @@ import { sshArgv } from '../src/remote/sshCommand';
 const [alias, runtime, url = 'https://example.com', size = '1280x720'] = process.argv.slice(2);
 const [width, height] = size.split('x').map(Number);
 if (!alias || !runtime || !width || !height) {
-  console.error('Usage: bun tests/remote-smoke.ts <ssh-alias> <remote awrit path> [url] [WxH]');
+  console.error('Usage: bun tests/remote-smoke.ts <ssh-alias> <remote lumek path> [url] [WxH]');
   process.exit(2);
 }
 

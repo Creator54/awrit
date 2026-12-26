@@ -7,7 +7,7 @@ import path from 'node:path';
 function menu(choices: string[]) {
   return async (title: string, _labels: string[], options?: { items?: Array<{ id: string; label: string }> }) => {
     if (/modifier/i.test(title)) return 'alt';
-    if (title === 'When should agents use Awrit?') return 'useful';
+    if (title === 'When should agents use Lumek?') return 'useful';
     const choice = choices.shift();
     if (choice === undefined) throw new Error(`Unexpected prompt: ${title}`);
     return options?.items?.find(item => item.label.startsWith(choice))?.id ?? choice;
@@ -27,7 +27,7 @@ import {
 
 const tempDirs: string[] = [];
 const tmp = () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-setup-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-setup-'));
   tempDirs.push(dir);
   return dir;
 };
@@ -64,12 +64,12 @@ describe('instructions block', () => {
 function fixture() {
   const home = tmp();
   const skillPath = path.join(home, 'SKILL.md');
-  writeFileSync(skillPath, '<!-- awrit-managed: skill v1 -->\nskill\n');
+  writeFileSync(skillPath, '<!-- lumek-managed: skill v1 -->\nskill\n');
   const calls: string[][] = [];
   const base = {
     home,
     env: {} as NodeJS.ProcessEnv,
-    launcher: '/bin/awrit',
+    launcher: '/bin/lumek',
     skillPath,
     root: '/r',
     dryRun: false,
@@ -104,7 +104,7 @@ describe('setupAll', () => {
     expect(readFileSync(file, 'utf8')).toBe('User instructions\n');
     await setupAll(options);
     const installed = readFileSync(file, 'utf8');
-    expect(installed).toContain('awrit context --visualize');
+    expect(installed).toContain('lumek context --visualize');
     expect(installed).toContain('User instructions');
     await setupAll(options);
     expect(readFileSync(file, 'utf8')).toBe(installed);
@@ -144,7 +144,7 @@ describe('setupAll', () => {
     });
     expect(r.selected).toEqual(['claude', 'codex']);
     expect(calls).toHaveLength(2);
-    expect(readFileSync(path.join(home, '.codex/AGENTS.md'), 'utf8')).toContain('awrit:begin');
+    expect(readFileSync(path.join(home, '.codex/AGENTS.md'), 'utf8')).toContain('lumek:begin');
     expect(existsSync(path.join(home, '.config/opencode/AGENTS.md'))).toBe(false);
   });
   test('asks for the shortcut modifier key, saves it and aligns design key in guidance', async () => {
@@ -366,11 +366,11 @@ describe('setupAll', () => {
       selectOne: defaultChoice,
       selectMany: picked,
     });
-    expect(readFileSync(path.join(pi, 'AGENTS.md'), 'utf8')).toContain('awrit show PATH');
-    expect(existsSync(path.join(pi, 'extensions', 'awrit.ts'))).toBe(true);
+    expect(readFileSync(path.join(pi, 'AGENTS.md'), 'utf8')).toContain('lumek show PATH');
+    expect(existsSync(path.join(pi, 'extensions', 'lumek.ts'))).toBe(true);
     await setupAll({ ...base, env, uninstall: true, selectMany: picked });
     expect(existsSync(path.join(pi, 'AGENTS.md'))).toBe(false);
-    expect(existsSync(path.join(pi, 'extensions', 'awrit.ts'))).toBe(false);
+    expect(existsSync(path.join(pi, 'extensions', 'lumek.ts'))).toBe(false);
   });
   test('every instruction agent gets a block in its own file and can be removed', async () => {
     const { home, base } = fixture();
@@ -378,8 +378,8 @@ describe('setupAll', () => {
     await setupAll({ ...base, env, yes: true, selectMany: () => null });
     const files = INSTRUCTION_AGENTS.map((id) => instructionsFile(id, home, env));
     expect(new Set(files).size).toBe(INSTRUCTION_AGENTS.length);
-    for (const f of files) expect(readFileSync(f, 'utf8')).toContain('awrit:begin');
-    expect(files.some((f) => f.endsWith(path.join('steering', 'awrit.md')))).toBe(true);
+    for (const f of files) expect(readFileSync(f, 'utf8')).toContain('lumek:begin');
+    expect(files.some((f) => f.endsWith(path.join('steering', 'lumek.md')))).toBe(true);
     await setupAll({ ...base, env, yes: true, uninstall: true, selectMany: () => null });
     for (const f of files) expect(existsSync(f)).toBe(false);
   });
@@ -388,26 +388,26 @@ describe('setupAll', () => {
     const r = await setupAll({ ...base, yes: true, dryRun: true, selectMany: () => null });
     expect(calls).toEqual([]);
     expect(existsSync(path.join(home, '.codex'))).toBe(false);
-    expect(JSON.stringify(r.results.codex)).toContain('awrit:end');
+    expect(JSON.stringify(r.results.codex)).toContain('lumek:end');
   });
   test('isConfigured detects Claude SKILL.md and Codex/Agy hooks.json', () => {
     const home = tmp();
-    const skillFile = path.join(home, '.claude', 'skills', 'awrit', 'SKILL.md');
+    const skillFile = path.join(home, '.claude', 'skills', 'lumek', 'SKILL.md');
     mkdirSync(path.dirname(skillFile), { recursive: true });
-    writeFileSync(skillFile, '<!-- awrit-managed: skill v1 -->\nskill\n');
+    writeFileSync(skillFile, '<!-- lumek-managed: skill v1 -->\nskill\n');
     expect(isConfigured('claude', home, {})).toBe(true);
 
     const codexHome = path.join(home, 'codex');
     mkdirSync(codexHome, { recursive: true });
     writeFileSync(
       path.join(codexHome, 'hooks.json'),
-      JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: '/bin/awrit context --harness codex --hook # awrit-managed:v1' }] }] } }),
+      JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: '/bin/lumek context --harness codex --hook # lumek-managed:v1' }] }] } }),
     );
     expect(isConfigured('codex', home, { CODEX_HOME: codexHome })).toBe(true);
 
     const agyHooks = path.join(home, '.gemini', 'config', 'hooks.json');
     mkdirSync(path.dirname(agyHooks), { recursive: true });
-    writeFileSync(agyHooks, JSON.stringify({ awrit: { SessionStart: [{ type: 'command', command: '/bin/awrit' }] } }));
+    writeFileSync(agyHooks, JSON.stringify({ lumek: { SessionStart: [{ type: 'command', command: '/bin/lumek' }] } }));
     expect(isConfigured('agy', home, {})).toBe(true);
     expect(isConfigured('opencode', home, {})).toBe(false);
   });
@@ -453,7 +453,7 @@ describe('setup preselection and choices', () => {
     // After configuring codex:
     const codex = path.join(home, '.codex', 'AGENTS.md');
     mkdirSync(path.dirname(codex), { recursive: true });
-    writeFileSync(codex, '<!-- awrit:begin -->\nblock\n<!-- awrit:end -->\n');
+    writeFileSync(codex, '<!-- lumek:begin -->\nblock\n<!-- lumek:end -->\n');
 
     const b = spy();
     await setupAll({ ...base, uninstall: true, selectMany: b.selectMany });
@@ -474,7 +474,7 @@ describe('setup preselection and choices', () => {
     const { home, base } = fixture();
     const codex = path.join(home, '.codex', 'AGENTS.md');
     mkdirSync(path.dirname(codex), { recursive: true });
-    writeFileSync(codex, '<!-- awrit:begin -->\nblock\n<!-- awrit:end -->\n');
+    writeFileSync(codex, '<!-- lumek:begin -->\nblock\n<!-- lumek:end -->\n');
 
     const r = await setupAll({ ...base, uninstall: true, selectMany: () => [] });
     expect(r.selected).toEqual([]);
@@ -491,7 +491,7 @@ describe('setup preselection and choices', () => {
     });
     expect(r.selected).toEqual([]);
     const text = formatSetupSummary(r);
-    expect(text).toContain('Nothing to remove. No agents have Awrit configured.');
+    expect(text).toContain('Nothing to remove. No agents have Lumek configured.');
   });
   test('fzf args: bindings and header keys', () => {
     const multiArgs = fzfArgs('Set up', false, true, false);
@@ -525,7 +525,7 @@ describe('setup summary', () => {
     expect(first).toContain('Codex: instructions installed');
     expect(first).toContain('Claude Code: agent instructions installed');
     expect(first).toContain('Browsing: When useful');
-    expect(first).toContain('Remove: awrit setup --uninstall');
+    expect(first).toContain('Remove: lumek setup --uninstall');
     expect(first).toContain('Next: Start a new agent session and ask "show me the app".');
     const second = plain(formatSetupSummary(await setupAll(o)));
     expect(second).toContain('Codex: instructions unchanged');
@@ -546,7 +546,7 @@ describe('setup summary', () => {
     expect(text).toContain('Codex: instructions removed');
     expect(text).toContain('Claude Code: plugin uninstalled');
     expect(text).toContain('Skipped (not found): OpenCode');
-    expect(text).not.toContain('Remove: awrit setup --uninstall');
+    expect(text).not.toContain('Remove: lumek setup --uninstall');
   });
   test('dry-run keeps exact commands and block', async () => {
     const { base } = fixture();
@@ -554,12 +554,12 @@ describe('setup summary', () => {
     const text = plain(formatSetupSummary(r));
     expect(text).toContain('Dry run. No changes made.');
     expect(text).toContain('claude plugin marketplace add /r');
-    expect(text).toContain('claude plugin install awrit-chat@awrit');
+    expect(text).toContain('claude plugin install lumek-chat@lumek');
     expect(text).toContain('instructions would install');
-    expect(text).toContain('Remove: awrit setup --uninstall');
+    expect(text).toContain('Remove: lumek setup --uninstall');
     expect(text).not.toContain('Next: Start a new agent session');
-    expect(text).toContain('<!-- awrit:begin');
-    expect(text).toContain('<!-- awrit:end -->');
+    expect(text).toContain('<!-- lumek:begin');
+    expect(text).toContain('<!-- lumek:end -->');
     expect(text).not.toContain(': instructions installed');
   });
 
@@ -580,7 +580,7 @@ describe('setup summary', () => {
     // Test 'asked'
     const homeAsked = tmp();
     const skillPathAsked = path.join(homeAsked, 'SKILL.md');
-    writeFileSync(skillPathAsked, '<!-- awrit-managed: skill v1 -->\nskill\n');
+    writeFileSync(skillPathAsked, '<!-- lumek-managed: skill v1 -->\nskill\n');
     const rAsked = await setupAll({
       ...base,
       home: homeAsked,

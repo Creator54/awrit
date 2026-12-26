@@ -88,8 +88,8 @@ export function setupFolderPicker(
  * dropped folder into the handle the API normally returns.
  */
 const PICKER_SCRIPT = `(() => {
-  if (window.__awritFolderPicker) return;
-  window.__awritFolderPicker = true;
+  if (window.__lumekFolderPicker) return;
+  window.__lumekFolderPicker = true;
   Object.defineProperty(window, 'showDirectoryPicker', {
     configurable: true,
     writable: true,
@@ -113,7 +113,7 @@ const PICKER_SCRIPT = `(() => {
         }, finish);
       }, true);
       document.documentElement.append(layer);
-      window.awrit.pickFolder().then(result => {
+      window.lumek.pickFolder().then(result => {
         if (!result.ok) finish(new DOMException('The user aborted a request.', 'AbortError'));
       }, finish);
     }),

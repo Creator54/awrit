@@ -70,9 +70,9 @@ export interface RemotePane extends SessionPane {
   resize(viewport: Viewport): void;
   /** One browser tool call; a missing implementation answers `error`. */
   callTool?(name: string, params: JsonValue): Promise<JsonValue>;
-  /** Current page state for `awrit status`. */
+  /** Current page state for `lumek status`. */
   status?(): Promise<PaneStatus>;
-  /** Tool metadata for `awrit tool list`. */
+  /** Tool metadata for `lumek tool list`. */
   listTools?(): JsonValue;
   /** Captures the visible page; a missing implementation answers `error`. */
   capture?(options: CaptureOptions): Promise<PaneCapture>;

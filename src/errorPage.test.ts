@@ -47,11 +47,11 @@ describe('built-in recovery pages', () => {
 
     for (const html of pages) {
       expect(html).toContain(`var url = ${JSON.stringify(failedUrl)}`);
-      expect(html).toContain('window.awrit.goBack()');
-      expect(html).not.toContain('awrit-external');
+      expect(html).toContain('window.lumek.goBack()');
+      expect(html).not.toContain('lumek-external');
       expect(html).toContain('location.href = url');
       expect(html).not.toContain('location.reload()');
-      expect(html).not.toContain('window.awrit.ipc');
+      expect(html).not.toContain('window.lumek.ipc');
       expect(html).not.toContain('awrit:open-external-current');
     }
   });
@@ -67,7 +67,7 @@ describe('built-in recovery pages', () => {
     for (const html of pages) {
       expect(html).toContain('<details><summary>Details</summary>');
       expect(html).toContain('retryButton.focus()');
-      expect(html).not.toContain('id="awrit-external"');
+      expect(html).not.toContain('id="lumek-external"');
       expect(html).not.toContain('animation:');
       expect(html).toContain('outline: 2px solid');
     }
@@ -79,7 +79,7 @@ describe('built-in recovery pages', () => {
       generateCrashPage({ reason: 'crashed', exitCode: 1, failedUrl: 'file:///tmp/missing.html' }),
     ];
     for (const html of pages) {
-      expect(html).toContain('if (window.awrit && window.awrit.retry) window.awrit.retry();');
+      expect(html).toContain('if (window.lumek && window.lumek.retry) window.lumek.retry();');
       expect(html).toContain('else location.href = url;');
     }
   });

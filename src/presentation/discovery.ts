@@ -11,8 +11,8 @@ import {
 import path from 'node:path';
 import type { BrowsingPreference } from './contextGuidance';
 
-const SKILL_MARKER = '<!-- awrit-managed: skill v1 -->';
-const HOOK_MARKER = '# awrit-managed:v1';
+const SKILL_MARKER = '<!-- lumek-managed: skill v1 -->';
+const HOOK_MARKER = '# lumek-managed:v1';
 
 export interface DiscoveryOptions {
   home: string;
@@ -136,7 +136,7 @@ export function setupClaudeDiscovery(opts: DiscoveryOptions): DiscoveryReceipt {
   if (!path.isAbsolute(opts.home)) throw new Error('home must be an absolute path');
 
   const claudeDir = path.join(opts.home, '.claude');
-  const skillDir = path.join(claudeDir, 'skills', 'awrit');
+  const skillDir = path.join(claudeDir, 'skills', 'lumek');
   const skillFile = path.join(skillDir, 'SKILL.md');
   const settingsFile = path.join(claudeDir, 'settings.json');
   const command = hookCommand(opts.launcher, opts.browsing);
@@ -255,7 +255,7 @@ function writeHookJson(
   return { kind: 'hook', path: file, action };
 }
 
-/** Installs/updates/removes Awrit's SessionStart entry in Codex's `hooks.json`. */
+/** Installs/updates/removes Lumek's SessionStart entry in Codex's `hooks.json`. */
 export function setupCodexSessionHook(opts: SessionHookOptions): DiscoveryChange {
   const dryRun = opts.dryRun ?? false;
   const uninstall = opts.uninstall ?? false;
@@ -268,7 +268,7 @@ export function setupCodexSessionHook(opts: SessionHookOptions): DiscoveryChange
   return writeHookJson(opts.file, exists, edit.settings, action, dryRun);
 }
 
-/** Installs/updates/removes Awrit's named `awrit` SessionStart entry in Antigravity's `hooks.json`. */
+/** Installs/updates/removes Lumek's named `lumek` SessionStart entry in Antigravity's `hooks.json`. */
 export function setupAgySessionHook(opts: SessionHookOptions): DiscoveryChange {
   const dryRun = opts.dryRun ?? false;
   const uninstall = opts.uninstall ?? false;
@@ -276,13 +276,13 @@ export function setupAgySessionHook(opts: SessionHookOptions): DiscoveryChange {
   existsPlain(path.dirname(opts.file), true);
   const { exists, data } = readJsonObject(opts.file);
   const command = hookCommand(opts.launcher, opts.browsing, { harness: 'agy' });
-  const existing = data.awrit;
+  const existing = data.lumek;
   if (existing !== undefined) {
     if (!isObject(existing) || !Array.isArray(existing.SessionStart))
-      throw new Error(`Refusing to replace unowned "awrit" hook in ${opts.file}`);
+      throw new Error(`Refusing to replace unowned "lumek" hook in ${opts.file}`);
     const handlers = existing.SessionStart as unknown[];
     if (handlers.some((h) => !isOwnedHook(h)))
-      throw new Error(`Refusing to replace unowned "awrit" hook in ${opts.file}`);
+      throw new Error(`Refusing to replace unowned "lumek" hook in ${opts.file}`);
   }
   const desired = { SessionStart: [{ type: 'command', command }] };
   const next: Json = { ...data };
@@ -291,11 +291,11 @@ export function setupAgySessionHook(opts: SessionHookOptions): DiscoveryChange {
     if (existing === undefined) {
       action = 'unchanged';
     } else {
-      delete next.awrit;
+      delete next.lumek;
       action = 'remove';
     }
   } else if (existing === undefined) {
-    next.awrit = desired;
+    next.lumek = desired;
     action = 'create';
   } else {
     const same =
@@ -306,7 +306,7 @@ export function setupAgySessionHook(opts: SessionHookOptions): DiscoveryChange {
     if (same) {
       action = 'unchanged';
     } else {
-      next.awrit = desired;
+      next.lumek = desired;
       action = 'update';
     }
   }

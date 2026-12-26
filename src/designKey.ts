@@ -203,8 +203,8 @@ function saveKey(name: string, value: unknown, file: string): void {
 export function normalizeHomepage(raw: string): string | undefined {
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
-  if (trimmed === 'awrit://start' || trimmed.startsWith('awrit://start/') || trimmed.startsWith('awrit://start?')) {
-    return 'awrit://start';
+  if (trimmed === 'lumek://start' || trimmed.startsWith('lumek://start/') || trimmed.startsWith('lumek://start?')) {
+    return 'lumek://start';
   }
   if (/^data:[^,]*,/i.test(trimmed) && !/[\r\n]/.test(trimmed)) return trimmed;
   if (!/\s/.test(trimmed)) {

@@ -12,17 +12,17 @@ export interface SessionWorkspace {
 let currentSession: SessionWorkspace | null = null;
 
 /**
- * Resolves the root directory for ephemeral Awrit runtime files.
+ * Resolves the root directory for ephemeral Lumek runtime files.
  * Prefers $XDG_RUNTIME_DIR (RAM tmpfs, mode 0700).
- * Falls back to /tmp/awrit-<uid> with strict mode 0700 and symlink checks.
+ * Falls back to /tmp/lumek-<uid> with strict mode 0700 and symlink checks.
  */
 export function getRuntimeRoot(): string {
-  if (process.env.AWRIT_RUNTIME_DIR) {
-    return process.env.AWRIT_RUNTIME_DIR;
+  if (process.env.LUMEK_RUNTIME_DIR) {
+    return process.env.LUMEK_RUNTIME_DIR;
   }
 
   if (process.env.XDG_RUNTIME_DIR) {
-    const runtimeDir = path.join(process.env.XDG_RUNTIME_DIR, 'awrit');
+    const runtimeDir = path.join(process.env.XDG_RUNTIME_DIR, 'lumek');
     fs.mkdirSync(runtimeDir, { recursive: true, mode: 0o700 });
     try {
       fs.chmodSync(runtimeDir, 0o700);
@@ -31,7 +31,7 @@ export function getRuntimeRoot(): string {
   }
 
   const uid = typeof process.getuid === 'function' ? process.getuid() : os.userInfo?.()?.uid ?? 'default';
-  const fallbackDir = path.join(os.tmpdir(), `awrit-${uid}`);
+  const fallbackDir = path.join(os.tmpdir(), `lumek-${uid}`);
 
   if (fs.existsSync(fallbackDir)) {
     try {

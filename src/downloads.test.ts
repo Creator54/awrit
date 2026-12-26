@@ -33,7 +33,7 @@ test('sanitizeDownloadUrl redacts data URLs and caps length', () => {
 });
 
 test('download store isolates entries, guards symlinks, preserves active on trim, and transitions resume', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-dl-test-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-dl-test-'));
   try {
     const file = path.join(dir, 'notes.pdf');
     fs.writeFileSync(file, 'ok');

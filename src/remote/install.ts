@@ -1,6 +1,6 @@
 /**
  * Read-only capability probe, install plan and the consent install for a
- * remote Awrit host.
+ * remote Lumek host.
  *
  * Every remote step is a fixed POSIX script sent through `sh -s` (or a fixed argv
  * command with validated arguments), so it works when the login shell is fish or
@@ -30,7 +30,7 @@ export type ProbeResult = {
     podman: boolean;
     adb: boolean;
   };
-  /** Absolute runtime directory on the host, e.g. /home/you/.local/share/awrit/runtime. */
+  /** Absolute runtime directory on the host, e.g. /home/you/.local/share/lumek/runtime. */
   runtimeDir: string;
   runtimes: string[];
 };
@@ -43,8 +43,8 @@ export type InstallPlan = {
   consentText?: string;
 };
 
-export const PROBE_MARKER = 'AWRIT-PROBE-1';
-const PROBE_END = 'AWRIT-PROBE-END';
+export const PROBE_MARKER = 'LUMEK-PROBE-1';
+const PROBE_END = 'LUMEK-PROBE-END';
 
 const RUNTIME_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const TOOL_KEYS = ['nix', 'node', 'ffmpeg', 'podman', 'adb'] as const;
@@ -66,8 +66,8 @@ const KNOWN_KEYS = new Set([
  * Lines are only printed after the values come from fixed commands or the
  * runtime directory listing, whose names are filtered before printing.
  */
-export const PROBE_SCRIPT = `# Awrit remote capability probe. Fixed POSIX sh, read-only.
-printf 'AWRIT-PROBE-1\\n'
+export const PROBE_SCRIPT = `# Lumek remote capability probe. Fixed POSIX sh, read-only.
+printf 'LUMEK-PROBE-1\\n'
 
 printf 'os=%s\\n' "$(uname -s 2>/dev/null || printf unknown)"
 printf 'arch=%s\\n' "$(uname -m 2>/dev/null || printf unknown)"
@@ -109,7 +109,7 @@ for tool in nix node ffmpeg podman adb; do
   printf '%s=%s\\n' "$tool" "$found"
 done
 
-runtime_dir="\${XDG_DATA_HOME:-$HOME/.local/share}/awrit/runtime"
+runtime_dir="\${XDG_DATA_HOME:-$HOME/.local/share}/lumek/runtime"
 # The path becomes argv on this host later, so print it only when it is absolute
 # and shell-inert; anything else is refused by the local side.
 case "$runtime_dir" in
@@ -127,7 +127,7 @@ if [ -n "$runtime_dir" ] && [ -d "$runtime_dir" ]; then
   done
 fi
 
-printf 'AWRIT-PROBE-END\\n'
+printf 'LUMEK-PROBE-END\\n'
 `;
 
 function normalizeArch(raw: string): ProbeArch {
@@ -181,7 +181,7 @@ export function parseProbe(stdout: string): ProbeResult {
   const lines = stdout.split('\n').map((line) => (line.endsWith('\r') ? line.slice(0, -1) : line));
   const start = lines.indexOf(PROBE_MARKER);
   if (start === -1) {
-    throw new Error('probe output is missing the AWRIT-PROBE-1 marker');
+    throw new Error('probe output is missing the LUMEK-PROBE-1 marker');
   }
 
   const values = new Map<string, string>();
@@ -194,7 +194,7 @@ export function parseProbe(stdout: string): ProbeResult {
 
     if (ended) {
       if (line !== '') {
-        throw new Error('probe output has data after AWRIT-PROBE-END');
+        throw new Error('probe output has data after LUMEK-PROBE-END');
       }
       continue;
     }
@@ -239,7 +239,7 @@ export function parseProbe(stdout: string): ProbeResult {
   }
 
   if (!ended) {
-    throw new Error('probe output is missing the AWRIT-PROBE-END marker');
+    throw new Error('probe output is missing the LUMEK-PROBE-END marker');
   }
 
   const required = (key: string): string => {
@@ -288,14 +288,14 @@ export function installPlan(probe: ProbeResult, local: { version: string }): Ins
 
   const blockers: string[] = [];
   if (probe.os !== 'Linux') {
-    blockers.push(`the Awrit remote runtime runs on Linux only; this host reports ${probe.os}`);
+    blockers.push(`the Lumek remote runtime runs on Linux only; this host reports ${probe.os}`);
   }
   if (probe.arch === 'unsupported') {
     blockers.push('this host has an unsupported CPU architecture (expected x86_64 or aarch64)');
   }
   if (!probe.userns) {
     blockers.push(
-      'user namespaces are unavailable, and the Chromium sandbox needs them; Awrit will not run without the sandbox',
+      'user namespaces are unavailable, and the Chromium sandbox needs them; Lumek will not run without the sandbox',
     );
   }
 
@@ -318,7 +318,7 @@ export function installPlan(probe: ProbeResult, local: { version: string }): Ins
     return {
       action: 'unsupported',
       reasons: [
-        'nix is not installed on this host; Awrit builds its runtime from source on this host, and that needs nix',
+        'nix is not installed on this host; Lumek builds its runtime from source on this host, and that needs nix',
         ...notes,
       ],
     };
@@ -329,9 +329,9 @@ export function installPlan(probe: ProbeResult, local: { version: string }): Ins
     action: 'install',
     reasons: notes,
     consentText: [
-      `Install the Awrit remote runtime ${local.version} for your user only.`,
+      `Install the Lumek remote runtime ${local.version} for your user only.`,
       `Destination: ${probe.runtimeDir}/${local.version} on this host, a symlink into the Nix store.`,
-      `Route: nix builds the runtime on this host from this Awrit's source, sent over SSH. Nix fetches its own dependencies, so the build can take several minutes.`,
+      `Route: nix builds the runtime on this host from this Lumek's source, sent over SSH. Nix fetches its own dependencies, so the build can take several minutes.`,
       `Disk: about ${sizeGiB} GiB after the build. Runtime versions are shared by the Nix store, and versions already installed are never touched.`,
       'No sudo, no system service, no changes outside those directories.',
     ].join('\n'),
@@ -352,7 +352,7 @@ export interface InstallDeps {
   runScript: (script: string, args?: string[]) => Promise<HostScriptResult>;
   /** Runs a fixed command on the host and pipes `input` to its stdin. */
   runInput: (argv: string[], input: Readable) => Promise<number>;
-  /** `git archive HEAD` of the local Awrit source. */
+  /** `git archive HEAD` of the local Lumek source. */
   archive: () => Readable;
   /** Locally verified package bytes; these exact bytes are checked before extraction. */
   packagedSource?: Buffer;
@@ -360,21 +360,21 @@ export interface InstallDeps {
   say: (line: string) => void;
 }
 
-export const SOURCE_MARKER = 'AWRIT-SRC-1';
-const SOURCE_END = 'AWRIT-SRC-END';
+export const SOURCE_MARKER = 'LUMEK-SRC-1';
+const SOURCE_END = 'LUMEK-SRC-END';
 
 /**
  * Fixed POSIX sh that makes one empty staging directory and prints its path.
  * Kept separate from the build because the source archive needs this command's
  * stdin, and `sh -s` already reads the script from stdin.
  */
-export const SOURCE_DIR_SCRIPT = `# Awrit remote source staging. Fixed POSIX sh.
+export const SOURCE_DIR_SCRIPT = `# Lumek remote source staging. Fixed POSIX sh.
 set -eu
-cache="\${XDG_CACHE_HOME:-$HOME/.cache}/awrit"
+cache="\${XDG_CACHE_HOME:-$HOME/.cache}/lumek"
 mkdir -p "$cache"
 src=$(mktemp -d "$cache/src.XXXXXX")
 (umask 077; : > "$src/source.tar")
-printf 'AWRIT-SRC-1\\nsrc=%s\\nAWRIT-SRC-END\\n' "$src"
+printf 'LUMEK-SRC-1\\nsrc=%s\\nLUMEK-SRC-END\\n' "$src"
 `;
 
 /**
@@ -383,24 +383,24 @@ printf 'AWRIT-SRC-1\\nsrc=%s\\nAWRIT-SRC-END\\n' "$src"
  * they are passed, and neither is interpolated into this script.
  * The partial link proves the build before the final link keeps it as a GC root.
  */
-export const BUILD_SCRIPT = `# Awrit runtime build on the host. Fixed POSIX sh.
+export const BUILD_SCRIPT = `# Lumek runtime build on the host. Fixed POSIX sh.
 set -eu
 version=$1
 src=$2
 cleanup=\${3:-$src}
-runtime="\${XDG_DATA_HOME:-$HOME/.local/share}/awrit/runtime"
+runtime="\${XDG_DATA_HOME:-$HOME/.local/share}/lumek/runtime"
 mkdir -p "$runtime"
 trap 'rm -rf "$cleanup"; rm -f "$runtime/$version.partial"' EXIT
 
-printf 'Building the Awrit %s runtime on this host with nix.\n' "$version" >&2
+printf 'Building the Lumek %s runtime on this host with nix.\n' "$version" >&2
 nix build --out-link "$runtime/$version.partial" "path:$src"
 
 printf 'Checking the built launcher.\n' >&2
-"$runtime/$version.partial/bin/awrit" --version >&2
+"$runtime/$version.partial/bin/lumek" --version >&2
 
 nix build --out-link "$runtime/$version" "path:$src"
 rm -f "$runtime/$version.partial"
-printf 'Installed Awrit %s at %s/%s.\n' "$version" "$runtime" "$version" >&2
+printf 'Installed Lumek %s at %s/%s.\n' "$version" "$runtime" "$version" >&2
 `;
 
 export const VERIFY_SOURCE_SCRIPT = `# Verify before extraction or execution.
@@ -447,7 +447,7 @@ export async function installRuntime(deps: InstallDeps): Promise<string | undefi
 
   const staged = await deps.runScript(SOURCE_DIR_SCRIPT);
   if (staged.code !== 0) {
-    throw new Error(`could not stage the Awrit source on the host (exit ${staged.code})`);
+    throw new Error(`could not stage the Lumek source on the host (exit ${staged.code})`);
   }
   const src = parseSourceDir(staged.stdout);
 
@@ -459,16 +459,16 @@ export async function installRuntime(deps: InstallDeps): Promise<string | undefi
         ['tee', `${src}/source.tar`],
         Readable.from([deps.packagedSource]),
       );
-      if (sent !== 0) throw new Error(`sending the Awrit source to the host failed (exit ${sent})`);
+      if (sent !== 0) throw new Error(`sending the Lumek source to the host failed (exit ${sent})`);
       const verified = await deps.runScript(VERIFY_SOURCE_SCRIPT, [
         src,
         createHash('sha256').update(deps.packagedSource).digest('hex'),
       ]);
-      if (verified.code !== 0) throw new Error('Verifying the Awrit source on the host failed');
+      if (verified.code !== 0) throw new Error('Verifying the Lumek source on the host failed');
       buildSource = `${src}/tree`;
     } else {
       const sent = await deps.runInput(['tar', '-x', '-C', src], deps.archive());
-      if (sent !== 0) throw new Error(`sending the Awrit source to the host failed (exit ${sent})`);
+      if (sent !== 0) throw new Error(`sending the Lumek source to the host failed (exit ${sent})`);
     }
     built = await deps.runScript(
       BUILD_SCRIPT,
@@ -479,8 +479,8 @@ export async function installRuntime(deps: InstallDeps): Promise<string | undefi
     throw error;
   }
   if (built.code !== 0) {
-    throw new Error(`building the Awrit runtime on the host failed (exit ${built.code})`);
+    throw new Error(`building the Lumek runtime on the host failed (exit ${built.code})`);
   }
 
-  return `${runtimeDir}/${deps.version}/bin/awrit`;
+  return `${runtimeDir}/${deps.version}/bin/lumek`;
 }

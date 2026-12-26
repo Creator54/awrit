@@ -39,9 +39,9 @@ export const possibleOptions = {
     string: true,
     arg: 'ID',
   },
-  'remote-awrit': {
+  'remote-bin': {
     short: undefined,
-    description: 'Existing remote Awrit executable',
+    description: 'Existing remote Lumek executable',
     string: true,
     arg: 'PATH',
   },
@@ -174,7 +174,7 @@ function isLocalPath(value: string, cwd: string): boolean {
   }
 }
 
-const supportedSchemes = ['http://', 'https://', 'file://', 'data:', 'awrit://'];
+const supportedSchemes = ['http://', 'https://', 'file://', 'data:', 'lumek://'];
 
 export type ParsedOptions = {
   [K in Option]?: (typeof possibleOptions)[K] extends { string: true } ? string : boolean;
@@ -194,10 +194,10 @@ export function launchArgumentError(argv: string[]): string | undefined {
   if (parsed.deviceCommand !== undefined) return undefined;
   const urlOption = argv.some((arg) => arg === '--url' || arg.startsWith('--url='));
   const extra = parsed.nonFlagArgs?.[urlOption ? 0 : 1];
-  if (extra !== undefined) return `Unexpected argument: ${extra}. Use: awrit [options] [url]`;
+  if (extra !== undefined) return `Unexpected argument: ${extra}. Use: lumek [options] [url]`;
   // Electron does not render folder listings, so a folder would only show a "File not found" page.
   if (parsed.url?.startsWith('file:') && isDirectory(fileURLToPath(parsed.url)))
-    return `${parsed.url} is a folder. Open a file inside it, for example: awrit ${path.join(fileURLToPath(parsed.url), 'index.html')}`;
+    return `${parsed.url} is a folder. Open a file inside it, for example: lumek ${path.join(fileURLToPath(parsed.url), 'index.html')}`;
   return undefined;
 }
 

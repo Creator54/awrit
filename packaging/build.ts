@@ -30,20 +30,20 @@ const nodeParts = nodeIdentity.version.replace(/^v/, '').split('.').map(Number);
 if (nodeParts[0] < 22 || (nodeParts[0] === 22 && nodeParts[1] < 12)) throw new Error('Private Node must be >=22.12.0');
 if (nodeIdentity.platform !== process.platform || nodeIdentity.arch !== process.arch) throw new Error('Node target does not match build host');
 if (electronVersion !== `v${expectedElectron}`) throw new Error(`Electron version mismatch: ${electronVersion}, expected ${expectedElectron}`);
-const app = join(output, 'lib/awrit');
+const app = join(output, 'lib/lumek');
 mkdirSync(join(output, 'bin'), { recursive: true });
 mkdirSync(join(app, 'runtime'), { recursive: true });
 copyNodeRuntime(node, join(app, 'runtime/node'));
 cpSync(electron, join(app, 'runtime/electron'), { recursive: true, verbatimSymlinks: true });
-cpSync(join(root, 'packaging/awrit'), join(output, 'bin/awrit'));
-chmodSync(join(output, 'bin/awrit'), 0o755);
+cpSync(join(root, 'packaging/lumek'), join(output, 'bin/lumek'));
+chmodSync(join(output, 'bin/lumek'), 0o755);
 for (const name of ['config.js', 'package.json', 'skills', 'kittens', 'plugins', '.claude-plugin', 'containers']) {
   cpSync(join(root, name), join(app, name), { recursive: true });
 }
 // Keep packages external so their own relative asset and native-loader paths survive.
 const copied = new Set<string>();
 mkdirSync(join(output, 'LICENSES'), { recursive: true });
-cpSync(join(root, 'LICENSE.txt'), join(output, 'LICENSES/awrit.txt'));
+cpSync(join(root, 'LICENSE.txt'), join(output, 'LICENSES/lumek.txt'));
 function copyDependency(name: string, from: string) {
   if (name.startsWith('@types/')) return; // Published type dependencies have no runtime entry.
   const require = createRequire(join(from, 'package.json'));
@@ -87,7 +87,7 @@ async function build(entrypoints: string[], outdir: string, naming?: string) {
     // Name runtime packages explicitly: Bun 1.4 ignores packages:'external' and inlines them.
     outdir, naming, target: 'node', format: 'cjs', external: runtimePackages,
     // Bun inserts a non-identifier define value as a string literal, so point at a launcher-set variable.
-    define: { __dirname: 'process.env.AWRIT_SRC_DIR' },
+    define: { __dirname: 'process.env.LUMEK_SRC_DIR' },
   });
   if (!result.success) throw new AggregateError(result.logs, 'Standalone bundle failed');
   // An inlined package carries absolute build paths; a broken define leaves a quoted expression.

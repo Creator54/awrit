@@ -3,7 +3,7 @@ import { appendFileSync } from 'node:fs';
 type Stage = 'toBitmap' | 'write' | 'emit' | 'total' | 'ack' | 'dirtyArea' | 'overlay' | 'frameGap';
 type PaintPath = 'animated' | 'fallback';
 
-const file = process.env.AWRIT_TRACE_FRAMES;
+const file = process.env.LUMEK_TRACE_FRAMES;
 const sinkEncode: Record<'content' | 'toolbar', number[]> = { content: [], toolbar: [] };
 const samples: Record<Stage, number[]> = {
   toBitmap: [],
@@ -84,7 +84,7 @@ function flush(now: number) {
   for (const reason of Object.keys(skippedByReason) as SkipReason[]) skippedByReason[reason] = 0;
 }
 
-/** Frame timing, written once a second to $AWRIT_TRACE_FRAMES. Off (one check) when unset. */
+/** Frame timing, written once a second to $LUMEK_TRACE_FRAMES. Off (one check) when unset. */
 export const frameTrace = {
   enabled: Boolean(file),
   now: () => performance.now(),

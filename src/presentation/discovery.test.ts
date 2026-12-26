@@ -4,17 +4,17 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setupAgySessionHook, setupClaudeDiscovery, setupCodexSessionHook } from './discovery';
 
-const realSkill = path.resolve(import.meta.dir, '../../skills/awrit/SKILL.md');
+const realSkill = path.resolve(import.meta.dir, '../../skills/lumek/SKILL.md');
 let home: string;
-const launcher = "/opt/aw rit/it's/awrit";
+const launcher = "/opt/aw rit/it's/lumek";
 const settingsPath = () => path.join(home, '.claude', 'settings.json');
-const skillPath = () => path.join(home, '.claude', 'skills', 'awrit', 'SKILL.md');
+const skillPath = () => path.join(home, '.claude', 'skills', 'lumek', 'SKILL.md');
 const run = (extra = {}) =>
   setupClaudeDiscovery({ home, launcher, skillPath: realSkill, ...extra });
 const readSettings = () => JSON.parse(readFileSync(settingsPath(), 'utf8'));
 
 beforeEach(() => {
-  home = mkdtempSync(path.join(tmpdir(), 'awrit-disc-'));
+  home = mkdtempSync(path.join(tmpdir(), 'lumek-disc-'));
 });
 afterEach(() => rmSync(home, { recursive: true, force: true }));
 
@@ -45,7 +45,7 @@ describe('setupClaudeDiscovery', () => {
     expect(s.hooks.SessionStart).toHaveLength(2);
     expect(s.hooks.SessionStart[0]).toEqual(existing.hooks.SessionStart[0]);
     expect(s.hooks.SessionStart[1].hooks[0].command).toContain(
-      `'/opt/aw rit/it'\\''s/awrit' context`,
+      `'/opt/aw rit/it'\\''s/lumek' context`,
     );
     expect(run().changes.map((c) => c.action)).toEqual(['unchanged', 'unchanged']);
     expect(readFileSync(settingsPath(), 'utf8')).toBe(first);
@@ -81,7 +81,7 @@ describe('setupClaudeDiscovery', () => {
     rmSync(skillPath());
     writeFileSync(settingsPath(), '{bad');
     expect(() => run()).toThrow(/invalid JSON/);
-    expect(() => setupClaudeDiscovery({ home, launcher: 'awrit', skillPath: realSkill })).toThrow(
+    expect(() => setupClaudeDiscovery({ home, launcher: 'lumek', skillPath: realSkill })).toThrow(
       /absolute/,
     );
   });
@@ -107,7 +107,7 @@ describe('Codex and Antigravity SessionStart hooks', () => {
         },
       }),
     );
-    expect(setupCodexSessionHook({ file, launcher: '/bin/awrit', browsing: 'useful' }).action).toBe(
+    expect(setupCodexSessionHook({ file, launcher: '/bin/lumek', browsing: 'useful' }).action).toBe(
       'create',
     );
     const installed = JSON.parse(readFileSync(file, 'utf8'));
@@ -115,10 +115,10 @@ describe('Codex and Antigravity SessionStart hooks', () => {
     expect(installed.hooks.SessionStart[1].hooks[0].command).toContain(
       'context --harness codex --hook --browsing useful',
     );
-    expect(setupCodexSessionHook({ file, launcher: '/bin/awrit', browsing: 'useful' }).action).toBe(
+    expect(setupCodexSessionHook({ file, launcher: '/bin/lumek', browsing: 'useful' }).action).toBe(
       'unchanged',
     );
-    expect(setupCodexSessionHook({ file, launcher: '/bin/awrit', uninstall: true }).action).toBe(
+    expect(setupCodexSessionHook({ file, launcher: '/bin/lumek', uninstall: true }).action).toBe(
       'remove',
     );
     const after = JSON.parse(readFileSync(file, 'utf8'));
@@ -130,23 +130,23 @@ describe('Codex and Antigravity SessionStart hooks', () => {
     const file = path.join(home, '.gemini', 'config', 'hooks.json');
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify({ other: { PreToolUse: [] } }));
-    expect(setupAgySessionHook({ file, launcher: '/bin/awrit', browsing: 'always' }).action).toBe(
+    expect(setupAgySessionHook({ file, launcher: '/bin/lumek', browsing: 'always' }).action).toBe(
       'create',
     );
     const installed = JSON.parse(readFileSync(file, 'utf8'));
     expect(installed.other).toEqual({ PreToolUse: [] });
-    expect(installed.awrit.SessionStart[0].command).toContain(
+    expect(installed.lumek.SessionStart[0].command).toContain(
       'context --harness agy --hook --browsing always',
     );
-    expect(setupAgySessionHook({ file, launcher: '/bin/awrit', browsing: 'always' }).action).toBe(
+    expect(setupAgySessionHook({ file, launcher: '/bin/lumek', browsing: 'always' }).action).toBe(
       'unchanged',
     );
-    expect(setupAgySessionHook({ file, launcher: '/bin/awrit', uninstall: true }).action).toBe(
+    expect(setupAgySessionHook({ file, launcher: '/bin/lumek', uninstall: true }).action).toBe(
       'remove',
     );
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ other: { PreToolUse: [] } });
 
-    writeFileSync(file, JSON.stringify({ awrit: { SessionStart: [{ type: 'command', command: 'custom' }] } }));
-    expect(() => setupAgySessionHook({ file, launcher: '/bin/awrit' })).toThrow('unowned');
+    writeFileSync(file, JSON.stringify({ lumek: { SessionStart: [{ type: 'command', command: 'custom' }] } }));
+    expect(() => setupAgySessionHook({ file, launcher: '/bin/lumek' })).toThrow('unowned');
   });
 });

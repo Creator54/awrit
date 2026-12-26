@@ -58,7 +58,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Kitty presentation Phase 0 smoke test")
     parser.add_argument(
         "--scratchpad",
-        default=os.environ.get("AWRIT_TEST_SCRATCHPAD", tempfile.gettempdir()),
+        default=os.environ.get("LUMEK_TEST_SCRATCHPAD", tempfile.gettempdir()),
         help="Base scratchpad directory for test artifacts",
     )
     return parser.parse_args()

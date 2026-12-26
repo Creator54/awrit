@@ -8,14 +8,14 @@ import * as manager from './androidManager';
 
 describe('runAndroidCli', () => {
   let dir = '';
-  const prev = process.env.AWRIT_ANDROID_REGISTRY_PATH;
+  const prev = process.env.LUMEK_ANDROID_REGISTRY_PATH;
   beforeAll(() => {
-    dir = mkdtempSync(path.join(tmpdir(), 'awrit-cli-'));
-    process.env.AWRIT_ANDROID_REGISTRY_PATH = path.join(dir, 'devices.json');
+    dir = mkdtempSync(path.join(tmpdir(), 'lumek-cli-'));
+    process.env.LUMEK_ANDROID_REGISTRY_PATH = path.join(dir, 'devices.json');
   });
   afterAll(() => {
-    if (prev) process.env.AWRIT_ANDROID_REGISTRY_PATH = prev;
-    else delete process.env.AWRIT_ANDROID_REGISTRY_PATH;
+    if (prev) process.env.LUMEK_ANDROID_REGISTRY_PATH = prev;
+    else delete process.env.LUMEK_ANDROID_REGISTRY_PATH;
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -39,7 +39,7 @@ describe('runAndroidCli', () => {
       for (const cmd of ['create', 'start', 'stop', 'delete']) {
         expect(await runAndroidCli(parseArgs(['device', cmd]))).toBe(2);
       }
-      expect(error.mock.calls[0]?.[0]).toBe('Name the device. Use: awrit device create NAME');
+      expect(error.mock.calls[0]?.[0]).toBe('Name the device. Use: lumek device create NAME');
       expect(action).not.toHaveBeenCalled();
     } finally {
       action.mockRestore();
@@ -129,7 +129,7 @@ describe('runAndroidCli', () => {
     const client = await import('../remote/client');
     const runtime = await import('../remote/resolveRuntime');
     const show = spyOn(client, 'runRemoteShow').mockResolvedValue(0);
-    const resolve = spyOn(runtime, 'resolveRemoteRuntime').mockResolvedValue('/remote/awrit');
+    const resolve = spyOn(runtime, 'resolveRemoteRuntime').mockResolvedValue('/remote/lumek');
     const action = spyOn(manager, 'executeDeviceAction');
     try {
       const parsed = parseArgs([
@@ -138,18 +138,18 @@ describe('runAndroidCli', () => {
         'phone',
         '--host',
         'phoenix',
-        '--remote-awrit',
-        '/remote/awrit',
+        '--remote-bin',
+        '/remote/lumek',
         '--session',
         'saved',
       ]);
       expect(await runAndroidCli(parsed)).toBe(0);
-      expect(resolve).toHaveBeenCalledWith('phoenix', '/remote/awrit');
+      expect(resolve).toHaveBeenCalledWith('phoenix', '/remote/lumek');
       expect(show).toHaveBeenCalledWith({
         alias: 'phoenix',
         url: 'android://phone',
         android: 'phone',
-        runtimePath: '/remote/awrit',
+        runtimePath: '/remote/lumek',
         session: 'saved',
       });
       expect(action).not.toHaveBeenCalled();
@@ -272,11 +272,11 @@ describe('runAndroidCli', () => {
     try {
       expect(await runAndroidCli(parseArgs(['device', 'show', '--json']))).toBe(1);
       expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toEqual({
-        error: 'Usage: awrit device show NAME',
+        error: 'Usage: lumek device show NAME',
       });
       expect(await runAndroidCli(parseArgs(['device', 'show', 'nope', '--json']))).toBe(1);
       expect(JSON.parse(String(log.mock.calls.at(-1)?.[0]))).toEqual({
-        error: "No device named 'nope'. Run: awrit device list",
+        error: "No device named 'nope'. Run: lumek device list",
       });
     } finally {
       log.mockRestore();

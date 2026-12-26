@@ -303,14 +303,14 @@ test('show --host parses a remote view and leaves local show unchanged', () => {
       'https://example.com',
       '--host',
       'phoenix',
-      '--remote-awrit',
-      '/opt/awrit/awrit',
+      '--remote-bin',
+      '/opt/lumek/lumek',
     ]),
   ).toMatchObject({
     command: 'show',
     target: 'https://example.com',
     host: 'phoenix',
-    remoteAwrit: '/opt/awrit/awrit',
+    remoteAwrit: '/opt/lumek/lumek',
   });
   expect(parsePresentationArgs(['show', 'https://example.com'])).toEqual({
     command: 'show',
@@ -327,7 +327,7 @@ test('show --host parses a remote view and leaves local show unchanged', () => {
     purge: false,
     yes: false,
   });
-  // --host alone probes and installs with consent; --remote-awrit only overrides the path.
+  // --host alone probes and installs with consent; --remote-bin only overrides the path.
   expect(parsePresentationArgs(['show', 'https://example.com', '--host', 'phoenix'])).toMatchObject(
     {
       command: 'show',
@@ -337,8 +337,8 @@ test('show --host parses a remote view and leaves local show unchanged', () => {
   );
   for (const argv of [
     ['show', 'https://example.com', '--host'],
-    ['show', 'https://example.com', '--remote-awrit', '/opt/awrit'],
-    ['show', 'x', '--mode=inline', '--host', 'phoenix', '--remote-awrit', '/opt/awrit'],
+    ['show', 'https://example.com', '--remote-bin', '/opt/lumek'],
+    ['show', 'x', '--mode=inline', '--host', 'phoenix', '--remote-bin', '/opt/lumek'],
     ['show', 'https://example.com', '--host', 'phoenix', '--json'],
     ['show', 'https://example.com', '--host', 'phoenix', '--mode', 'split'],
     ['show', 'https://example.com', '--host', 'phoenix', '--adb', 'phone'],

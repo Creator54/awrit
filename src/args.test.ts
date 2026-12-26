@@ -85,8 +85,8 @@ describe('parseArgs', () => {
   });
 
   test('preserves supported schemes for url', () => {
-    const opts = parseArgs(['awrit://adb']);
-    expect(opts.url).toBe('awrit://adb');
+    const opts = parseArgs(['lumek://adb']);
+    expect(opts.url).toBe('lumek://adb');
   });
 
   test('opens loopback addresses over HTTP', () => {
@@ -142,10 +142,10 @@ describe('launchArgumentError', () => {
     expect(launchArgumentError(['-s'])).toBe('Unknown option: -s');
     expect(launchArgumentError(['android', 'list'])).toBe('Unknown command: android');
     expect(launchArgumentError(['web', 'open'])).toBe(
-      'Unexpected argument: open. Use: awrit [options] [url]',
+      'Unexpected argument: open. Use: lumek [options] [url]',
     );
     expect(launchArgumentError(['--url', 'example.com', 'extra'])).toBe(
-      'Unexpected argument: extra. Use: awrit [options] [url]',
+      'Unexpected argument: extra. Use: lumek [options] [url]',
     );
     expect(launchArgumentError(['device', 'view', 'phone'])).toBeUndefined();
     expect(launchArgumentError(['--url', 'example.com'])).toBeUndefined();

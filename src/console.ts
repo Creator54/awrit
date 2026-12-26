@@ -5,7 +5,7 @@ const LOG_FILE = getLogPath();
 
 const MAX_LOG_BYTES = 10 * 1024 * 1024;
 
-/** Truncate in place so other Awrit processes cannot keep writing a rotated inode. */
+/** Truncate in place so other Lumek processes cannot keep writing a rotated inode. */
 export function appendLogLine(file: string, line: string, maxBytes = MAX_LOG_BYTES): void {
   const data = Buffer.from(line);
   const bounded = data.length > maxBytes ? data.subarray(0, maxBytes) : data;

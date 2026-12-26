@@ -1118,7 +1118,7 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
                   rows={2}
                   spellcheck={false}
                   aria-label="Ask the agent about this page"
-                  class="awrit-feedback-input w-72 max-w-full shrink-0 box-border px-3 py-2 text-xs bg-[var(--ui-bg)] border border-[var(--ui-line-strong)] rounded-lg text-[var(--ui-text)] focus:outline-none focus:border-[var(--ui-accent)] resize-none [@media(max-height:200px)]:h-9 [@media(max-height:200px)]:px-2 [@media(max-height:200px)]:py-1"
+                  class="lumek-feedback-input w-72 max-w-full shrink-0 box-border px-3 py-2 text-xs bg-[var(--ui-bg)] border border-[var(--ui-line-strong)] rounded-lg text-[var(--ui-text)] focus:outline-none focus:border-[var(--ui-accent)] resize-none [@media(max-height:200px)]:h-9 [@media(max-height:200px)]:px-2 [@media(max-height:200px)]:py-1"
                   placeholder="Ask about this page… (Esc closes)"
                   onKeyDown={(e) => {
                     if (e.isComposing || e.keyCode === 229) return;
@@ -1231,7 +1231,7 @@ export function DesignModeOverlay(props: DesignModeOverlayProps) {
                     <textarea
                       ref={(el) => queueMicrotask(() => el.focus())}
                       aria-label="Feedback"
-                      class="awrit-feedback-input w-full flex-1 min-h-9 box-border px-2 py-1.5 text-xs bg-[var(--ui-bg)] border border-[var(--ui-line-strong)] rounded-lg text-[var(--ui-text)] focus:outline-none focus:border-[var(--ui-accent)] resize-none"
+                      class="lumek-feedback-input w-full flex-1 min-h-9 box-border px-2 py-1.5 text-xs bg-[var(--ui-bg)] border border-[var(--ui-line-strong)] rounded-lg text-[var(--ui-text)] focus:outline-none focus:border-[var(--ui-accent)] resize-none"
                       placeholder="What should change?"
                       value={activeComment()}
                       onInput={(e) => {

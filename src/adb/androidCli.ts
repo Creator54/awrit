@@ -34,7 +34,7 @@ export const DEVICE_COMMAND_OPTIONS: Record<(typeof ANDROID_COMMANDS)[number], O
   start: ['force'],
   stop: [],
   delete: ['force', 'yes'],
-  view: ['host', 'remote-awrit', 'session', 'max-size', 'bitrate', 'debug-port'],
+  view: ['host', 'remote-bin', 'session', 'max-size', 'bitrate', 'debug-port'],
   screenshot: ['out'],
   install: [],
   reverse: [],
@@ -52,7 +52,7 @@ function isJsonObjectMessage(message: string): boolean {
 }
 
 /**
- * Runs an `awrit device <verb>` command without Electron. Returns the process exit code, or
+ * Runs an `lumek device <verb>` command without Electron. Returns the process exit code, or
  * null for `view`, which needs the Electron viewer and is handled by the caller.
  */
 export async function runAndroidCli(options: ParsedOptions): Promise<number | null> {
@@ -70,11 +70,11 @@ export async function runAndroidCli(options: ParsedOptions): Promise<number | nu
   if (options.host !== undefined) {
     const subcommand = typeof options.deviceCommand === 'string' ? options.deviceCommand.trim() : 'list';
     if (subcommand === 'view' && options.nonFlagArgs?.[0]) {
-      const remoteViewOptions = ['host', 'remote-awrit', 'session', 'help', 'json'];
+      const remoteViewOptions = ['host', 'remote-bin', 'session', 'help', 'json'];
       const unsupported = supplied.find((key) => !remoteViewOptions.includes(key));
       if (unsupported) {
         return usageError(
-          `--${unsupported} is not valid for remote awrit device view. Use: awrit device view --help`,
+          `--${unsupported} is not valid for remote lumek device view. Use: lumek device view --help`,
         );
       }
       if (options.json || options.nonFlagArgs.length !== 1)
@@ -86,7 +86,7 @@ export async function runAndroidCli(options: ParsedOptions): Promise<number | nu
         throw new Error('Invalid Android device selector');
       const { runRemoteShow } = await import('../remote/client');
       const { resolveRemoteRuntime } = await import('../remote/resolveRuntime');
-      const runtimePath = await resolveRemoteRuntime(options.host, options['remote-awrit']);
+      const runtimePath = await resolveRemoteRuntime(options.host, options['remote-bin']);
       if (runtimePath === undefined) return 1;
       return runRemoteShow({
         alias: options.host,
@@ -131,17 +131,17 @@ export async function runAndroidCli(options: ParsedOptions): Promise<number | nu
   );
   if (unsupported) {
     return usageError(
-      `--${unsupported} is not valid for awrit device ${targetCmd}. Use: awrit device ${targetCmd} --help`,
+      `--${unsupported} is not valid for lumek device ${targetCmd}. Use: lumek device ${targetCmd} --help`,
     );
   }
   if (nonFlags.length > maxPositionals) {
     return usageError(
-      `Unexpected argument: ${nonFlags[maxPositionals]}. Use: awrit device ${targetCmd} --help`,
+      `Unexpected argument: ${nonFlags[maxPositionals]}. Use: lumek device ${targetCmd} --help`,
     );
   }
   const deviceName = nonFlags[0];
   if (!deviceName && ['create', 'start', 'stop', 'delete'].includes(targetCmd)) {
-    return usageError(`Name the device. Use: awrit device ${targetCmd} NAME`);
+    return usageError(`Name the device. Use: lumek device ${targetCmd} NAME`);
   }
 
   const extraArgs: Record<string, any> = {};

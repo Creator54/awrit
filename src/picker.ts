@@ -143,7 +143,7 @@ async function androidArgs(): Promise<string[] | null> {
 }
 
 export async function pickArgs(): Promise<string[] | null> {
-  const action = select('Awrit', [
+  const action = select('Lumek', [
     'Browser: open URL',
     'Android',
     'Phone: view connected device',

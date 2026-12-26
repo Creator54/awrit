@@ -42,7 +42,7 @@ function exact(value: Record<string, unknown>, keys: string[]): void {
 // The client runs a newer build than this owner.
 export class StaleOwnerError extends Error {
   constructor() {
-    super('Incompatible Awrit owner; close old viewers and retry');
+    super('Incompatible Lumek owner; close old viewers and retry');
   }
 }
 
@@ -90,7 +90,7 @@ export function decodeAttach(value: unknown, build: string, debugPort = 'disable
       throw new Error('Invalid terminal window identity');
   }
   if (request.type !== 'attach' || request.version !== 1)
-    throw new Error('Incompatible Awrit owner; close old viewers and retry');
+    throw new Error('Incompatible Lumek owner; close old viewers and retry');
   if (typeof request.url !== 'string' || request.url.length > 32768)
     throw new Error('Invalid attach URL');
   decodePaneSettings(request.settings);

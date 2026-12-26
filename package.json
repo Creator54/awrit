@@ -1,11 +1,11 @@
 {
-  "name": "awrit",
+  "name": "lumek",
   "version": "2.6.0",
   "description": "A full graphical web browser for Kitty terminal with mouse and keyboard support",
   "main": "index.js",
   "author": "Chase Colman",
   "license": "BSD-3-Clause",
-  "homepage": "https://github.com/chase/awrit",
+  "homepage": "https://github.com/Creator54/awrit",
   "engines": {
     "node": ">=22.12.0"
   },
@@ -17,7 +17,7 @@
     "lint": "biome lint ./src",
     "lint-fix": "biome lint --write ./src",
     "lint-fix-unsafe": "biome lint --write --unsafe ./src",
-    "start": "echo 'You should run using `./awrit` or use the installer to install awrit' && exit 1",
+    "start": "echo 'You should run using `./lumek` or use the installer to install lumek' && exit 1",
     "input-test": "bun run ./src/tty/inputTest.ts",
     "gfx-test": "bun run ./src/tty/graphicsTest.ts",
     "bump-crossterm": "git subtree pull --prefix=awrit-native-rs/crates/crossterm --squash https://github.com/crossterm-rs/crossterm master",

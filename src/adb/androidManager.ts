@@ -53,7 +53,7 @@ export { getAdbSerialForDevice, getRegistryPath, loadRegistry };
 export const DEFAULT_IMAGE =
   'docker.io/budtmo/docker-android@sha256:ad9a868bcdd8e004f2212b777efc3ae9e0a8d87e0636d10f8e05e70df85762bc';
 
-export const LOCAL_AOSP_IMAGE = 'localhost/awrit-android-aosp:latest';
+export const LOCAL_AOSP_IMAGE = 'localhost/lumek-android-aosp:latest';
 
 function isDockerAndroidImage(image: string): boolean {
   return /^docker\.io\/budtmo\/docker-android[:@]/.test(image);
@@ -148,7 +148,7 @@ export interface OrphanContainer {
   state: 'orphan';
 }
 
-const DEVICE_CONTAINER_PREFIX = 'awrit-android-';
+const DEVICE_CONTAINER_PREFIX = 'lumek-android-';
 
 export function deviceContainerName(name: string): string {
   return `${DEVICE_CONTAINER_PREFIX}${name}`;
@@ -459,7 +459,7 @@ export function slowBootHint(name: string): string {
   const others = Object.entries(devices)
     .filter(([n, d]) => n !== name && d.status === 'running')
     .map(([n]) => n);
-  if (others.length) hints.push(`'${others[0]}' is marked running (awrit device stop ${others[0]}).`);
+  if (others.length) hints.push(`'${others[0]}' is marked running (lumek device stop ${others[0]}).`);
   return hints.join(' ');
 }
 
@@ -942,11 +942,11 @@ export async function captureDeviceLogcat(
   });
 }
 
-export const LOCAL_IMAGE = 'localhost/awrit-android:latest';
+export const LOCAL_IMAGE = 'localhost/lumek-android:latest';
 
 function findContainerfile(dir = 'android-emulator'): string | null {
   const candidates = [
-    dir === 'android-emulator' ? process.env.AWRIT_CONTAINERFILE : undefined,
+    dir === 'android-emulator' ? process.env.LUMEK_CONTAINERFILE : undefined,
     path.join(__dirname, `../containers/${dir}/Containerfile`),
     path.join(__dirname, `../../containers/${dir}/Containerfile`),
   ];
@@ -977,7 +977,7 @@ async function ensureLocalAospImage(): Promise<{ ok: true } | { ok: false; messa
     const code = await buildImage(['--authfile', ensureContainerAuthFile(), '-t', LOCAL_AOSP_IMAGE, path.dirname(containerfile)]);
     if (code !== 0) return { ok: false, message: `podman build failed (exit ${code}).` };
     // The SDK build stage keeps a second copy of the system image; drop it (the label marks only that stage).
-    await podmanExec(['image', 'prune', '-f', '--filter', 'label=awrit.build=android-aosp'], 120000).catch((error) =>
+    await podmanExec(['image', 'prune', '-f', '--filter', 'label=lumek.build=android-aosp'], 120000).catch((error) =>
       process.stderr.write(`Could not remove the build stage image: ${error instanceof Error ? error.message : error}\n`),
     );
     return { ok: true };
@@ -1013,7 +1013,7 @@ export async function buildEmulatorImage(opts: {
   }
   const containerfile = findContainerfile();
   if (!containerfile) {
-    return { ok: false, message: 'Containerfile not found (set AWRIT_CONTAINERFILE to override).' };
+    return { ok: false, message: 'Containerfile not found (set LUMEK_CONTAINERFILE to override).' };
   }
   if (!podmanAvailable()) return { ok: false, message: 'Podman binary not found on PATH.' };
 
@@ -1113,11 +1113,11 @@ export async function executeDeviceAction(
       extraArgs.json
         ? { ok: false, message: JSON.stringify({ error: message }), data: { error: message } }
         : { ok: false, message };
-    if (!name) return showError('Usage: awrit device show NAME');
+    if (!name) return showError('Usage: lumek device show NAME');
     const listed = await executeDeviceAction('list', undefined, { json: true });
     if (!listed.ok) return listed;
     const device = (listed.data.managed as Array<Record<string, unknown>>).find((d) => d.name === name);
-    if (!device) return showError(`No device named '${name}'. Run: awrit device list`);
+    if (!device) return showError(`No device named '${name}'. Run: lumek device list`);
     if (extraArgs.json) return { ok: true, message: JSON.stringify(device), data: device };
     const lines = Object.entries(device).flatMap(([key, value]) => {
       if (value === undefined || value === null) return [];
@@ -1160,10 +1160,10 @@ export async function executeDeviceAction(
     ];
     const next_step =
       ready.length === 1
-        ? `Run \`awrit device view ${ready[0]}\` to open it beside chat.`
+        ? `Run \`lumek device view ${ready[0]}\` to open it beside chat.`
         : ready.length > 1
-          ? `Ask the user which ready device to use (${ready.join(', ')}), then run \`awrit device view NAME\`.`
-          : 'No online ADB devices. Connect a device or start a managed emulator before running `awrit device view NAME`.';
+          ? `Ask the user which ready device to use (${ready.join(', ')}), then run \`lumek device view NAME\`.`
+          : 'No online ADB devices. Connect a device or start a managed emulator before running `lumek device view NAME`.';
 
     const data = {
       managed,
@@ -1754,7 +1754,7 @@ export async function createDevice(
       serial: `127.0.0.1:${port}`,
       status: 'stopped',
       image,
-      deviceModel: options.deviceModel || process.env.AWRIT_ANDROID_DEVICE_MODEL,
+      deviceModel: options.deviceModel || process.env.LUMEK_ANDROID_DEVICE_MODEL,
       resolution: parsedResolution.resolution,
       ...(options.ramMb === undefined ? {} : { ramMb: options.ramMb }),
       ...(options.cold ? { cold: true } : {}),
@@ -1839,14 +1839,14 @@ export async function startDevice(
 
     const freeMemMb = readFreeMemMb();
     const minFreeMemMb = requiredFreeMemMb(dev);
-    if (freeMemMb < minFreeMemMb && !options.force && process.env.AWRIT_FORCE_START !== '1') {
+    if (freeMemMb < minFreeMemMb && !options.force && process.env.LUMEK_FORCE_START !== '1') {
       return {
         ok: false,
         message: `Insufficient memory to start Android device (${freeMemMb} MB free, minimum ${minFreeMemMb} MB required). Use --force or free up memory.`,
       };
     }
 
-    const devModel = dev.deviceModel || process.env.AWRIT_ANDROID_DEVICE_MODEL;
+    const devModel = dev.deviceModel || process.env.LUMEK_ANDROID_DEVICE_MODEL;
     const image = dev.image || DEFAULT_IMAGE;
     if (!containerExists && image === LOCAL_AOSP_IMAGE) {
       const built = await ensureLocalAospImage();
@@ -1863,14 +1863,14 @@ export async function startDevice(
             'sh',
             '-c',
             `
-awrit_root=$("$1" mount "$2") || exit 1
+lumek_root=$("$1" mount "$2") || exit 1
 trap '"$1" unmount "$2" >/dev/null' EXIT
 trap 'exit 1' HUP INT TERM
 [ "$("$1" inspect "$2" --format '{{.State.Running}}')" = false ] || exit 1
-awrit_root=$(realpath -e -- "$awrit_root") || exit 1
-if awrit_avd=$(realpath -e -- "$awrit_root/home/androidusr/emulator" 2>/dev/null); then
-  case "$awrit_avd" in "$awrit_root"/*) ;; *) exit 1 ;; esac
-  rm -f -- "$awrit_avd/hardware-qemu.ini.lock" "$awrit_avd/multiinstance.lock" "$awrit_avd/snapshot.lock.lock" || exit 1
+lumek_root=$(realpath -e -- "$lumek_root") || exit 1
+if lumek_avd=$(realpath -e -- "$lumek_root/home/androidusr/emulator" 2>/dev/null); then
+  case "$lumek_avd" in "$lumek_root"/*) ;; *) exit 1 ;; esac
+  rm -f -- "$lumek_avd/hardware-qemu.ini.lock" "$lumek_avd/multiinstance.lock" "$lumek_avd/snapshot.lock.lock" || exit 1
 fi
 "$1" unmount "$2" || exit 1
 trap - EXIT
@@ -1902,9 +1902,9 @@ trap - EXIT
       '--name',
       containerName,
       '--label',
-      'awrit.managed=1',
+      'lumek.managed=1',
       '--label',
-      `awrit.device=${name}`,
+      `lumek.device=${name}`,
       ...(existsSync(KVM_DEVICE) ? ['--device', KVM_DEVICE] : []),
       '-p',
       `127.0.0.1:${hostPort}:5555`,

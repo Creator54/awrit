@@ -12,7 +12,7 @@ const png = Buffer.from(
 let dir: string;
 const original = process.env.XDG_DATA_HOME;
 beforeEach(() => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-viewer-capture-'));
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-viewer-capture-'));
   process.env.XDG_DATA_HOME = dir;
 });
 afterEach(() => {
@@ -29,7 +29,7 @@ test('finalizes supplied viewer bytes without recapturing or changing the legacy
   expect(fs.readFileSync(capture.imagePath)).toEqual(png);
   expect(fs.statSync(capture.imagePath).mode & 0o777).toBe(0o400);
   expect(loadFrozenCapture(capture.id)).toEqual(capture);
-  expect(capture.marker).toBe(`![awrit:Web capture](${capture.imagePath})`);
+  expect(capture.marker).toBe(`![lumek:Web capture](${capture.imagePath})`);
   expect(capture.author).toBe('user');
 });
 

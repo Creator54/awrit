@@ -19,7 +19,7 @@ describe('validateAlias', () => {
 
 describe('sshArgv', () => {
   test('builds the media argv from the plan', () => {
-    expect(sshArgv('phoenix', 'media', '/r/awrit')).toEqual([
+    expect(sshArgv('phoenix', 'media', '/r/lumek')).toEqual([
       '-T',
       '-o',
       'BatchMode=yes',
@@ -37,7 +37,7 @@ describe('sshArgv', () => {
       'ServerAliveCountMax=3',
       '--',
       'phoenix',
-      '/r/awrit',
+      '/r/lumek',
       'remote-bridge',
       '--channel',
       'media',
@@ -45,15 +45,15 @@ describe('sshArgv', () => {
   });
   test('passes the channel through', () => {
     for (const channel of ['control', 'media', 'bulk'] as const) {
-      expect(sshArgv('phoenix', channel, '/r/awrit').slice(-2)).toEqual(['--channel', channel]);
+      expect(sshArgv('phoenix', channel, '/r/lumek').slice(-2)).toEqual(['--channel', channel]);
     }
   });
   test('keeps the runtime path as one argv item', () => {
-    const argv = sshArgv('phoenix', 'control', '/r/awrit');
-    expect(argv[argv.indexOf('phoenix') + 1]).toBe('/r/awrit');
+    const argv = sshArgv('phoenix', 'control', '/r/lumek');
+    expect(argv[argv.indexOf('phoenix') + 1]).toBe('/r/lumek');
   });
   test('rejects unsafe runtime paths', () => {
-    for (const path of ['', 'r/awrit', '/r/../awrit', '/r awrit', '/r\tawrit', '/r\nawrit']) {
+    for (const path of ['', 'r/lumek', '/r/../lumek', '/r lumek', '/r\tawrit', '/r\nawrit']) {
       expect(() => sshArgv('phoenix', 'media', path)).toThrow();
     }
   });
@@ -75,12 +75,12 @@ describe('sshArgv', () => {
     }
   });
   test('rejects an invalid alias before building argv', () => {
-    expect(() => sshArgv('-oProxyCommand=x', 'media', '/r/awrit')).toThrow();
+    expect(() => sshArgv('-oProxyCommand=x', 'media', '/r/lumek')).toThrow();
   });
   test('adds only the forwarding options to the control lane', () => {
-    const base = sshArgv('phoenix', 'control', '/r/awrit');
+    const base = sshArgv('phoenix', 'control', '/r/lumek');
     const at = base.indexOf('--');
-    expect(sshArgv('phoenix', 'control', '/r/awrit', { localPort: 3000, remotePort: 0 })).toEqual([
+    expect(sshArgv('phoenix', 'control', '/r/lumek', { localPort: 3000, remotePort: 0 })).toEqual([
       ...base.slice(0, at),
       '-o',
       'ExitOnForwardFailure=yes',
@@ -92,13 +92,13 @@ describe('sshArgv', () => {
     ]);
   });
   test('keeps an already allocated remote port on a reattach', () => {
-    const argv = sshArgv('phoenix', 'control', '/r/awrit', { localPort: 3000, remotePort: 41000 });
+    const argv = sshArgv('phoenix', 'control', '/r/lumek', { localPort: 3000, remotePort: 41000 });
     expect(argv[argv.indexOf('-R') + 1]).toBe('127.0.0.1:41000:127.0.0.1:3000');
   });
   test('rejects forwarding on other lanes and invalid ports', () => {
     for (const channel of ['media', 'bulk'] as const)
       expect(() =>
-        sshArgv('phoenix', channel, '/r/awrit', { localPort: 3000, remotePort: 0 }),
+        sshArgv('phoenix', channel, '/r/lumek', { localPort: 3000, remotePort: 0 }),
       ).toThrow();
     for (const forward of [
       { localPort: 0, remotePort: 0 },
@@ -106,20 +106,20 @@ describe('sshArgv', () => {
       { localPort: 3000, remotePort: 65536 },
       { localPort: 1.5, remotePort: 0 },
     ])
-      expect(() => sshArgv('phoenix', 'control', '/r/awrit', forward)).toThrow();
+      expect(() => sshArgv('phoenix', 'control', '/r/lumek', forward)).toThrow();
   });
 });
 
 describe('sshScriptArgv', () => {
   test('feeds a fixed script to sh -s with validated positional args', () => {
-    const argv = sshScriptArgv('phoenix', ['2.0.5', '/home/you/.cache/awrit/src.abc']);
+    const argv = sshScriptArgv('phoenix', ['2.0.5', '/home/you/.cache/lumek/src.abc']);
     expect(argv.slice(argv.indexOf('phoenix'))).toEqual([
       'phoenix',
       'sh',
       '-s',
       '--',
       '2.0.5',
-      '/home/you/.cache/awrit/src.abc',
+      '/home/you/.cache/lumek/src.abc',
     ]);
     expect(argv).toContain('BatchMode=yes');
     expect(sshScriptArgv('phoenix')).toContain('sh');
@@ -134,8 +134,8 @@ describe('sshScriptArgv', () => {
 describe('sshCommandArgv', () => {
   test('passes a plain command through', () => {
     expect(
-      sshCommandArgv('phoenix', ['tar', '-x', '-C', '/home/you/.cache/awrit/src.abc']).slice(-5),
-    ).toEqual(['phoenix', 'tar', '-x', '-C', '/home/you/.cache/awrit/src.abc']);
+      sshCommandArgv('phoenix', ['tar', '-x', '-C', '/home/you/.cache/lumek/src.abc']).slice(-5),
+    ).toEqual(['phoenix', 'tar', '-x', '-C', '/home/you/.cache/lumek/src.abc']);
   });
   test('rejects empty or unsafe commands', () => {
     expect(() => sshCommandArgv('phoenix', [])).toThrow();

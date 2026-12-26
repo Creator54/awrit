@@ -11,7 +11,7 @@ describe('createVideoPage', () => {
   let testVideoPath: string;
 
   beforeEach(async () => {
-    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'awrit-video-page-test-'));
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lumek-video-page-test-'));
     testVideoPath = path.join(tmpDir, 'sample.mp4');
     await fs.writeFile(testVideoPath, Buffer.from('fake-video-content'));
   });

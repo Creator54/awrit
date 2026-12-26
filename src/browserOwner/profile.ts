@@ -11,12 +11,12 @@ export function legacyProfilePartition(profile: string): string {
   const hash = Math.abs(
     absolute.split('').reduce((sum, char) => sum + char.charCodeAt(0), 0) % 100000,
   );
-  return `persist:awrit-profile-${hash}`;
+  return `persist:lumek-profile-${hash}`;
 }
 
 function hashedProfilePartition(profile: string): string {
   const digest = createHash('sha256').update(path.resolve(profile)).digest('hex');
-  return `persist:awrit-profile-${digest.slice(0, 16)}`;
+  return `persist:lumek-profile-${digest.slice(0, 16)}`;
 }
 
 // Callers that pass `legacyExists` get the collision-safe sha256 name, unless the legacy
@@ -26,7 +26,7 @@ export function profilePartition(
   profile: string | null,
   legacyExists?: LegacyPartitionExists,
 ): string {
-  if (!profile) return 'persist:awrit';
+  if (!profile) return 'persist:lumek';
   const legacy = legacyProfilePartition(profile);
   if (!legacyExists) return legacy;
   return legacyExists(legacy) ? legacy : hashedProfilePartition(profile);

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const PI_EXTENSION_HEADER = '// @awrit-managed-pi-extension';
+export const PI_EXTENSION_HEADER = '// @lumek-managed-pi-extension';
 
 export const PI_EXTENSION_SCRIPT = `${PI_EXTENSION_HEADER}
 import * as net from 'node:net';
@@ -11,12 +11,12 @@ import { execFile } from 'node:child_process';
 
 // Keep in sync with getSocketPath() in src/ipc/socketServer.ts.
 function getSocketPath(): string {
-  if (process.env.AWRIT_IPC_SOCKET) return process.env.AWRIT_IPC_SOCKET;
+  if (process.env.LUMEK_IPC_SOCKET) return process.env.LUMEK_IPC_SOCKET;
   if (process.env.XDG_RUNTIME_DIR) {
-    return path.join(process.env.XDG_RUNTIME_DIR, 'awrit', 'ipc.sock');
+    return path.join(process.env.XDG_RUNTIME_DIR, 'lumek', 'ipc.sock');
   }
   const uid = typeof process.getuid === 'function' ? process.getuid() : 'default';
-  return path.join('/tmp', \`awrit-\${uid}\`, 'ipc.sock');
+  return path.join('/tmp', \`lumek-\${uid}\`, 'ipc.sock');
 }
 
 export default function (pi: any) {
@@ -28,7 +28,7 @@ export default function (pi: any) {
   const MAX_DRAFT_IDS = 128;
   const feedbackPromises = new Map<string, Promise<boolean>>();
   const settledDraftIds = new Set<string>();
-  const traceFile = process.env.AWRIT_TRACE_FEEDBACK;
+  const traceFile = process.env.LUMEK_TRACE_FEEDBACK;
   const tracedMessages = new Map<string, string>();
   let traceSessionId: string | undefined;
   // Inside TUIOS every pane shares one Kitty window, and TUIOS hides KITTY_WINDOW_ID; its pane id tells panes apart.
@@ -231,13 +231,13 @@ export default function (pi: any) {
 
   // Tells the model whether this window has a viewer, so it can choose without running a check.
   // Sent on the first turn and again only when the state changes, to keep the prompt stable.
-  // Page text is never included: it is untrusted and the model can read it with awrit tool text.
+  // Page text is never included: it is untrusted and the model can read it with lumek tool text.
   let lastStatus = '';
   let statusUnsupported = false;
   let viewerOpen = false;
   let reminded = false;
-  const NO_VIEWER = 'Awrit status: no viewer is open in this terminal window.';
-  const UNKNOWN = 'Awrit status: unknown, the viewer did not answer. Run awrit status before opening another viewer.';
+  const NO_VIEWER = 'Lumek status: no viewer is open in this terminal window.';
+  const UNKNOWN = 'Lumek status: unknown, the viewer did not answer. Run lumek status before opening another viewer.';
   function viewerStatus(): Promise<string> {
     const windowId = terminalId;
     if (!windowId || !fs.existsSync(getSocketPath())) return Promise.resolve(NO_VIEWER);
@@ -274,11 +274,11 @@ export default function (pi: any) {
           const viewers = Array.isArray(reply.data?.viewers) ? reply.data.viewers : [];
           if (!viewers.length) return finish(NO_VIEWER);
           if (viewers.length > 1)
-            return finish('Awrit status: ' + viewers.length + ' viewers are open in this terminal window. Pass --pane ID to awrit tool commands.');
+            return finish('Lumek status: ' + viewers.length + ' viewers are open in this terminal window. Pass --pane ID to lumek tool commands.');
           return finish(
             viewers[0].loading === true
-              ? 'Awrit status: a viewer is open in this terminal window and its page is loading. Open and read pages there with awrit tool navigate and awrit tool text, not curl.'
-              : 'Awrit status: a viewer is open in this terminal window. Open and read pages there with awrit tool navigate and awrit tool text, not curl.',
+              ? 'Lumek status: a viewer is open in this terminal window and its page is loading. Open and read pages there with lumek tool navigate and lumek tool text, not curl.'
+              : 'Lumek status: a viewer is open in this terminal window. Open and read pages there with lumek tool navigate and lumek tool text, not curl.',
           );
         }
       });
@@ -297,9 +297,9 @@ export default function (pi: any) {
           }
           if (!devices.length) return resolve('');
           if (devices.length === 1) {
-            return resolve('Android online: ' + devices[0] + ' (open with awrit device view ' + devices[0] + '; skip emulator start).');
+            return resolve('Android online: ' + devices[0] + ' (open with lumek device view ' + devices[0] + '; skip emulator start).');
           }
-          return resolve('Android online: ' + devices.join(', ') + ' (ask user which before awrit device view NAME).');
+          return resolve('Android online: ' + devices.join(', ') + ' (ask user which before lumek device view NAME).');
         });
       } catch {
         resolve('');
@@ -314,7 +314,7 @@ export default function (pi: any) {
       const status = android ? viewer + '\\n' + android : viewer;
       if (status === lastStatus) return;
       lastStatus = status;
-      return { message: { customType: 'awrit-status', content: status, display: false } };
+      return { message: { customType: 'lumek-status', content: status, display: false } };
     });
     // Reminds once per session; never blocks, since curl is right for APIs and downloads.
     pi.on('tool_result', (event: any) => {
@@ -324,7 +324,7 @@ export default function (pi: any) {
       return {
         content: [
           ...(event.content ?? []),
-          { type: 'text', text: 'Awrit: a viewer is open in this window. To read web pages, use awrit tool navigate and awrit tool text so the user can follow along.' },
+          { type: 'text', text: 'Lumek: a viewer is open in this window. To read web pages, use lumek tool navigate and lumek tool text so the user can follow along.' },
         ],
         structuredContent: event.structuredContent,
       };
@@ -340,7 +340,7 @@ export default function (pi: any) {
 
 export function piExtensionPath(home: string, env: NodeJS.ProcessEnv): string {
   const baseDir = env.PI_CODING_AGENT_DIR ?? path.join(home, '.pi', 'agent');
-  return path.join(baseDir, 'extensions', 'awrit.ts');
+  return path.join(baseDir, 'extensions', 'lumek.ts');
 }
 
 export function isPiExtensionInstalled(home: string, env: NodeJS.ProcessEnv): boolean {

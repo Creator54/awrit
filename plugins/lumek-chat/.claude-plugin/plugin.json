@@ -1,0 +1,8 @@
+{
+  "name": "lumek-chat",
+  "version": "0.1.0",
+  "description": "Chat-first inline image display for Claude Code terminal with explicit lumek markers.",
+  "author": {
+    "name": "lumek"
+  }
+}

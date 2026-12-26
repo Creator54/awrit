@@ -77,30 +77,30 @@ describe('socketServer', () => {
   });
 
   test('getSocketPath respects environment and length', () => {
-    const oldSocket = process.env.AWRIT_IPC_SOCKET;
+    const oldSocket = process.env.LUMEK_IPC_SOCKET;
     const oldXdg = process.env.XDG_RUNTIME_DIR;
     try {
-      process.env.AWRIT_IPC_SOCKET = '/custom/path.sock';
+      process.env.LUMEK_IPC_SOCKET = '/custom/path.sock';
       expect(getSocketPath()).toBe('/custom/path.sock');
 
-      delete process.env.AWRIT_IPC_SOCKET;
+      delete process.env.LUMEK_IPC_SOCKET;
       process.env.XDG_RUNTIME_DIR = '/run/user/1000';
-      expect(getSocketPath()).toBe('/run/user/1000/awrit/ipc.sock');
+      expect(getSocketPath()).toBe('/run/user/1000/lumek/ipc.sock');
 
       delete process.env.XDG_RUNTIME_DIR;
       const fallback = getSocketPath();
-      expect(fallback.startsWith('/tmp/awrit-')).toBe(true);
+      expect(fallback.startsWith('/tmp/lumek-')).toBe(true);
       expect(fallback.endsWith('/ipc.sock')).toBe(true);
     } finally {
-      if (oldSocket) process.env.AWRIT_IPC_SOCKET = oldSocket;
-      else delete process.env.AWRIT_IPC_SOCKET;
+      if (oldSocket) process.env.LUMEK_IPC_SOCKET = oldSocket;
+      else delete process.env.LUMEK_IPC_SOCKET;
       if (oldXdg) process.env.XDG_RUNTIME_DIR = oldXdg;
       else delete process.env.XDG_RUNTIME_DIR;
     }
   });
 
   test('broadcast sends newline-delimited JSON to connected clients', async () => {
-    const testSock = path.join(tmpdir(), `test-awrit-${Date.now()}-${Math.random().toString(36).slice(2)}.sock`);
+    const testSock = path.join(tmpdir(), `test-lumek-${Date.now()}-${Math.random().toString(36).slice(2)}.sock`);
     const server = await startIpcServer({ socketPath: testSock });
     expect(fs.existsSync(testSock)).toBe(true);
 
@@ -146,7 +146,7 @@ describe('socketServer', () => {
   });
 
   test('detects and cleans up stale socket file before listening', async () => {
-    const testSock = path.join(tmpdir(), `stale-awrit-${Date.now()}-${Math.random().toString(36).slice(2)}.sock`);
+    const testSock = path.join(tmpdir(), `stale-lumek-${Date.now()}-${Math.random().toString(36).slice(2)}.sock`);
     // Create a dummy file at socket path (simulating dead socket)
     fs.writeFileSync(testSock, 'dead');
     expect(await isSocketAlive(testSock)).toBe(false);

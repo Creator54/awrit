@@ -7,13 +7,13 @@ test('supported launchers build and start only the shared owner/client entries',
   expect(fs.existsSync(new URL('../index.ts', import.meta.url))).toBe(false);
 
   const runner = read('./index.ts');
-  expect(runner).not.toContain('AWRIT_LEGACY_STANDALONE');
+  expect(runner).not.toContain('LUMEK_LEGACY_STANDALONE');
   expect(runner).not.toContain('dist/index.js');
   expect(runner).toContain("join(root, 'src/browserOwner/main.ts')");
   expect(runner).toContain("join(root, 'src/terminal/main.ts')");
 
   const flake = read('../../flake.nix');
-  expect(flake).not.toContain('AWRIT_LEGACY_STANDALONE');
+  expect(flake).not.toContain('LUMEK_LEGACY_STANDALONE');
   expect(flake).not.toContain('dist/index.js');
   expect(flake).toContain('dist/browserOwner/main.js');
   expect(flake).toContain('dist/terminal/main.js');

@@ -83,10 +83,10 @@ const { contextBridge, ipcRenderer, webFrame } = require('electron');
         })();
       `
     }]).catch(e => {
-      console.error('[Awrit Preload] Failed to execute in main world:', e);
+      console.error('[Lumek Preload] Failed to execute in main world:', e);
     });
   } catch (e) {
-    console.error('[Awrit Preload] Failed to inject main world scripts:', e);
+    console.error('[Lumek Preload] Failed to inject main world scripts:', e);
   }
 
 // Keep terminal clipboard synchronization in the isolated world. Page messages
@@ -114,20 +114,20 @@ window.addEventListener('message', (event) => {
 });
 
 /**
- * awrit Secure Auth Bridge (Generic Solution)
+ * lumek Secure Auth Bridge (Generic Solution)
  * 
- * This API is exposed to all websites loaded in awrit.
+ * This API is exposed to all websites loaded in lumek.
  * It allows sites to detect the browser and securely request 
  * out-of-band authentication via the user's default system browser.
  * 
  * Usage for websites:
- * if (window.awrit) {
- *   window.awrit.openExternal('https://accounts.google.com/...');
+ * if (window.lumek) {
+ *   window.lumek.openExternal('https://accounts.google.com/...');
  * }
  */
 
 try {
-  contextBridge.exposeInMainWorld('awrit', {
+  contextBridge.exposeInMainWorld('lumek', {
     isAwrit: true,
     version: '2.6.0', // x-release-please-version
     openExternal: (url) => {

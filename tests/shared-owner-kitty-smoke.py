@@ -1,16 +1,16 @@
 """Linux/Kitty owner integration smoke. Build bundles/preloads/toolbar first.
 
-AWRIT_ELECTRON or electron on PATH is required; PROBE_REPO optionally tests a
+LUMEK_ELECTRON or electron on PATH is required; PROBE_REPO optionally tests a
 relocated build. PROBE_LAUNCHER optionally tests an installed launcher instead of
 Node directly. PROBE_ISOLATED=1 verifies an explicit profile is isolated.
 """
 import os,json,time,tempfile,subprocess,threading,http.server,signal,socket,shutil
 from urllib.parse import parse_qs, urlparse
 
-electron=os.environ.get('AWRIT_ELECTRON') or shutil.which('electron')
-if not electron:raise SystemExit('Provide AWRIT_ELECTRON or electron on PATH')
+electron=os.environ.get('LUMEK_ELECTRON') or shutil.which('electron')
+if not electron:raise SystemExit('Provide LUMEK_ELECTRON or electron on PATH')
 from pathlib import Path
-root=Path(tempfile.mkdtemp(prefix='awrit-runtime-',dir='/tmp'));print(root,flush=True)
+root=Path(tempfile.mkdtemp(prefix='lumek-runtime-',dir='/tmp'));print(root,flush=True)
 repo=Path(os.environ.get('PROBE_REPO',str(Path(__file__).resolve().parents[1])));(root/'home').mkdir()
 class H(http.server.BaseHTTPRequestHandler):
  def do_GET(self):
@@ -20,7 +20,7 @@ class H(http.server.BaseHTTPRequestHandler):
   self.send_response(200);self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
  def log_message(self,*args):pass
 s=http.server.ThreadingHTTPServer(('127.0.0.1',0),H);threading.Thread(target=s.serve_forever,daemon=True).start()
-env={k:v for k,v in os.environ.items() if not k.startswith(('KITTY_','AWRIT_'))};env.update(HOME=str(root/'home'),XDG_CONFIG_HOME=str(root/'config'),XDG_DATA_HOME=str(root/'data'),AWRIT_ELECTRON=electron,AWRIT_OWNER_ENTRY=str(repo/'dist/browserOwner/main.js'),AWRIT_IPC_SOCKET=str(root/'agent.sock'))
+env={k:v for k,v in os.environ.items() if not k.startswith(('KITTY_','LUMEK_'))};env.update(HOME=str(root/'home'),XDG_CONFIG_HOME=str(root/'config'),XDG_DATA_HOME=str(root/'data'),LUMEK_ELECTRON=electron,LUMEK_OWNER_ENTRY=str(repo/'dist/browserOwner/main.js'),LUMEK_IPC_SOCKET=str(root/'agent.sock'))
 endpoint='unix:'+str(root/'kitty.sock');log=open(root/'process.log','w');k=None
 try:
  k=subprocess.Popen(['kitty','--config','NONE','-o','allow_remote_control=yes','-o','enabled_layouts=splits','--listen-on',endpoint,'sh','-c','sleep 180'],env=env,stdout=log,stderr=log)
@@ -34,7 +34,7 @@ try:
  panes=[]
  for n in range(2):
   command=[os.environ['PROBE_LAUNCHER']] if os.environ.get('PROBE_LAUNCHER') else ['node',str(repo/'dist/terminal/main.js')]
-  wid=rc('launch',f'--source-window=id:{source}','--location=vsplit',*(['--env=AWRIT_PROFILE='+str(root/'isolated-profile')] if n==1 and os.environ.get('PROBE_ISOLATED') else []),*command,f'http://127.0.0.1:{s.server_port}/pane{n+1}').strip();panes.append(wid);source=wid
+  wid=rc('launch',f'--source-window=id:{source}','--location=vsplit',*(['--env=LUMEK_PROFILE='+str(root/'isolated-profile')] if n==1 and os.environ.get('PROBE_ISOLATED') else []),*command,f'http://127.0.0.1:{s.server_port}/pane{n+1}').strip();panes.append(wid);source=wid
   deadline=time.monotonic()+15
   while time.monotonic()<deadline:
    if (root/'page.log').exists() and f'pane%2Fpane{n+1}' in (root/'page.log').read_text():break

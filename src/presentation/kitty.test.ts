@@ -54,31 +54,31 @@ function createMockExec(handlers: {
 
 describe('kitty presentation', () => {
   describe('buildKittyLaunchSpec', () => {
-    test('uses AWRIT_LAUNCHER when present in env', () => {
+    test('uses LUMEK_LAUNCHER when present in env', () => {
       const spec = buildKittyLaunchSpec({
-        env: { AWRIT_LAUNCHER: '/custom/bin/awrit' },
+        env: { LUMEK_LAUNCHER: '/custom/bin/lumek' },
         target: 'https://example.com',
       });
-      expect(spec.binary).toBe('/custom/bin/awrit');
+      expect(spec.binary).toBe('/custom/bin/lumek');
       expect(spec.argv).toEqual(['https://example.com/']);
     });
 
-    test('rejects when neither AWRIT_LAUNCHER nor explicit launcher is provided', () => {
+    test('rejects when neither LUMEK_LAUNCHER nor explicit launcher is provided', () => {
       expect(() =>
         buildKittyLaunchSpec({
           env: {},
           target: 'https://example.com',
         }),
-      ).toThrow('AWRIT_LAUNCHER environment variable or explicit launcher is required');
+      ).toThrow('LUMEK_LAUNCHER environment variable or explicit launcher is required');
     });
 
     test('canonicalizes target file paths', () => {
       const spec = buildKittyLaunchSpec({
-        launcher: '/bin/awrit',
+        launcher: '/bin/lumek',
         target: 'package.json',
         cwd: process.cwd(),
       });
-      expect(spec.binary).toBe('/bin/awrit');
+      expect(spec.binary).toBe('/bin/lumek');
       expect(spec.argv).toEqual([pathToFileURL(path.resolve('package.json')).href]);
     });
   });
@@ -273,16 +273,16 @@ describe('kitty presentation', () => {
         execFileFn: execFn,
         env: { IN_NIX_SHELL: 'impure', ELECTRON_OVERRIDE_DIST_PATH: '/nix/test/bin',
           PATH: '/nix/test/bin:/usr/bin', LD_LIBRARY_PATH: '/nix/test/lib',
-          XDG_DATA_DIRS: '/nix/test/share', AWRIT_ELECTRON: '/nix/test/bin/electron',
+          XDG_DATA_DIRS: '/nix/test/share', LUMEK_ELECTRON: '/nix/test/bin/electron',
           SECRET_TOKEN: 'must-not-forward', TMPDIR: '/tmp/shell-specific' },
-        launchSpec: { binary: '/bin/awrit', argv: ['https://example.com'] },
+        launchSpec: { binary: '/bin/lumek', argv: ['https://example.com'] },
       });
 
       const launchEnvArgs = recordedCalls.find((c) => c.args.includes('launch'))?.args ?? [];
       expect(launchEnvArgs).toContain('--env=IN_NIX_SHELL=impure');
       expect(launchEnvArgs).toContain('--env=PATH=/nix/test/bin:/usr/bin');
       expect(launchEnvArgs).toContain('--env=LD_LIBRARY_PATH=/nix/test/lib');
-      expect(launchEnvArgs).toContain('--env=AWRIT_ELECTRON=/nix/test/bin/electron');
+      expect(launchEnvArgs).toContain('--env=LUMEK_ELECTRON=/nix/test/bin/electron');
       expect(launchEnvArgs.some((arg) => arg.includes('must-not-forward'))).toBe(false);
       expect(launchEnvArgs.some((arg) => arg.includes('shell-specific'))).toBe(false);
       expect(receipt).toEqual({
@@ -304,7 +304,7 @@ describe('kitty presentation', () => {
       expect(launchCall?.args).toContain('--spacing=padding=0');
       expect(launchCall?.args).toContain('--spacing=margin=0');
       expect(launchCall?.args).toContain('--');
-      expect(launchCall?.args).toContain('/bin/awrit');
+      expect(launchCall?.args).toContain('/bin/lumek');
       expect(launchCall?.args).toContain('https://example.com');
     });
 
@@ -320,7 +320,7 @@ describe('kitty presentation', () => {
         await launchKitty({
           sourceWindowId: 12, mode: 'split', endpoint: 'unix:/tmp/test',
           kittenBinary: '/bin/kitten', execFileFn: execFn, env,
-          launchSpec: { binary: '/bin/awrit', argv: [] },
+          launchSpec: { binary: '/bin/lumek', argv: [] },
         });
         const args = recordedCalls.find((call) => call.args.includes('launch'))?.args ?? [];
         expect(args.some((arg) => arg.startsWith('--env='))).toBe(false);
@@ -357,7 +357,7 @@ describe('kitty presentation', () => {
         endpoint: 'unix:/tmp/test',
         kittenBinary: '/bin/kitten',
         execFileFn: execFn,
-        launchSpec: { binary: '/bin/awrit', argv: [] },
+        launchSpec: { binary: '/bin/lumek', argv: [] },
       });
 
       expect(receipt.mode).toBe('split');
@@ -395,7 +395,7 @@ describe('kitty presentation', () => {
         endpoint: 'unix:/tmp/test',
         kittenBinary: '/bin/kitten',
         execFileFn: execFn,
-        launchSpec: { binary: '/bin/awrit', argv: [] },
+        launchSpec: { binary: '/bin/lumek', argv: [] },
       });
 
       expect(receipt.mode).toBe('tab');
@@ -418,7 +418,7 @@ describe('kitty presentation', () => {
         endpoint: 'unix:/tmp/test',
         kittenBinary: '/bin/kitten',
         execFileFn: execFn,
-        launchSpec: { binary: '/bin/awrit', argv: [] },
+        launchSpec: { binary: '/bin/lumek', argv: [] },
       });
 
       expect(receipt.mode).toBe('tab');
@@ -445,7 +445,7 @@ describe('kitty presentation', () => {
         endpoint: 'unix:/tmp/test',
         kittenBinary: '/bin/kitten',
         execFileFn: execFn,
-        launchSpec: { binary: '/bin/awrit', argv: [] },
+        launchSpec: { binary: '/bin/lumek', argv: [] },
       });
 
       expect(receipt.mode).toBe('tab');
@@ -469,7 +469,7 @@ describe('kitty presentation', () => {
         endpoint: 'unix:/tmp/test',
         kittenBinary: '/bin/kitten',
         execFileFn: execFn,
-        launchSpec: { binary: '/bin/awrit', argv: [] },
+        launchSpec: { binary: '/bin/lumek', argv: [] },
       });
 
       expect(receipt.mode).toBe('overlay');
@@ -493,7 +493,7 @@ describe('kitty presentation', () => {
         endpoint: 'unix:/tmp/test',
         kittenBinary: '/bin/kitten',
         execFileFn: execFn,
-        launchSpec: { binary: '/bin/awrit', argv: [] },
+        launchSpec: { binary: '/bin/lumek', argv: [] },
       });
 
       expect(receipt.mode).toBe('window');
@@ -520,7 +520,7 @@ describe('kitty presentation', () => {
           endpoint: 'unix:/tmp/test',
           kittenBinary: '/bin/kitten',
           execFileFn: execFn,
-          launchSpec: { binary: '/bin/awrit', argv: [] },
+          launchSpec: { binary: '/bin/lumek', argv: [] },
         }),
       ).rejects.toThrow('Invalid launched window ID received');
     });
@@ -547,7 +547,7 @@ describe('kitty presentation', () => {
         password: 'my-secret-pass',
         kittenBinary: '/bin/kitten',
         execFileFn: customExec,
-        launchSpec: { binary: '/bin/awrit', argv: [] },
+        launchSpec: { binary: '/bin/lumek', argv: [] },
       });
 
       expect(capturedEnv?.KITTY_RC_PASSWORD).toBe('my-secret-pass');
@@ -593,7 +593,7 @@ test('rejects custom specs that would recursively enter presentation dispatch', 
       sourceWindowId: 1,
       endpoint: 'unix:/test',
       kittenBinary: '/fake/kitten',
-      launchSpec: { binary: '/fake/awrit', argv: ['show', '--mode=split', 'https://example.com'] },
+      launchSpec: { binary: '/fake/lumek', argv: ['show', '--mode=split', 'https://example.com'] },
       execFileFn: execFn,
     }),
   ).rejects.toThrow('not presentation commands');
@@ -619,7 +619,7 @@ test('overlay launch only lists and launches, never changes spacing or targets r
     endpoint: 'unix:/test-sock',
     kittenBinary: '/bin/kitten',
     execFileFn: execFn,
-    env: { AWRIT_LAUNCHER: '/bin/awrit' },
+    env: { LUMEK_LAUNCHER: '/bin/lumek' },
   });
 
   expect(receipt.id).toBe(42);
@@ -694,7 +694,7 @@ describe('portrait split sizing and layout switching', () => {
       endpoint: 'unix:/tmp/test',
       kittenBinary: '/bin/kitten',
       execFileFn: execFn,
-      launchSpec: { binary: '/bin/awrit', argv: ['device', 'view', 'phone'] },
+      launchSpec: { binary: '/bin/lumek', argv: ['device', 'view', 'phone'] },
     });
 
     expect(receipt).toEqual({ id: 88, source: 12, mode: 'split', readiness: 'launched' });

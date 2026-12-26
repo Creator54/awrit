@@ -1,8 +1,8 @@
 /** Homepage
  * The page that's displayed by default when no URL is provided.
- * Use 'awrit://start' for the built-in local instant start page.
+ * Use 'lumek://start' for the built-in local instant start page.
  **/
-const homepage = 'awrit://start';
+const homepage = 'lumek://start';
 
 /** Search engine URL template used by the local start page (%s = query).
  * Examples:
@@ -26,12 +26,12 @@ const urlBar = {
 /** Profile Configuration
  * Path to user data directory for cookies, sessions, extensions
  * Set to null to use default Electron profile location
- * Can be overridden via AWRIT_PROFILE environment variable
+ * Can be overridden via LUMEK_PROFILE environment variable
  **/
-const profile = process.env.AWRIT_PROFILE || null;
+const profile = process.env.LUMEK_PROFILE || null;
 
 /** Kitty Integration
- * Configuration for running awrit in Kitty terminal splits
+ * Configuration for running lumek in Kitty terminal splits
  **/
 const kitty = {
   /** Run with hold to keep terminal open */
@@ -110,7 +110,7 @@ function isVimNavigating({ view }) {
   const noOverlay = !(view?.omniboxVisible || view?.findVisible || view?.keyHelpVisible || view?.designMode);
   const shouldNavigate = noInput && noOverlay;
 
-  if (process.env.AWRIT_DEBUG_VIM) {
+  if (process.env.LUMEK_DEBUG_VIM) {
     console.error('[VimNavDebug]', {
       inputFocused: view?.inputFocused,
       omnibox: view?.omniboxVisible,
@@ -320,7 +320,7 @@ function refresh({ view }) {
 }
 
 function find({ view }) {
-  if (process.env.AWRIT_DEBUG_VIM) console.error('[VimAction] Triggering find-in-page');
+  if (process.env.LUMEK_DEBUG_VIM) console.error('[VimAction] Triggering find-in-page');
   view.toggleFind();
 }
 
@@ -532,7 +532,7 @@ function zoomIn({ view }) {
     view.toolbar.webContents.send('content:zoom-changed', view.content.webContents.getZoomFactor());
 
     // Persist zoom state
-    const zoomDir = path.join(os.homedir(), '.local', 'share', 'awrit');
+    const zoomDir = path.join(os.homedir(), '.local', 'share', 'lumek');
     const zoomFile = path.join(zoomDir, 'zoom-state.json');
     let zoomState = {};
     try {
@@ -567,7 +567,7 @@ function zoomOut({ view }) {
     view.toolbar.webContents.send('content:zoom-changed', view.content.webContents.getZoomFactor());
 
     // Persist zoom state
-    const zoomDir = path.join(os.homedir(), '.local', 'share', 'awrit');
+    const zoomDir = path.join(os.homedir(), '.local', 'share', 'lumek');
     const zoomFile = path.join(zoomDir, 'zoom-state.json');
     let zoomState = {};
     try {
@@ -600,7 +600,7 @@ function zoomReset({ view }) {
     view.toolbar.webContents.send('content:zoom-changed', view.content.webContents.getZoomFactor());
 
     // Persist zoom state (remove entry or set to 1.0)
-    const zoomDir = path.join(os.homedir(), '.local', 'share', 'awrit');
+    const zoomDir = path.join(os.homedir(), '.local', 'share', 'lumek');
     const zoomFile = path.join(zoomDir, 'zoom-state.json');
     let zoomState = {};
     try {

@@ -6,7 +6,7 @@ import path from 'node:path';
 
 test('macOS owner socket fits the Unix socket path limit with a long TMPDIR', () => {
   // Keep the host's data and owner sockets out of this subprocess's lookup.
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-darwin-discovery-test-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-darwin-discovery-test-'));
   const temp = path.join(root, 'private', 'var', 'folders', 'ab', 'x'.repeat(32), 'T');
   fs.mkdirSync(temp, { recursive: true });
   const data = path.join(root, 'data');
@@ -21,8 +21,8 @@ test('macOS owner socket fits the Unix socket path limit with a long TMPDIR', ()
     expect(Buffer.byteLength(result.stdout.toString().trim())).toBeLessThan(104);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
-    const identity = createHash('sha256').update(path.join(data, 'awrit')).digest('hex').slice(0, 20);
-    const fallback = path.join('/tmp', `awrit-owner-${process.getuid?.()}-${identity}`);
+    const identity = createHash('sha256').update(path.join(data, 'lumek')).digest('hex').slice(0, 20);
+    const fallback = path.join('/tmp', `lumek-owner-${process.getuid?.()}-${identity}`);
     if (fs.existsSync(fallback)) fs.rmdirSync(fallback);
   }
 });
@@ -30,7 +30,7 @@ test('macOS owner socket fits the Unix socket path limit with a long TMPDIR', ()
 test('owner discovery survives different shell temporary directories', () => {
   // Keep this test on the XDG runtime path; the test above covers Darwin's fallback.
   const tempRoot = process.platform === 'darwin' ? '/tmp' : os.tmpdir();
-  const root = fs.mkdtempSync(path.join(tempRoot, 'awrit-discovery-test-'));
+  const root = fs.mkdtempSync(path.join(tempRoot, 'lumek-discovery-test-'));
   try {
     const runtime = path.join(root, 'runtime');
     fs.mkdirSync(runtime, { mode: 0o700 });

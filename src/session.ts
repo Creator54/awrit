@@ -30,8 +30,8 @@ export function loadSessionConfig(config: { profile?: string | null }) {
 }
 
 /**
- * awrit uses a clean, transparent session.
- * Sites can detect awrit via window.awrit and use the Secure Auth Bridge
+ * lumek uses a clean, transparent session.
+ * Sites can detect lumek via window.lumek and use the Secure Auth Bridge
  * to handle authentication in the system browser.
  */
 const pendingPermissions = new Map<
@@ -191,7 +191,7 @@ export function getProfileSession(profile: string | null): Promise<Session> {
     // Clean up the User Agent to be honest but professional
     const rawUserAgent = session.getUserAgent();
     const cleanUA = rawUserAgent
-      .replace(/\sawrit\/\S+/, '') // Remove internal metadata
+      .replace(/\slumek\/\S+/, '') // Remove internal metadata
       .trim();
 
     session.setUserAgent(cleanUA);
@@ -494,7 +494,7 @@ function broadcastSettings(
         isCanonicalStartPageUrl(view.content.webContents.getURL())
       ) {
         void view.content.webContents
-          .executeJavaScript(`window.__awritSetEngine?.(${engineJson})`)
+          .executeJavaScript(`window.__lumekSetEngine?.(${engineJson})`)
           .catch(() => {});
       }
       if (
@@ -504,7 +504,7 @@ function broadcastSettings(
         !view.content.webContents.isDestroyed()
       ) {
         void view.content.webContents
-          .executeJavaScript(`window.__awritSetAndroidKeys?.(${androidJson})`)
+          .executeJavaScript(`window.__lumekSetAndroidKeys?.(${androidJson})`)
           .catch(() => {});
       }
     } catch {
@@ -547,7 +547,7 @@ ipcMain.handle('awrit:update-settings', (event, patch: unknown) => {
     } else if (typeof rec.homepage === 'string') {
       const normalized = normalizeHomepage(rec.homepage);
       if (!normalized) {
-        return { settings: currentSettings(), error: 'Use awrit://start, http(s)://, or data: URL' };
+        return { settings: currentSettings(), error: 'Use lumek://start, http(s)://, or data: URL' };
       }
       staged.homepage = normalized;
     } else {

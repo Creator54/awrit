@@ -231,7 +231,7 @@ test('design feedback crops only for single annotation and preserves full frame 
   const deliver = async (annotations: FeedbackNote[]) => {
     const send = await designSend();
     try {
-      const captureDir = path.join(send.dataDir, 'awrit', 'captures');
+      const captureDir = path.join(send.dataDir, 'lumek', 'captures');
       mkdirSync(captureDir, { recursive: true });
       writeFileSync(path.join(captureDir, `${SEND_CAPTURE_ID}.png`), Buffer.from('full frame'));
       const crops: string[] = [];
@@ -263,7 +263,7 @@ test('design feedback crops only for single annotation and preserves full frame 
   for (const annotations of [undefined, null]) {
     const send = await designSend();
     try {
-      const captureDir = path.join(send.dataDir, 'awrit', 'captures');
+      const captureDir = path.join(send.dataDir, 'lumek', 'captures');
       mkdirSync(captureDir, { recursive: true });
       writeFileSync(path.join(captureDir, `${SEND_CAPTURE_ID}.png`), Buffer.from('full frame'));
       const crops: string[] = [];
@@ -507,8 +507,8 @@ test('acknowledged design feedback is never reported as failed when recording it
   // message instead of the raw filesystem error, and nothing is recorded as sent.
   const blocked = await designSend();
   try {
-    mkdirSync(path.join(blocked.dataDir, 'awrit'), { recursive: true });
-    writeFileSync(path.join(blocked.dataDir, 'awrit', 'design-drafts'), 'not a directory');
+    mkdirSync(path.join(blocked.dataDir, 'lumek'), { recursive: true });
+    writeFileSync(path.join(blocked.dataDir, 'lumek', 'design-drafts'), 'not a directory');
     const result = await blocked.send(feedbackDraft([feedbackNote('one')]));
     expect(result).toMatchObject({ ok: false });
     expect(result.error).toContain('could not be saved');
@@ -572,11 +572,11 @@ interface DesignSend {
 async function designSend(
   options: { delivery?: { ok: boolean; error?: string }; agents?: boolean; remote?: boolean } = {},
 ): Promise<DesignSend> {
-  const dataDir = mkdtempSync(path.join(tmpdir(), 'awrit-design-send-'));
+  const dataDir = mkdtempSync(path.join(tmpdir(), 'lumek-design-send-'));
   const dataHome = process.env.XDG_DATA_HOME;
-  const runtimeDir = process.env.AWRIT_RUNTIME_DIR;
+  const runtimeDir = process.env.LUMEK_RUNTIME_DIR;
   process.env.XDG_DATA_HOME = dataDir;
-  process.env.AWRIT_RUNTIME_DIR = dataDir;
+  process.env.LUMEK_RUNTIME_DIR = dataDir;
   const sent: FeedbackPayload[] = [];
   const terminalClipboard: string[] = [];
   const remoteClipboard: string[] = [];
@@ -627,8 +627,8 @@ async function designSend(
     restore: () => {
       if (dataHome === undefined) delete process.env.XDG_DATA_HOME;
       else process.env.XDG_DATA_HOME = dataHome;
-      if (runtimeDir === undefined) delete process.env.AWRIT_RUNTIME_DIR;
-      else process.env.AWRIT_RUNTIME_DIR = runtimeDir;
+      if (runtimeDir === undefined) delete process.env.LUMEK_RUNTIME_DIR;
+      else process.env.LUMEK_RUNTIME_DIR = runtimeDir;
       rmSync(dataDir, { recursive: true, force: true });
     },
   };

@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { resolvePresentationTarget } from './target';
 
 test('local files canonicalize without becoming HTTPS hosts', () => {
-  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'awrit-target-')));
+  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'lumek-target-')));
   try {
     const file = path.join(dir, 'view ü #?.html');
     writeFileSync(file, '<p>Hello</p>');
@@ -61,7 +61,7 @@ test('HTTP URLs preserve query values and reject schemes and credentials', () =>
 
 test('unusable targets are argument misuse', async () => {
   const { UsageError } = await import('./usageError');
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-target-misuse-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-target-misuse-'));
   try {
     for (const value of [
       '',

@@ -23,8 +23,8 @@ async function main(): Promise<void> {
   if (options.pick) {
     const args = await pickArgs();
     if (!args) return;
-    const launcher = process.env.AWRIT_LAUNCHER;
-    if (!launcher) throw new Error('Awrit launcher path is missing');
+    const launcher = process.env.LUMEK_LAUNCHER;
+    if (!launcher) throw new Error('Lumek launcher path is missing');
     const result = spawnSync(launcher, args, { stdio: 'inherit' });
     if (result.error) throw result.error;
     process.exitCode = result.status ?? 1;
@@ -34,7 +34,7 @@ async function main(): Promise<void> {
   // Standalone entry for packaged installs (no Bun, no Electron).
   const code = await runAndroidCli(options);
   if (code === null)
-    console.error('`view` needs the Electron viewer; launch it through the awrit wrapper.');
+    console.error('`view` needs the Electron viewer; launch it through the lumek wrapper.');
   process.exit(code ?? 1);
 }
 main().catch((error) => {

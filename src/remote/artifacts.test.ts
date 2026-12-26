@@ -17,7 +17,7 @@ import { type ArtifactOffer, parseArtifactOffer, receiveArtifact } from './artif
 const dirs: string[] = [];
 
 function makeDir(): string {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'awrit-artifacts-'));
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'lumek-artifacts-'));
   dirs.push(dir);
   return dir;
 }

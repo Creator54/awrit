@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { readPackagedSource } from './packagedSource';
 
 test('packaged source verifies exact bytes and uses content-specific runtime identity', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'awrit-source-test-'));
+  const dir = mkdtempSync(join(tmpdir(), 'lumek-source-test-'));
   try {
     const bytes = Buffer.from('explicit fixture archive');
     const sha256 = createHash('sha256').update(bytes).digest('hex');

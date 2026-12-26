@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 async function serverWith(handler: (req: Record<string, unknown>) => unknown) {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-tool-'));
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-tool-'));
   const socketPath = path.join(dir, 's.sock');
   const server = await startIpcServer({ socketPath });
   server.onRequest('tool:call', async (req) => handler(req as Record<string, unknown>));
@@ -58,7 +58,7 @@ test('runToolCommand scopes to TUIOS_PANE_ID when KITTY_WINDOW_ID is unset', asy
     asked.push(req.sourceWindowId);
     return { ok: true, result: { url: 'https://tuios.example/' } };
   });
-  setEnv('AWRIT_IPC_SOCKET', socketPath);
+  setEnv('LUMEK_IPC_SOCKET', socketPath);
   setEnv('TUIOS_PANE_ID', '0a848acb-458e-4da6-9ed9-789d25bfe384');
   const prevKitty = process.env.KITTY_WINDOW_ID;
   delete process.env.KITTY_WINDOW_ID;
@@ -90,9 +90,9 @@ test('sends tool:call and returns the owner response', async () => {
 });
 
 test('rejects when no owner is listening', async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-tool-'));
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-tool-'));
   await expect(callOwnerTool(path.join(dir, 'none.sock'), 'snapshot', {}, {})).rejects.toThrow(
-    'No running Awrit viewer',
+    'No running Lumek viewer',
   );
 });
 
@@ -113,22 +113,22 @@ test('never falls back to a viewer opened from another terminal window', async (
     return { ok: true, result: { url: 'https://other-window.example/' } };
   });
   const prev = {
-    sock: process.env.AWRIT_IPC_SOCKET,
+    sock: process.env.LUMEK_IPC_SOCKET,
     win: process.env.KITTY_WINDOW_ID,
     tuios: process.env.TUIOS_PANE_ID,
   };
   const errors: string[] = [];
   const originalError = console.error;
   console.error = (message: unknown) => errors.push(String(message));
-  process.env.AWRIT_IPC_SOCKET = socketPath;
+  process.env.LUMEK_IPC_SOCKET = socketPath;
   process.env.KITTY_WINDOW_ID = '86';
   delete process.env.TUIOS_PANE_ID;
   try {
     expect(await runToolCommand(['snapshot'])).toBe(1);
   } finally {
     console.error = originalError;
-    if (prev.sock === undefined) delete process.env.AWRIT_IPC_SOCKET;
-    else process.env.AWRIT_IPC_SOCKET = prev.sock;
+    if (prev.sock === undefined) delete process.env.LUMEK_IPC_SOCKET;
+    else process.env.LUMEK_IPC_SOCKET = prev.sock;
     if (prev.win === undefined) delete process.env.KITTY_WINDOW_ID;
     else process.env.KITTY_WINDOW_ID = prev.win;
     if (prev.tuios === undefined) delete process.env.TUIOS_PANE_ID;
@@ -136,7 +136,7 @@ test('never falls back to a viewer opened from another terminal window', async (
   }
   expect(asked).toEqual(['86']);
   expect(errors.join('\n')).toBe(
-    'No viewer is open in this terminal window. Open one with: awrit show URL --mode split --json',
+    'No viewer is open in this terminal window. Open one with: lumek show URL --mode split --json',
   );
 });
 
@@ -153,7 +153,7 @@ test('parseToolArgs reads name, JSON input and pane flags', () => {
   });
   expect(() => parseToolArgs(['click', '{bad'])).toThrow('Input must be a JSON object');
   expect(() => parseToolArgs(['click', '[1]'])).toThrow('Input must be a JSON object');
-  expect(() => parseToolArgs([])).toThrow('Usage: awrit tool');
+  expect(() => parseToolArgs([])).toThrow('Usage: lumek tool');
   expect(() => parseToolArgs(['click', '{}', 'extra'])).toThrow('Unexpected argument: extra');
   expect(() => parseToolArgs(['text', '--pane'])).toThrow('Missing value for --pane');
   expect(() => parseToolArgs(['--bogus', 'text'])).toThrow('Unknown option: --bogus');
@@ -162,7 +162,7 @@ test('parseToolArgs reads name, JSON input and pane flags', () => {
 
 describe('runToolCommand usage errors', () => {
   const cases: [string[], string][] = [
-    [[], 'Usage: awrit tool'],
+    [[], 'Usage: lumek tool'],
     [['text', '--pane', '--bogus'], 'Missing value for --pane'],
     [['navigate', 'notjson'], 'Input must be a JSON object'],
     [['navigate', '[1]'], 'Input must be a JSON object'],
@@ -206,11 +206,11 @@ describe('describeStatus', () => {
   });
 
   test('tells the agent to reuse the one viewer in this window', () => {
-    expect(describeStatus([viewer]).next).toContain('awrit tool text');
+    expect(describeStatus([viewer]).next).toContain('lumek tool text');
   });
 
   test('reports loading, review and ambiguous states instead of guessing', () => {
-    expect(describeStatus([{ ...viewer, loading: true }]).next).toContain('awrit tool wait');
+    expect(describeStatus([{ ...viewer, loading: true }]).next).toContain('lumek tool wait');
     expect(describeStatus([{ ...viewer, mode: 'android', serial: '172.17.183.47:5555' }]).next).toContain(
       'Android viewer open (172.17.183.47:5555)',
     );
@@ -223,7 +223,7 @@ describe('describeStatus', () => {
 
 describe('remote panes', () => {
   function runtimeDir(): string {
-    return fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-runtime-'));
+    return fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-runtime-'));
   }
 
   async function remotePane(
@@ -232,7 +232,7 @@ describe('remote panes', () => {
   ) {
     const runtime = runtimeDir();
     setEnv('XDG_RUNTIME_DIR', runtime);
-    setEnv('AWRIT_IPC_SOCKET', path.join(runtime, 'none.sock'));
+    setEnv('LUMEK_IPC_SOCKET', path.join(runtime, 'none.sock'));
     setEnv('KITTY_WINDOW_ID', windowId);
     setEnv('TUIOS_PANE_ID', undefined);
     const pane = await startRemotePane({
@@ -276,7 +276,7 @@ describe('remote panes', () => {
       calls.push({ type, payload });
       return { ok: true, source: 'remote' };
     });
-    setEnv('AWRIT_IPC_SOCKET', socketPath);
+    setEnv('LUMEK_IPC_SOCKET', socketPath);
     const original = console.log;
     console.log = () => {};
     try {
@@ -291,7 +291,7 @@ describe('remote panes', () => {
   test('keeps the existing no-viewer error when nothing can serve this window', async () => {
     const runtime = runtimeDir();
     setEnv('XDG_RUNTIME_DIR', runtime);
-    setEnv('AWRIT_IPC_SOCKET', path.join(runtime, 'none.sock'));
+    setEnv('LUMEK_IPC_SOCKET', path.join(runtime, 'none.sock'));
     setEnv('KITTY_WINDOW_ID', '7');
     const errors: string[] = [];
     const original = console.error;
@@ -303,7 +303,7 @@ describe('remote panes', () => {
       fs.rmSync(runtime, { recursive: true, force: true });
     }
     expect(errors).toEqual([
-      'No running Awrit viewer. Open a page first, for example: awrit show <url>',
+      'No running Lumek viewer. Open a page first, for example: lumek show <url>',
     ]);
   });
 

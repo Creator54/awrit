@@ -2,9 +2,9 @@ import os, pathlib, tempfile, subprocess, json, time, sys, shutil, shlex, socket
 
 PAGES = pathlib.Path(__file__).resolve().parent
 TB = os.environ.get('TB_BIN', 'terminal-browser')
-AWRIT = os.environ.get('AWRIT_BIN', 'awrit')
+LUMEK = os.environ.get('LUMEK_BIN', 'lumek')
 SECS = int(os.environ.get('SECS', '12'))
-which = sys.argv[1]  # tb | awrit
+which = sys.argv[1]  # tb | lumek
 page = sys.argv[2]   # static | anim | scroll
 
 root = pathlib.Path(tempfile.mkdtemp(prefix=f'bench-{which}-{page}-'))
@@ -31,12 +31,12 @@ env = dict(os.environ, DISPLAY=display, HOME=str(home), XDG_RUNTIME_DIR=str(runt
            ELECTRON_OZONE_PLATFORM_HINT='x11', TERMINAL_BROWSER_NO_TELEMETRY='1', DO_NOT_TRACK='1')
 env.pop('WAYLAND_DISPLAY', None)
 trace = root / 'trace.jsonl'
-env['AWRIT_TRACE_FRAMES'] = str(trace)
+env['LUMEK_TRACE_FRAMES'] = str(trace)
 url = f'file://{PAGES}/{page}.html'
 with socket.socket() as port_probe:
     port_probe.bind(('127.0.0.1', 0))
     debug_port = port_probe.getsockname()[1]
-cmd = shlex.join([TB, 'open', url] if which == 'tb' else [AWRIT, f'--debug-port={debug_port}', url])
+cmd = shlex.join([TB, 'open', url] if which == 'tb' else [LUMEK, f'--debug-port={debug_port}', url])
 dump = root / 'wire.bin'
 kitty = subprocess.Popen(['kitty', '--dump-bytes', str(dump), '--config', 'NONE', '-o', 'linux_display_server=x11', '-o', 'allow_remote_control=yes',
                           '-o', 'remember_window_size=no', '-o', 'initial_window_width=1400', '-o', 'initial_window_height=900',
@@ -103,7 +103,7 @@ try:
     print(json.dumps({'tool': which, 'page': page, 'first_composite_s': None if first is None else round(first, 2),
                       'gfx_cmds_per_s': round(ncmd / (w1 - w0), 1), 'bytes_per_s_to_terminal': round((b1 - b0) / dt), 'app_cpu_pct': round((c1 - c0) / tick / dt * 100, 1),
                       'kitty_cpu_pct': round((k1 - k0) / tick / dt * 100, 1), 'app_rss_mb': rss, 'procs': n}))
-    if which == 'awrit' and trace.exists():
+    if which == 'lumek' and trace.exists():
         # A writer may still be appending the final line; only read complete records.
         lines = [json.loads(l) for l in trace.read_text().splitlines(keepends=True) if l.endswith('\n') and l.strip()]
         # The first new bucket overlaps settling; keep only complete buckets.

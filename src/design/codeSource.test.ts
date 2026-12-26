@@ -8,7 +8,7 @@ import { readCodeSource, readCodeSnapshot } from './codeSource';
 import { validateFrozenSource } from './validation';
 
 test('generated source identity survives validation and excludes arbitrary pages', async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'awrit-provenance-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'lumek-provenance-'));
   try {
     const file = path.join(root, 'sample.ts');
     await fs.writeFile(file, 'hello');

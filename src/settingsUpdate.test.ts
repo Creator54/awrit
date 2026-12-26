@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 function createSessionHarness() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-settings-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-settings-'));
   tempDirs.push(dir);
   const settingsFile = path.join(dir, 'settings.json');
   const startUrl = pathToFileURL(path.join(dir, 'start.html')).href;

@@ -6,7 +6,7 @@ import { childExitCode } from './exitCode';
 import { colorsToTailwind, queryColors, terminalBackground, terminalScheme } from './kittyColors';
 
 function getElectronPath(): string {
-  if (process.env.AWRIT_ELECTRON) return process.env.AWRIT_ELECTRON;
+  if (process.env.LUMEK_ELECTRON) return process.env.LUMEK_ELECTRON;
   try {
     return String(require('electron'));
   } catch {
@@ -19,10 +19,10 @@ const RESET = '\x1b[0m';
 const BOLD_GREEN = '\x1b[1;32m';
 let launchArgs = process.argv.slice(2);
 
-process.env.AWRIT_LAUNCHER ??= resolve(__dirname, '../../awrit');
-process.env.AWRIT_SKILL_PATH ??= resolve(__dirname, '../../skills/awrit/SKILL.md');
-process.env.AWRIT_KITTEN_PATH ??= resolve(__dirname, '../../kittens/awrit.py');
-process.env.AWRIT_PLUGIN_ROOT ??= resolve(__dirname, '../..');
+process.env.LUMEK_LAUNCHER ??= resolve(__dirname, '../../lumek');
+process.env.LUMEK_SKILL_PATH ??= resolve(__dirname, '../../skills/lumek/SKILL.md');
+process.env.LUMEK_KITTEN_PATH ??= resolve(__dirname, '../../kittens/lumek.py');
+process.env.LUMEK_PLUGIN_ROOT ??= resolve(__dirname, '../..');
 if (
   (launchArgs[0] === 'snapshot' || launchArgs[0] === 'capture') &&
   !launchArgs.includes('--help')
@@ -36,13 +36,13 @@ if (
     external: ['electron'],
   });
   if (!result.success) throw new Error('Failed to build isolated capture entry');
-  process.env.AWRIT_CAPTURE_ENTRY = join(root, 'dist/captureMain.js');
-  process.env.AWRIT_ELECTRON = getElectronPath();
+  process.env.LUMEK_CAPTURE_ENTRY = join(root, 'dist/captureMain.js');
+  process.env.LUMEK_ELECTRON = getElectronPath();
 }
 
 // Restore caller cwd before importing ../args, which resolves relative paths at load time.
-if (process.env.AWRIT_CALLER_CWD) {
-  process.chdir(process.env.AWRIT_CALLER_CWD);
+if (process.env.LUMEK_CALLER_CWD) {
+  process.chdir(process.env.LUMEK_CALLER_CWD);
 }
 const { launchArgumentError, options, parseArgs } = await import('../args');
 const { runPresentationCli } = await import('../presentation/cli');
@@ -115,7 +115,7 @@ if (options.help) {
 if (options.version) {
   const version = (await $`git rev-parse --short HEAD`.cwd(resolve(__dirname, '../../')).quiet()).text().trim();
   if (stdout.isTTY) {
-    stdout.write(`${BOLD_GREEN}awrit${RESET} ${version}\n`);
+    stdout.write(`${BOLD_GREEN}lumek${RESET} ${version}\n`);
   } else {
     stdout.write(version);
   }
@@ -219,9 +219,9 @@ const needsToolbarBuild = options.rebuild || !(await distVersion.exists()) || (a
       if (!colors) {
         console.error('Failed to query terminal colors');
       } else {
-        process.env.AWRIT_TERMINAL_SCHEME = terminalScheme(colors);
+        process.env.LUMEK_TERMINAL_SCHEME = terminalScheme(colors);
         const background = terminalBackground(colors);
-        if (background) process.env.AWRIT_TERMINAL_BACKGROUND = background;
+        if (background) process.env.LUMEK_TERMINAL_BACKGROUND = background;
         if (needsToolbarBuild) await Bun.write(join(root, 'dist/kitty.css'), colorsToTailwind(colors));
         didQueryColors = true;
       }
@@ -232,7 +232,7 @@ const needsToolbarBuild = options.rebuild || !(await distVersion.exists()) || (a
   // TODO: figure out why this isn't reliable for some users
   if (!didQueryColors) {
     // empty placeholder required for building in case of failure
-    process.env.AWRIT_TERMINAL_SCHEME = 'dark';
+    process.env.LUMEK_TERMINAL_SCHEME = 'dark';
     if (needsToolbarBuild) await Bun.write(join(root, 'dist/kitty.css'), '');
   }
 }
@@ -258,8 +258,8 @@ const server = isDev ? (await import('./devServer')).server : undefined;
 await server?.listen();
 
 const electronPath = getElectronPath();
-process.env.AWRIT_ELECTRON = electronPath;
-process.env.AWRIT_OWNER_ENTRY = join(root, 'dist/browserOwner/main.js');
+process.env.LUMEK_ELECTRON = electronPath;
+process.env.LUMEK_OWNER_ENTRY = join(root, 'dist/browserOwner/main.js');
 
 const terminalClientEntry = join(root, 'dist/terminal/main.js');
 const clientArgs = [process.execPath, terminalClientEntry, ...launchArgs];
@@ -269,8 +269,8 @@ children.push([
   Bun.spawn(clientArgs, {
     env: {
       ...process.env,
-      AWRIT_ELECTRON: String(electronPath),
-      AWRIT_OWNER_ENTRY: join(root, 'dist/browserOwner/main.js'),
+      LUMEK_ELECTRON: String(electronPath),
+      LUMEK_OWNER_ENTRY: join(root, 'dist/browserOwner/main.js'),
     },
     stdio: ['inherit', 'inherit', 'inherit'],
     serialization: 'json',

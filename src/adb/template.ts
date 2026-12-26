@@ -21,7 +21,7 @@ export function getAdbHtml(
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Awrit ADB: ${deviceName.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</title>
+<title>Lumek ADB: ${deviceName.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</title>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -210,8 +210,8 @@ function setControlsVisible(visible) {
     controlsToggle.setAttribute('aria-expanded', String(visible));
     controlTip.hidden = true;
     (visible ? controls.querySelector('button') : img).focus();
-    if (typeof window !== 'undefined' && window.awrit && typeof window.awrit.setAdbControlsVisible === 'function') {
-        window.awrit.setAdbControlsVisible(visible);
+    if (typeof window !== 'undefined' && window.lumek && typeof window.lumek.setAdbControlsVisible === 'function') {
+        window.lumek.setAdbControlsVisible(visible);
     }
 }
 controlsToggle.onclick = () => setControlsVisible(controls.hidden);
@@ -230,7 +230,7 @@ function applyAndroidKeys(cfg) {
     for (const [action, key] of Object.entries(ANDROID.keys)) LEADER_ACTIONS[String(key).toLowerCase()] = action;
 }
 applyAndroidKeys(ANDROID);
-window.__awritSetAndroidKeys = applyAndroidKeys;
+window.__lumekSetAndroidKeys = applyAndroidKeys;
 let leaderPending = false;
 let leaderTimer = null;
 
@@ -434,7 +434,7 @@ document.addEventListener('keydown', (e) => {
     // Buttons handle Enter/Space themselves
     if (e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
 
-    // Ctrl+A/X/Z/Y/F edit on the phone; Ctrl+Shift+C copies (plain Ctrl+C quits Awrit).
+    // Ctrl+A/X/Z/Y/F edit on the phone; Ctrl+Shift+C copies (plain Ctrl+C quits Lumek).
     if (e.ctrlKey && !e.altKey && !e.metaKey) {
         const char = e.key.toLowerCase();
         const code = e.shiftKey ? (char === 'c' ? 31 : undefined) : CTRL_ANDROID_CODES[char];
@@ -444,7 +444,7 @@ document.addEventListener('keydown', (e) => {
             postControl('/key', { keycodes: [KEYCODE_CTRL_LEFT, code] });
             return;
         }
-        // Let other Ctrl keys (like Ctrl+R, Ctrl+W, Ctrl+Q) pass to awrit
+        // Let other Ctrl keys (like Ctrl+R, Ctrl+W, Ctrl+Q) pass to lumek
         return;
     }
 

@@ -28,5 +28,5 @@ jobs:
       - run: bun run lint
       # Android manager tests need podman/adb from the Nix shell; run the rest.
       - run: bun test $(git ls-files 'src/*.test.ts' 'src/**/*.test.ts' | grep -v '^src/adb/' | tr '\n' ' ')
-      - run: python3 -I tests/awrit-kitten-test.py
+      - run: python3 -I tests/lumek-kitten-test.py
       - run: sh packaging/build-native.sh

@@ -208,8 +208,8 @@ export function createInputHandler(
         if (adbInput && keyCode === 'c' && mods.length === 1 && mods[0] === 'control') {
           return false;
         }
-        // Phone typing has no DOM input for Vim bindings to detect; modifier shortcuts still reach Awrit first.
-        // Terminal-style Ctrl+Shift+C copies on the phone; Awrit's page copy has no text to copy here.
+        // Phone typing has no DOM input for Vim bindings to detect; modifier shortcuts still reach Lumek first.
+        // Terminal-style Ctrl+Shift+C copies on the phone; Lumek's page copy has no text to copy here.
         const phoneCopy =
           keyCode === 'c' &&
           mods.length === 2 &&

@@ -11,8 +11,8 @@ test('picker launches isolated local entry without shell interpolation or owner 
     uploadPickerCommand(
       'phoenix',
       {
-        AWRIT_ELECTRON: '/runtime/electron',
-        AWRIT_OWNER_ENTRY: '/runtime/dist/browserOwner/main.js',
+        LUMEK_ELECTRON: '/runtime/electron',
+        LUMEK_OWNER_ENTRY: '/runtime/dist/browserOwner/main.js',
       },
       '/ignored',
     ),
@@ -20,7 +20,7 @@ test('picker launches isolated local entry without shell interpolation or owner 
     command: '/runtime/electron',
     args: ['/runtime/dist/remote/pickerMain.js', 'phoenix'],
   });
-  expect(() => uploadPickerCommand('host;evil', { AWRIT_ELECTRON: 'electron' }, '/cli')).toThrow();
+  expect(() => uploadPickerCommand('host;evil', { LUMEK_ELECTRON: 'electron' }, '/cli')).toThrow();
   expect(() => uploadPickerCommand('host', {}, '/cli')).toThrow();
 });
 test('only one absolute local chosen path is accepted; empty response means cancel', () => {
@@ -37,8 +37,8 @@ test('only one absolute local chosen path is accepted; empty response means canc
 });
 
 const PICKER_ENV: NodeJS.ProcessEnv = {
-  AWRIT_ELECTRON: '/runtime/electron',
-  AWRIT_OWNER_ENTRY: '/runtime/dist/browserOwner/main.js',
+  LUMEK_ELECTRON: '/runtime/electron',
+  LUMEK_OWNER_ENTRY: '/runtime/dist/browserOwner/main.js',
 };
 
 /** A child_process stand-in: writes `stdout`, then closes, unless told to wait for a kill. */
@@ -102,7 +102,7 @@ test('the chooser does not exist without a local Electron runtime', () => {
 });
 
 test('an approved pick resolves to an open source with the mime of its extension', async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'awrit-picker-test-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lumek-picker-test-'));
   try {
     const cases: ReadonlyArray<readonly [string, string]> = [
       ['picked.png', 'image/png'],
@@ -161,7 +161,7 @@ test('a picker result that is not one absolute path is refused', async () => {
 });
 
 test('a file outside the allowed mime set is refused before any offer', async () => {
-  const file = path.join(os.tmpdir(), 'awrit-picker-test-unknown.heic');
+  const file = path.join(os.tmpdir(), 'lumek-picker-test-unknown.heic');
   const fake = fakeSpawn(JSON.stringify({ file }));
   const chooser = createUploadChooser(PICKER_ENV, fake.spawn);
   await expect(chooser?.('phoenix', new AbortController().signal)).rejects.toThrow(
@@ -189,7 +189,7 @@ test('an already aborted request spawns nothing', async () => {
 });
 
 test('ssh alias characters the command allows are accepted, including @', () => {
-  const env = { AWRIT_ELECTRON: '/usr/bin/electron' };
-  const cmd = uploadPickerCommand('host-2_@pool', env, '/usr/bin/awrit');
+  const env = { LUMEK_ELECTRON: '/usr/bin/electron' };
+  const cmd = uploadPickerCommand('host-2_@pool', env, '/usr/bin/lumek');
   expect(cmd.args[cmd.args.length - 1]).toBe('host-2_@pool');
 });

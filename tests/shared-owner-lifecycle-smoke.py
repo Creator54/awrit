@@ -1,7 +1,7 @@
 """Real Electron lifecycle checks. Build dist/browserOwner/main.js first.
 
-Run with AWRIT_ELECTRON pointing to Electron, or electron available on PATH.
-Uses disposable storage; never touches the installed Awrit profile.
+Run with LUMEK_ELECTRON pointing to Electron, or electron available on PATH.
+Uses disposable storage; never touches the installed Lumek profile.
 """
 import hashlib
 import json
@@ -16,18 +16,18 @@ import time
 
 repo = Path(__file__).resolve().parents[1]
 entry = repo / 'dist/browserOwner/main.js'
-electron = os.environ.get('AWRIT_ELECTRON') or shutil.which('electron')
+electron = os.environ.get('LUMEK_ELECTRON') or shutil.which('electron')
 if not electron or not entry.is_file():
-    raise SystemExit('Build owner bundle and provide AWRIT_ELECTRON or electron on PATH')
+    raise SystemExit('Build owner bundle and provide LUMEK_ELECTRON or electron on PATH')
 if os.uname().sysname != 'Linux':
     raise SystemExit('This lifecycle smoke currently verifies Linux only')
-root = Path(tempfile.mkdtemp(prefix='awrit-owner-lifecycle-'))
+root = Path(tempfile.mkdtemp(prefix='lumek-owner-lifecycle-'))
 print(root, flush=True)
 env = dict(os.environ, HOME=str(root), XDG_CONFIG_HOME=str(root / 'config'),
-           XDG_DATA_HOME=str(root / 'data'), AWRIT_IPC_SOCKET=str(root / 'agent.sock'))
-identity = hashlib.sha256(str(root / 'data/awrit').encode()).hexdigest()[:20]
+           XDG_DATA_HOME=str(root / 'data'), LUMEK_IPC_SOCKET=str(root / 'agent.sock'))
+identity = hashlib.sha256(str(root / 'data/lumek').encode()).hexdigest()[:20]
 transport_dir = Path(os.environ.get('XDG_RUNTIME_DIR') or tempfile.gettempdir())
-transport = transport_dir / f'awrit-owner-{os.getuid()}-{identity}' / 'terminal.sock'
+transport = transport_dir / f'lumek-owner-{os.getuid()}-{identity}' / 'terminal.sock'
 children = []
 log = open(root / 'owner.log', 'w')
 

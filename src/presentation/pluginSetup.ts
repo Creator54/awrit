@@ -3,7 +3,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
-const INSTALL = 'Install Claude Code plugin (awrit-chat)';
+const INSTALL = 'Install Claude Code plugin (lumek-chat)';
 const SKIP = 'Skip';
 
 export type Exec = (file: string, args: string[]) => Promise<void>;
@@ -25,9 +25,9 @@ export interface PluginSetupReceipt {
 }
 
 export function pluginRoot(env: NodeJS.ProcessEnv): string {
-  if (env.AWRIT_PLUGIN_ROOT) return env.AWRIT_PLUGIN_ROOT;
-  if (env.AWRIT_CHAT_PLUGIN_DIR) return path.resolve(env.AWRIT_CHAT_PLUGIN_DIR, '../..');
-  throw new Error('Plugin root is missing; run through the Awrit launcher');
+  if (env.LUMEK_PLUGIN_ROOT) return env.LUMEK_PLUGIN_ROOT;
+  if (env.LUMEK_CHAT_PLUGIN_DIR) return path.resolve(env.LUMEK_CHAT_PLUGIN_DIR, '../..');
+  throw new Error('Plugin root is missing; run through the Lumek launcher');
 }
 
 const defaultExec: Exec = async (file, args) => {
@@ -48,7 +48,7 @@ export async function setupPlugins(options: PluginSetupOptions): Promise<PluginS
   }
   const commands = [
     ['plugin', 'marketplace', 'add', root],
-    ['plugin', 'install', 'awrit-chat@awrit'],
+    ['plugin', 'install', 'lumek-chat@lumek'],
   ];
   if (!yes && select('Plugins', [INSTALL, SKIP]) !== INSTALL) {
     return { installed: false, dryRun, commands: [] };
@@ -62,8 +62,8 @@ export async function uninstallPlugins(
 ): Promise<PluginSetupReceipt> {
   const { dryRun, exec = defaultExec } = options;
   const commands = [
-    ['plugin', 'uninstall', 'awrit-chat@awrit'],
-    ['plugin', 'marketplace', 'remove', 'awrit'],
+    ['plugin', 'uninstall', 'lumek-chat@lumek'],
+    ['plugin', 'marketplace', 'remove', 'lumek'],
   ];
   if (!dryRun) {
     for (const args of commands) {

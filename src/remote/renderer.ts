@@ -56,7 +56,7 @@ function imageNumber(id: string): number | undefined {
  */
 export function createRemoteRenderer(deps: RemoteRendererDeps): RemoteRenderer {
   const { terminal, epoch, credit } = deps;
-  const directory = createTemporaryDirectory('tty-graphics-protocol-awrit-');
+  const directory = createTemporaryDirectory('tty-graphics-protocol-lumek-');
   const pending = new Map<string, Surface>();
   const initializationReplies = new Set<string>();
   const cached = new Map<Surface, MediaFrame>();

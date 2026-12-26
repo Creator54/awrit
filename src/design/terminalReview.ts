@@ -5,7 +5,7 @@ import fs from 'node:fs';
 export const TERMINAL_ID = /^(?:[1-9][0-9]{0,9}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
 export function terminalReviewTarget(windowId: string, imagePath: string): string {
-  const target = `awrit://terminal-review/${windowId}?image=${encodeURIComponent(imagePath)}`;
+  const target = `lumek://terminal-review/${windowId}?image=${encodeURIComponent(imagePath)}`;
   parseTerminalReviewTarget(target);
   return target;
 }
@@ -26,7 +26,7 @@ export function readTerminalCapture(imagePath: string): Buffer {
 
 /** Internal local handoff, never a navigable web page. */
 export function parseTerminalReviewTarget(target: string): { windowId: string; imagePath: string } | undefined {
-  if (!target.startsWith('awrit://terminal-review')) return undefined;
+  if (!target.startsWith('lumek://terminal-review')) return undefined;
   const url = new URL(target);
   const windowId = url.pathname.slice(1);
   const imagePath = url.searchParams.get('image') ?? '';

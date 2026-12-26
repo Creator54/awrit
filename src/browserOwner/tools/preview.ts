@@ -42,14 +42,14 @@ const leases = new WeakMap<WebContents, { agent: string; until: number; timer?: 
 const SHADOW_CSS = `
 .cursor { position: fixed; left: 0; top: 0; opacity: 1; will-change: transform; }
 .cursor > .ripple { animation: awrit-ripple 1.8s ease-out infinite; }
-.cursor > svg { animation: awrit-bob 3s ease-in-out infinite alternate; }
-@keyframes awrit-bob { from { transform: translateY(0); } to { transform: translateY(2px); } }
+.cursor > svg { animation: lumek-bob 3s ease-in-out infinite alternate; }
+@keyframes lumek-bob { from { transform: translateY(0); } to { transform: translateY(2px); } }
 .halo { position: fixed; left: 0; top: 0; width: 44px; height: 44px; margin: -22px 0 0 -22px;
-  border-radius: 50%; pointer-events: none; animation: awrit-halo 2.4s ease-in-out infinite alternate;
+  border-radius: 50%; pointer-events: none; animation: lumek-halo 2.4s ease-in-out infinite alternate;
   background: radial-gradient(circle, rgba(96, 165, 250, .4), rgba(96, 165, 250, .14) 50%, rgba(96, 165, 250, 0) 70%); }
-@keyframes awrit-halo { from { transform: scale(.9); opacity: .7; } to { transform: scale(1.1); opacity: 1; } }
+@keyframes lumek-halo { from { transform: scale(.9); opacity: .7; } to { transform: scale(1.1); opacity: 1; } }
 .cursor svg { display: block; transform-origin: top left; }
-.cursor.pressed svg { animation: awrit-press .18s ease-out; }
+.cursor.pressed svg { animation: lumek-press .18s ease-out; }
 .chip { position: absolute; padding: 3px 8px; border-radius: 6px; background: #111827; color: #f9fafb;
   font: 11px/1.4 -apple-system, system-ui, sans-serif; white-space: nowrap; max-width: 280px;
   overflow: hidden; text-overflow: ellipsis; box-shadow: 0 0 0 1px rgba(96, 165, 250, .5), 0 2px 8px rgba(0, 0, 0, .25); }
@@ -63,22 +63,22 @@ const SHADOW_CSS = `
   border-radius: 8px; background: rgba(37, 99, 235, .12); opacity: 1; transition: opacity .35s ease;
   box-shadow: 0 0 30px rgba(59, 130, 246, .6), inset 0 0 22px rgba(59, 130, 246, .25); }
 .area.observation { border: 0; background: transparent; box-shadow: none; animation: none; }
-@keyframes awrit-press { 40% { transform: scale(.82); } }
+@keyframes lumek-press { 40% { transform: scale(.82); } }
 .burst { position: fixed; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
-  border: 2px solid rgba(59, 130, 246, .95); pointer-events: none; animation: awrit-burst .5s ease-out forwards; }
+  border: 2px solid rgba(59, 130, 246, .95); pointer-events: none; animation: lumek-burst .5s ease-out forwards; }
 .burst::after { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: rgba(96, 165, 250, .9); }
 .trail { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .trail path { fill: none; stroke-width: 1.5; stroke-linecap: round; }
-@keyframes awrit-burst { from { transform: scale(.4); opacity: 1; } to { transform: scale(4.5); opacity: 0; } }
-.chip.pop { animation: awrit-pop .22s cubic-bezier(.3, 1.6, .5, 1); transform-origin: left top; }
-@keyframes awrit-pop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes lumek-burst { from { transform: scale(.4); opacity: 1; } to { transform: scale(4.5); opacity: 0; } }
+.chip.pop { animation: lumek-pop .22s cubic-bezier(.3, 1.6, .5, 1); transform-origin: left top; }
+@keyframes lumek-pop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .ripple { position: fixed; left: 0; top: 0; width: 8px; height: 8px; margin: -4px 0 0 -4px;
   border-radius: 50%; border: 1.5px solid rgba(96, 165, 250, .6); opacity: 0; }
 .cursor > .ripple:nth-child(3) { animation-delay: .6s; }
 .cursor > .ripple:nth-child(4) { animation-delay: 1.2s; }
-.area.scoped { animation: awrit-breathe 2.4s ease-in-out infinite alternate; }
+.area.scoped { animation: lumek-breathe 2.4s ease-in-out infinite alternate; }
 @keyframes awrit-ripple { 0% { transform: scale(1); opacity: .6; } 100% { transform: scale(5); opacity: 0; } }
-@keyframes awrit-breathe {
+@keyframes lumek-breathe {
   from { box-shadow: 0 0 20px rgba(59, 130, 246, .5), 0 0 48px rgba(99, 102, 241, .22), inset 0 0 14px rgba(59, 130, 246, .2); }
   to { box-shadow: 0 0 34px rgba(129, 140, 248, .75), 0 0 72px rgba(99, 102, 241, .35), inset 0 0 24px rgba(59, 130, 246, .32); }
 }
@@ -105,7 +105,7 @@ function hostSetup(): string {
   return `
   const id = ${JSON.stringify(HOST_ID)};
   let host = document.getElementById(id);
-  if (host && !host.__awritRoot) { host.remove(); host = null; }
+  if (host && !host.__lumekRoot) { host.remove(); host = null; }
   if (!host) {
     host = document.createElement('div');
     host.id = id;
@@ -116,10 +116,10 @@ function hostSetup(): string {
     const style = document.createElement('style');
     style.textContent = ${JSON.stringify(SHADOW_CSS)};
     shadow.append(style);
-    host.__awritRoot = shadow;
+    host.__lumekRoot = shadow;
     document.documentElement.append(host);
   }
-  const root = host.__awritRoot;`;
+  const root = host.__lumekRoot;`;
 }
 
 function cursorCode(target: PreviewTarget, from: Point): string {
@@ -151,7 +151,7 @@ function cursorCode(target: PreviewTarget, from: Point): string {
   const tx = ${Number(target.x)}, ty = ${Number(target.y)};
   const dx = tx - fx, dy = ty - fy;
   const dist = Math.hypot(dx, dy);
-  host.__awritMove?.cancel();
+  host.__lumekMove?.cancel();
   cursor.style.transition = 'opacity .4s ease';
   cursor.style.opacity = '1';
   if (!reduce && dist > 6 && typeof cursor.animate === 'function') {
@@ -171,7 +171,7 @@ function cursorCode(target: PreviewTarget, from: Point): string {
       frames.push({ transform: 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)' });
     }
     cursor.style.transform = 'translate3d(${Number(target.x)}px, ${Number(target.y)}px, 0)';
-    host.__awritMove = cursor.animate(frames, {
+    host.__lumekMove = cursor.animate(frames, {
       duration,
       easing: 'cubic-bezier(.22, 1, .36, 1)',
     });
@@ -184,7 +184,7 @@ function cursorCode(target: PreviewTarget, from: Point): string {
     trail.setAttribute('class', 'trail');
     const defs = document.createElementNS(svgNs, 'defs');
     const grad = document.createElementNS(svgNs, 'linearGradient');
-    grad.id = 'awrit-trail-grad';
+    grad.id = 'lumek-trail-grad';
     grad.setAttribute('gradientUnits', 'userSpaceOnUse');
     grad.setAttribute('x1', fx.toFixed(1));
     grad.setAttribute('y1', fy.toFixed(1));
@@ -200,15 +200,15 @@ function cursorCode(target: PreviewTarget, from: Point): string {
     defs.append(grad);
     trail.append(defs);
     const arc = document.createElementNS(svgNs, 'path');
-    arc.setAttribute('stroke', 'url(#awrit-trail-grad)');
+    arc.setAttribute('stroke', 'url(#lumek-trail-grad)');
     arc.setAttribute('d', 'M ' + fx.toFixed(1) + ' ' + fy.toFixed(1) + ' Q ' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + tx.toFixed(1) + ' ' + ty.toFixed(1));
     trail.append(arc);
     root.insertBefore(trail, cursor);
     if (typeof trail.animate === 'function') {
       trail.animate([{ opacity: 1 }, { opacity: 0 }], { duration: duration + 320, easing: 'ease-out', fill: 'forwards' });
     }
-    clearTimeout(host.__awritTrailFade);
-    host.__awritTrailFade = setTimeout(() => { trail?.remove(); }, duration + 360);
+    clearTimeout(host.__lumekTrailFade);
+    host.__lumekTrailFade = setTimeout(() => { trail?.remove(); }, duration + 360);
   } else {
     cursor.style.transition = 'none';
     cursor.style.transform = 'translate3d(${Number(from.x)}px, ${Number(from.y)}px, 0)';
@@ -216,8 +216,8 @@ function cursorCode(target: PreviewTarget, from: Point): string {
     cursor.style.transition = reduce ? 'none' : 'transform .22s cubic-bezier(.22, 1, .36, 1), opacity .4s ease';
     cursor.style.transform = 'translate3d(${Number(target.x)}px, ${Number(target.y)}px, 0)';
   }
-  clearTimeout(host.__awritFade);
-  host.__awritFade = setTimeout(() => { cursor.style.opacity = '0'; }, ${AGENT_LINGER_MS + 3000});
+  clearTimeout(host.__lumekFade);
+  host.__lumekFade = setTimeout(() => { cursor.style.opacity = '0'; }, ${AGENT_LINGER_MS + 3000});
 })();`;
 }
 
@@ -261,8 +261,8 @@ function areaCode(area: PreviewArea, label: string, chipAt: Point): string {
   block.style.opacity = '0';
   void block.offsetWidth;
   block.style.opacity = '1';
-  clearTimeout(host.__awritAreaFade);
-  host.__awritAreaFade = setTimeout(() => { block.style.opacity = '0'; }, 900);
+  clearTimeout(host.__lumekAreaFade);
+  host.__lumekAreaFade = setTimeout(() => { block.style.opacity = '0'; }, 900);
 })();`;
 }
 
@@ -311,11 +311,11 @@ export function markAgentActivity(wc: WebContents, agent?: string, drawCursor = 
     edge.classList.add('framed');
   };
   fit();
-  if (!host.__awritEdgeFit) { host.__awritEdgeFit = fit; addEventListener('resize', () => host.__awritEdgeFit()); }
-  host.__awritEdgeFit = fit;
+  if (!host.__lumekEdgeFit) { host.__lumekEdgeFit = fit; addEventListener('resize', () => host.__lumekEdgeFit()); }
+  host.__lumekEdgeFit = fit;
   edge.style.opacity = '1';
-  clearTimeout(host.__awritEdgeFade);
-  host.__awritEdgeFade = setTimeout(() => { edge.style.opacity = '0'; }, ${AGENT_LINGER_MS});
+  clearTimeout(host.__lumekEdgeFade);
+  host.__lumekEdgeFade = setTimeout(() => { edge.style.opacity = '0'; }, ${AGENT_LINGER_MS});
 })();` + (drawCursor && label ? cursorCode({ ...point, label }, point) : ''), true).catch(() => {
       // The page may be gone; presence is a courtesy.
     });
@@ -337,8 +337,8 @@ export function announceDeparture(wc: WebContents): void {
   if (!cursor) return;
   cursor.querySelector('.chip').textContent = ${JSON.stringify(`${lease.agent} left`)};
   cursor.style.opacity = '1';
-  clearTimeout(host.__awritFade);
-  host.__awritFade = setTimeout(() => { cursor.style.opacity = '0'; }, 2500);
+  clearTimeout(host.__lumekFade);
+  host.__lumekFade = setTimeout(() => { cursor.style.opacity = '0'; }, 2500);
 })();`, true).catch(() => {
       // The page may be gone.
     });
@@ -461,8 +461,8 @@ export async function showNavigatePreview(wc: WebContents, url: string, ms: numb
   pill.textContent = ${JSON.stringify(url)};
   pill.style.opacity = '1';
   pill.style.transform = 'translateY(0)';
-  clearTimeout(host.__awritPill);
-  host.__awritPill = setTimeout(() => { pill.style.opacity = '0'; pill.style.transform = 'translateY(-8px)'; }, ${ms + 400});
+  clearTimeout(host.__lumekPill);
+  host.__lumekPill = setTimeout(() => { pill.style.opacity = '0'; pill.style.transform = 'translateY(-8px)'; }, ${ms + 400});
 })();`,
       true,
     );

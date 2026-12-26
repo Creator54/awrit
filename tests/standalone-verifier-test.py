@@ -13,9 +13,9 @@ class ArtifactTest(unittest.TestCase):
     def test_integrity_and_nix_rejection(self):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
-            files = ['bin/awrit', 'lib/awrit/dist/browserOwner/main.js',
-                     'lib/awrit/dist/terminal/main.js', 'lib/awrit/runtime/node/bin/node',
-                     'lib/awrit/node_modules/awrit-native-rs/test.node']
+            files = ['bin/lumek', 'lib/lumek/dist/browserOwner/main.js',
+                     'lib/lumek/dist/terminal/main.js', 'lib/lumek/runtime/node/bin/node',
+                     'lib/lumek/node_modules/awrit-native-rs/test.node']
             for name in files:
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)

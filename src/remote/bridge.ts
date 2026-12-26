@@ -40,7 +40,7 @@ const defaultConnect = (socketPath: string) => net.connect(socketPath);
 
 /** The owner entry; its hash names the supervisor this bridge and that owner share. */
 export function remoteOwnerEntry(env: NodeJS.ProcessEnv, cliPath: string): string {
-  return env.AWRIT_OWNER_ENTRY ?? path.resolve(path.dirname(cliPath), 'browserOwner/main.js');
+  return env.LUMEK_OWNER_ENTRY ?? path.resolve(path.dirname(cliPath), 'browserOwner/main.js');
 }
 
 /** Electron argv for the remote owner. The bridge runs from dist/presentation-cli.js, beside dist/browserOwner/. */
@@ -48,8 +48,8 @@ export function remoteOwnerCommand(
   env: NodeJS.ProcessEnv,
   cliPath: string,
 ): { electron: string; args: string[] } {
-  const electron = env.AWRIT_ELECTRON;
-  if (!electron) throw new Error('AWRIT_ELECTRON is required to start the Awrit remote owner');
+  const electron = env.LUMEK_ELECTRON;
+  if (!electron) throw new Error('LUMEK_ELECTRON is required to start the Lumek remote owner');
   const entry = remoteOwnerEntry(env, cliPath);
   // Ozone picks its platform before app code runs, so the switch must be on the command line,
   // after the entry: the owner reads its build identity from argv[1].
@@ -64,7 +64,7 @@ export function remoteOwnerCommand(
 /** The headless Node Android owner entry; it never starts Electron. */
 export function remoteAndroidOwnerEntry(env: NodeJS.ProcessEnv, cliPath: string): string {
   return (
-    env.AWRIT_ANDROID_OWNER_ENTRY ?? path.resolve(path.dirname(cliPath), 'remote/androidOwner.js')
+    env.LUMEK_ANDROID_OWNER_ENTRY ?? path.resolve(path.dirname(cliPath), 'remote/androidOwner.js')
   );
 }
 
@@ -156,7 +156,7 @@ export async function runBridge(options: BridgeOptions): Promise<number> {
     kind = parseRemoteOwnerKind(options.kind ?? 'browser');
   } catch (error) {
     stderr.write(
-      `awrit remote-bridge: ${error instanceof Error ? error.message : 'bad channel'}\n`,
+      `lumek remote-bridge: ${error instanceof Error ? error.message : 'bad channel'}\n`,
     );
     return 2;
   }
@@ -166,11 +166,11 @@ export async function runBridge(options: BridgeOptions): Promise<number> {
     socket = await connectSocket(options.socketPath, connect);
   } catch (firstError) {
     const ownerManaged =
-      options.launchOwner !== undefined || kind === 'android' || process.env.AWRIT_ELECTRON;
+      options.launchOwner !== undefined || kind === 'android' || process.env.LUMEK_ELECTRON;
     if (channel === 'bulk' || !ownerManaged) {
       const reason = firstError instanceof Error ? firstError.message : String(firstError);
       stderr.write(
-        `awrit remote-bridge: cannot reach the Awrit remote supervisor at ${options.socketPath} (${channel} channel): ${reason}\n`,
+        `lumek remote-bridge: cannot reach the Lumek remote supervisor at ${options.socketPath} (${channel} channel): ${reason}\n`,
       );
       return 1;
     }
@@ -180,7 +180,7 @@ export async function runBridge(options: BridgeOptions): Promise<number> {
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       stderr.write(
-        `awrit remote-bridge: cannot reach the Awrit remote supervisor at ${options.socketPath} (${channel} channel): ${reason}\n`,
+        `lumek remote-bridge: cannot reach the Lumek remote supervisor at ${options.socketPath} (${channel} channel): ${reason}\n`,
       );
       return 1;
     }
@@ -223,7 +223,7 @@ export async function runBridge(options: BridgeOptions): Promise<number> {
     const onSocketFinish = () => finish(0);
     const onSocketClose = () => finish(0);
     const onSocketError = (error: Error) => {
-      stderr.write(`awrit remote-bridge: channel failed: ${error.message}\n`);
+      stderr.write(`lumek remote-bridge: channel failed: ${error.message}\n`);
       finish(1);
     };
     options.stdin.on('data', onStdinData);

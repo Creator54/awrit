@@ -20,14 +20,14 @@ frameTrace.record('total', frameTrace.now());
 `;
 
 test('overlay timing flushes independently without counting content frames', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-trace-overlay-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-trace-overlay-'));
   try {
     const out = path.join(dir, 'trace.jsonl');
     const result = spawnSync(process.execPath, ['-e', `
       import { frameTrace } from ${JSON.stringify(path.join(import.meta.dir, 'frameTrace.ts'))};
       await Bun.sleep(1100);
       frameTrace.record('overlay', frameTrace.now());
-    `], { env: { ...process.env, AWRIT_TRACE_FRAMES: out } });
+    `], { env: { ...process.env, LUMEK_TRACE_FRAMES: out } });
     expect(result.status).toBe(0);
     const line = JSON.parse(readFileSync(out, 'utf8').trim());
     expect(line.frames).toBe(0);
@@ -39,7 +39,7 @@ test('overlay timing flushes independently without counting content frames', () 
 });
 
 test('sink encoding flushes without local paints and separates surfaces', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-trace-sink-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-trace-sink-'));
   try {
     const out = path.join(dir, 'trace.jsonl');
     const result = spawnSync(process.execPath, ['-e', `
@@ -49,7 +49,7 @@ test('sink encoding flushes without local paints and separates surfaces', () => 
       frameTrace.encoded('toolbar', frameTrace.now());
       await Bun.sleep(1100);
       frameTrace.encoded('toolbar', frameTrace.now());
-    `], { env: { ...process.env, AWRIT_TRACE_FRAMES: out } });
+    `], { env: { ...process.env, LUMEK_TRACE_FRAMES: out } });
     expect(result.status).toBe(0);
     const [line, next] = readFileSync(out, 'utf8').trim().split('\n').map((entry) => JSON.parse(entry));
     expect(line.frames).toBe(0);
@@ -62,11 +62,11 @@ test('sink encoding flushes without local paints and separates surfaces', () => 
   }
 });
 
-test('writes a summary line when AWRIT_TRACE_FRAMES is set and nothing otherwise', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-trace-'));
+test('writes a summary line when LUMEK_TRACE_FRAMES is set and nothing otherwise', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-trace-'));
   try {
     const out = path.join(dir, 'trace.jsonl');
-    spawnSync(process.execPath, ['-e', script], { env: { ...process.env, AWRIT_TRACE_FRAMES: out } });
+    spawnSync(process.execPath, ['-e', script], { env: { ...process.env, LUMEK_TRACE_FRAMES: out } });
     const [line, next] = readFileSync(out, 'utf8').trim().split('\n').map((entry) => JSON.parse(entry));
     expect(line.frames).toBe(1);
     expect(line.path).toBe('animated');
@@ -84,7 +84,7 @@ test('writes a summary line when AWRIT_TRACE_FRAMES is set and nothing otherwise
     expect(next.skippedByReason).toEqual({ credit: 0, inactive: 0, destroyed: 0, noPaint: 0 });
 
     const env = { ...process.env };
-    delete env.AWRIT_TRACE_FRAMES;
+    delete env.LUMEK_TRACE_FRAMES;
     const off = path.join(dir, 'off.jsonl');
     spawnSync(process.execPath, ['-e', script], { env });
     expect(existsSync(off)).toBe(false);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify Awrit's kitten overlay preserves a padded source in isolated Kitty.
+"""Verify Lumek's kitten overlay preserves a padded source in isolated Kitty.
 Run with TMPDIR set to the session scratchpad and --evidence-dir inside it.
 Uses a fake viewer: no device, browser, host terminal or user config is changed.
 """
@@ -21,7 +21,7 @@ def main():
     args = parser.parse_args()
     evidence = Path(args.evidence_dir).resolve()
     evidence.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='awrit-spacing-') as directory:
+    with tempfile.TemporaryDirectory(prefix='lumek-spacing-') as directory:
         directory = Path(directory)
         viewer = directory / 'viewer.sh'
         viewer.write_text("#!/bin/sh\nprintf '\\033[47m\\033[2J\\033[HOVERLAY'\nsleep 120\n")
@@ -29,9 +29,9 @@ def main():
         source = directory / 'source.sh'
         source.write_text("#!/bin/sh\nprintf '\\033[47m\\033[2J\\033[HSOURCE'\nsleep 120\n")
         source.chmod(0o700)
-        endpoint = f'unix:@awrit-spacing-{os.getpid()}'
-        env = {k: v for k, v in os.environ.items() if not k.startswith(('KITTY_', 'AWRIT_', 'CLAUDE', 'CODEX'))}
-        env.update(HOME=str(directory), AWRIT_LAUNCHER=str(viewer))
+        endpoint = f'unix:@lumek-spacing-{os.getpid()}'
+        env = {k: v for k, v in os.environ.items() if not k.startswith(('KITTY_', 'LUMEK_', 'CLAUDE', 'CODEX'))}
+        env.update(HOME=str(directory), LUMEK_LAUNCHER=str(viewer))
         kitty = subprocess.Popen([
             'kitty', '--config', 'NONE', '-o', 'allow_remote_control=yes',
             '-o', 'window_padding_width=20', '-o', 'background=#223344',
@@ -65,7 +65,7 @@ def main():
             source_id = original['id']
             wait(lambda: 'SOURCE' in rc('get-text', '--match', f'id:{source_id}'))
             rc('screenshot', str(evidence / 'source-before.png'))
-            rc('kitten', '--match', f'id:{source_id}', str(ROOT / 'kittens' / 'awrit.py'), 'overlay', 'https://example.invalid')
+            rc('kitten', '--match', f'id:{source_id}', str(ROOT / 'kittens' / 'lumek.py'), 'overlay', 'https://example.invalid')
             overlay = wait(lambda: next((w for w in windows() if w['id'] != source_id), None))
             overlay_id = overlay['id']
             wait(lambda: 'OVERLAY' in rc('get-text', '--match', f'id:{overlay_id}'))

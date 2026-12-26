@@ -13,12 +13,12 @@ import {
 } from './startPage';
 
 describe('startPage', () => {
-  test('matches awrit://start URLs only', () => {
-    expect(isStartPageUrl('awrit://start')).toBe(true);
-    expect(isStartPageUrl('awrit://start/')).toBe(true);
-    expect(isStartPageUrl('awrit://start?x=1')).toBe(true);
+  test('matches lumek://start URLs only', () => {
+    expect(isStartPageUrl('lumek://start')).toBe(true);
+    expect(isStartPageUrl('lumek://start/')).toBe(true);
+    expect(isStartPageUrl('lumek://start?x=1')).toBe(true);
     expect(isStartPageUrl('https://www.google.com/')).toBe(false);
-    expect(isStartPageUrl('awrit://starter')).toBe(false);
+    expect(isStartPageUrl('lumek://starter')).toBe(false);
   });
 
   test('validates search engine template and falls back safely', () => {
@@ -54,7 +54,7 @@ describe('startPage', () => {
   });
 
   test('writeStartPageFile writes file URL and skips redundant rewrites', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'awrit-start-'));
+    const dir = mkdtempSync(path.join(tmpdir(), 'lumek-start-'));
     try {
       const url1 = writeStartPageFile(dir, DEFAULT_SEARCH_ENGINE, '#101010', 'dark');
       expect(url1.startsWith('file://')).toBe(true);
@@ -66,7 +66,7 @@ describe('startPage', () => {
       writeStartPageFile(dir, 'https://duckduckgo.com/?q=%s', '#101010', 'dark');
       const html = readFileSync(file, 'utf8');
       expect(html).toContain('Search DuckDuckGo or enter address');
-      expect(html).toContain('window.__awritSetEngine=');
+      expect(html).toContain('window.__lumekSetEngine=');
       const match = html.match(/f\.addEventListener\('submit',e=>\{([\s\S]*?)\}\);/);
       if (!match) throw new Error('start page submit handler missing');
       const submit = (value: string) => {
@@ -90,7 +90,7 @@ describe('startPage', () => {
       expect(submit('about: something')).toBe('https://duckduckgo.com/?q=about%3A%20something');
       expect(submit('MAILTO:a@b.com')).toBe('MAILTO:a@b.com');
       expect(html).toContain('apply(e,true,true)');
-      expect(html).toContain('window.__awritSetEngine=function(id){apply(findEngine(id),true,false);};');
+      expect(html).toContain('window.__lumekSetEngine=function(id){apply(findEngine(id),true,false);};');
       const tabHandler = html.match(/document\.addEventListener\('keydown',e=>\{([\s\S]*?)\n\}\);/);
       if (!tabHandler) throw new Error('start page Tab handler missing');
       const input = { focus: () => { document.activeElement = input; } };

@@ -7,9 +7,9 @@ import { type ChosenUpload, openChosenUpload } from './uploadSource';
 export function uploadPickerCommand(host: string, env: NodeJS.ProcessEnv, cliPath: string) {
   // Mirrors ALIAS_PATTERN in sshCommand.ts; ssh aliases may contain @ (user@pool jump hosts).
   if (!/^[A-Za-z0-9][A-Za-z0-9._@-]{0,252}$/.test(host)) throw new Error('Invalid upload host');
-  if (!env.AWRIT_ELECTRON) throw new Error('Local Electron runtime unavailable for file selection');
+  if (!env.LUMEK_ELECTRON) throw new Error('Local Electron runtime unavailable for file selection');
   return {
-    command: env.AWRIT_ELECTRON,
+    command: env.LUMEK_ELECTRON,
     args: [
       path.resolve(path.dirname(remoteOwnerEntry(env, cliPath)), '../remote/pickerMain.js'),
       host,
@@ -68,7 +68,7 @@ export function createUploadChooser(
   spawnFn: typeof spawn = spawn,
   cliPath: string = process.argv[1] ?? '',
 ): RemoteClientDeps['chooseUpload'] | undefined {
-  if (!env.AWRIT_ELECTRON) return undefined;
+  if (!env.LUMEK_ELECTRON) return undefined;
   return async (host, signal) => {
     if (signal.aborted) return undefined;
     const { command, args } = uploadPickerCommand(host, env, cliPath);

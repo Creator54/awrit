@@ -55,7 +55,7 @@ export interface PresentationArgs {
   hook: boolean;
   visualize: boolean;
   uninstall: boolean;
-  /** With --uninstall: also delete Awrit's saved data. */
+  /** With --uninstall: also delete Lumek's saved data. */
   purge: boolean;
   yes: boolean;
   close?: boolean;
@@ -68,7 +68,7 @@ export interface PresentationArgs {
   browsing?: BrowsingPreference;
   /** Remote viewer host; only `show` uses it. */
   host?: string;
-  /** Path of the awrit runtime on the remote host; skips the probe and install. */
+  /** Path of the lumek runtime on the remote host; skips the probe and install. */
   remoteAwrit?: string;
   /** Local loopback port to forward to the remote host; only `show` uses it. */
   forward?: number;
@@ -169,7 +169,7 @@ function parsePresentationArgsUnchecked(argv: string[]): PresentationArgs | null
         '--harness',
         '--browsing',
         '--host',
-        '--remote-awrit',
+        '--remote-bin',
         '--forward',
         '--session',
       ].includes(key)
@@ -184,7 +184,7 @@ function parsePresentationArgsUnchecked(argv: string[]): PresentationArgs | null
     else if (key === '--comment') result.comment = value;
     else if (key === '--region') result.region = value;
     else if (key === '--host') result.host = value;
-    else if (key === '--remote-awrit') result.remoteAwrit = value;
+    else if (key === '--remote-bin') result.remoteAwrit = value;
     else if (key === '--session') {
       // Same shape the owner accepts, so a typo fails before any SSH work.
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(value))
@@ -307,7 +307,7 @@ function parsePresentationArgsUnchecked(argv: string[]): PresentationArgs | null
       '--columns',
       '--layout',
       '--host',
-      '--remote-awrit',
+      '--remote-bin',
       '--forward',
       '--session',
     ],
@@ -329,7 +329,7 @@ function parsePresentationArgsUnchecked(argv: string[]): PresentationArgs | null
       throw new Error('video --text requires --mode overlay');
   }
   if (result.remoteAwrit !== undefined && result.host === undefined)
-    throw new Error('--remote-awrit requires --host');
+    throw new Error('--remote-bin requires --host');
   if (result.forward !== undefined && result.host === undefined)
     throw new Error('--forward requires --host');
   if (result.session !== undefined && result.host === undefined)

@@ -54,7 +54,7 @@ def window(window_id, cmdline=()):
 class CleanupTest(unittest.TestCase):
     def setUp(self):
         self.harness = load_harness()
-        self.root = pathlib.Path('/tmp/awrit-startup-matrix-test')
+        self.root = pathlib.Path('/tmp/lumek-startup-matrix-test')
 
     def fixture(self, kitty):
         return self.harness.Fixture(kitty, self.root)
@@ -178,7 +178,7 @@ class FinallyTest(unittest.TestCase):
 
         harness.Kitty = FakeKitty
 
-        def interrupted(fixture, awrit, chat_window_id):
+        def interrupted(fixture, lumek, chat_window_id):
             fixture.keepers.add(11)
             if os.environ['INTERRUPT'] == 'sigterm':
                 os.kill(os.getpid(), signal.SIGTERM)

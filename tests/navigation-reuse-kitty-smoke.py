@@ -18,7 +18,7 @@ from urllib.parse import urlparse
 repo = Path(__file__).resolve().parents[1]
 
 # Discover Electron
-electron = os.environ.get('AWRIT_ELECTRON') or shutil.which('electron')
+electron = os.environ.get('LUMEK_ELECTRON') or shutil.which('electron')
 if not electron:
     nm_electron = repo / 'node_modules/electron/dist/electron'
     if nm_electron.is_file() and os.access(nm_electron, os.X_OK):
@@ -32,9 +32,9 @@ if not electron:
             pass
 
 if not electron:
-    sys.exit('Provide AWRIT_ELECTRON or electron in PATH / node_modules / nix-shell')
+    sys.exit('Provide LUMEK_ELECTRON or electron in PATH / node_modules / nix-shell')
 
-root = Path(tempfile.mkdtemp(prefix='awrit-nav-probe-', dir='/tmp'))
+root = Path(tempfile.mkdtemp(prefix='lumek-nav-probe-', dir='/tmp'))
 (root / 'home').mkdir()
 (root / 'config').mkdir()
 (root / 'data').mkdir()
@@ -68,14 +68,14 @@ kitty_sock = root / 'kitty.sock'
 endpoint = f'unix:{kitty_sock}'
 process_log = open(root / 'process.log', 'w')
 
-env = {k: v for k, v in os.environ.items() if not k.startswith(('KITTY_', 'AWRIT_'))}
+env = {k: v for k, v in os.environ.items() if not k.startswith(('KITTY_', 'LUMEK_'))}
 env.update(
     HOME=str(root / 'home'),
     XDG_CONFIG_HOME=str(root / 'config'),
     XDG_DATA_HOME=str(root / 'data'),
-    AWRIT_ELECTRON=electron,
-    AWRIT_OWNER_ENTRY=str(repo / 'dist/browserOwner/main.js'),
-    AWRIT_IPC_SOCKET=str(agent_sock),
+    LUMEK_ELECTRON=electron,
+    LUMEK_OWNER_ENTRY=str(repo / 'dist/browserOwner/main.js'),
+    LUMEK_IPC_SOCKET=str(agent_sock),
 )
 
 kitty_proc = None
@@ -156,7 +156,7 @@ try:
     show_env.update(
         KITTY_LISTEN_ON=endpoint,
         KITTY_WINDOW_ID=str(source),
-        AWRIT_LAUNCHER=str(repo / 'dist/terminal/main.js')
+        LUMEK_LAUNCHER=str(repo / 'dist/terminal/main.js')
     )
 
     cmd = [

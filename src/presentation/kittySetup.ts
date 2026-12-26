@@ -13,9 +13,9 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 
-const MARKER = 'awrit-managed: kitty v1';
-export const KITTEN_NAME = 'awrit-kitten.py';
-export const SNIPPET_NAME = 'awrit.conf';
+const MARKER = 'lumek-managed: kitty v1';
+export const KITTEN_NAME = 'lumek-kitten.py';
+export const SNIPPET_NAME = 'lumek.conf';
 
 export interface KittySetupOptions {
   configDir: string;
@@ -45,13 +45,13 @@ export interface KittySetupReceipt {
 const shQuote = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
 
 function mapping(kitten: string, launcher: string | undefined, designKey: string): string {
-  const envLine = launcher ? `env AWRIT_LAUNCHER=${launcher}\n` : '';
+  const envLine = launcher ? `env LUMEK_LAUNCHER=${launcher}\n` : '';
   return `${envLine}map ${designKey} kitten ${kitten} design --key ${designKey}`;
 }
 
 const KITTY_MODIFIERS: Record<string, string> = { C: 'ctrl', A: 'alt', S: 'shift', M: 'super' };
 
-/** Turns an Awrit key such as `<C-S-d>` into Kitty's `ctrl+shift+d`. */
+/** Turns a Lumek key such as `<C-S-d>` into Kitty's `ctrl+shift+d`. */
 export function kittyKey(binding: string): string {
   const parts = binding.replace(/^<|>$/g, '').split('-');
   const last = parts.pop() ?? '';
@@ -59,15 +59,15 @@ export function kittyKey(binding: string): string {
 }
 
 function snippet(kitten: string, launcher: string | undefined, designKey: string): string {
-  const envLine = launcher ? `env AWRIT_LAUNCHER=${launcher}\n` : '';
+  const envLine = launcher ? `env LUMEK_LAUNCHER=${launcher}\n` : '';
   return `# ${MARKER}
-# Loaded by the marked include block that awrit setup kitty keeps in kitty.conf.
-# The Design key is your Awrit Design key and works in any split. Uncomment the
+# Loaded by the marked include block that lumek setup kitty keeps in kitty.conf.
+# The Design key is your Lumek Design key and works in any split. Uncomment the
 # others and pick keys that are free in your config.
 # Modes: split, tab, overlay, window. Android: kitten ... tab device view SERIAL
 #
 ${envLine}map ${designKey} kitten ${kitten} design --key ${designKey}
-# Kitty's own copy shortcut otherwise swallows Ctrl+Shift+C before Awrit sees it,
+# Kitty's own copy shortcut otherwise swallows Ctrl+Shift+C before Lumek sees it,
 # also inside tmux or TUIOS. Kitty still copies its own selection when there is one.
 map --when-focus-on "cmdline:/terminal/main\\.[jt]s or cmdline:tuios or cmdline:tmux" ctrl+shift+c copy_or_noop
 # map ctrl+shift+f9 kitten ${kitten} split https://example.com
@@ -75,7 +75,7 @@ map --when-focus-on "cmdline:/terminal/main\\.[jt]s or cmdline:tuios or cmdline:
 `;
 }
 
-const BLOCK_START = `# >>> ${MARKER} (remove with: awrit setup kitty --uninstall)`;
+const BLOCK_START = `# >>> ${MARKER} (remove with: lumek setup kitty --uninstall)`;
 const BLOCK_END = `# <<< ${MARKER}`;
 
 /** kitty.conf text with the include block added, or removed when `include` is false. */
@@ -145,7 +145,7 @@ function isLauncherOnPath(launcher: string): boolean {
   for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
     if (!dir || !path.isAbsolute(dir)) continue;
     try {
-      const candidate = path.join(dir, 'awrit');
+      const candidate = path.join(dir, 'lumek');
       accessSync(candidate, constants.X_OK);
       if (realpathSync(candidate) === target) return true;
     } catch {
@@ -177,7 +177,7 @@ export function setupKitty(opts: KittySetupOptions): KittySetupReceipt {
 
   const kitten = path.join(configDir, KITTEN_NAME);
   const conf = path.join(configDir, SNIPPET_NAME);
-  // kitty `env` takes the raw value, no shell quoting. Omit it when `awrit` on PATH resolves to the same binary.
+  // kitty `env` takes the raw value, no shell quoting. Omit it when `lumek` on PATH resolves to the same binary.
   const launcher = !uninstall && isLauncherOnPath(opts.launcher) ? undefined : opts.launcher;
   const kittenArg = shQuote(kitten);
   const designKey = kittyKey(opts.designKey ?? '<A-d>');
@@ -187,11 +187,11 @@ export function setupKitty(opts: KittySetupOptions): KittySetupReceipt {
   if (!uninstall) {
     requireFile(opts.launcher, 'launcher', true);
     kittenText = `# ${MARKER}\n${readFileSync(requireFile(opts.kittenPath, 'kittenPath'), 'utf8')}`;
-    designKittenText = `# ${MARKER}\n${readFileSync(requireFile(path.join(path.dirname(opts.kittenPath), 'awrit_design.py'), 'design kitten'), 'utf8')}`;
+    designKittenText = `# ${MARKER}\n${readFileSync(requireFile(path.join(path.dirname(opts.kittenPath), 'lumek_design.py'), 'design kitten'), 'utf8')}`;
   }
   const targets = [
     { kind: 'kitten', file: kitten, text: kittenText, mode: 0o644 },
-    { kind: 'design-kitten', file: path.join(configDir, 'awrit_design.py'), text: designKittenText, mode: 0o644 },
+    { kind: 'design-kitten', file: path.join(configDir, 'lumek_design.py'), text: designKittenText, mode: 0o644 },
     { kind: 'snippet', file: conf, text: snippet(kittenArg, launcher, designKey), mode: 0o644 },
   ] as const;
 
@@ -237,7 +237,7 @@ export function setupKitty(opts: KittySetupOptions): KittySetupReceipt {
     }
   }
   const next =
-    !uninstall && /^\s*globinclude\s+awrit\.conf\s*$/m.test(current)
+    !uninstall && /^\s*globinclude\s+lumek\.conf\s*$/m.test(current)
       ? current
       : withIncludeBlock(current, !uninstall);
   let confAction: KittyChange['action'] =
@@ -261,6 +261,6 @@ export function setupKitty(opts: KittySetupOptions): KittySetupReceipt {
     }
   }
   if (confAction === 'manual') warning ??= 'Kitty config is not a regular file.';
-  changes.push({ kind: 'kitty-conf', path: kittyConf, action: confAction, ...(warning ? { warning: `${warning} ${uninstall ? 'Remove' : 'Add'} the include awrit.conf block in the managed source configuration, then reload Kitty.` } : {}) });
+  changes.push({ kind: 'kitty-conf', path: kittyConf, action: confAction, ...(warning ? { warning: `${warning} ${uninstall ? 'Remove' : 'Add'} the include lumek.conf block in the managed source configuration, then reload Kitty.` } : {}) });
   return { dryRun, changes, suggestedMapping: mapping(kittenArg, launcher, designKey) };
 }

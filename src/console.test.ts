@@ -11,8 +11,8 @@ test('errors log their message, not {}', () => {
 });
 
 test('log stays bounded across repeated writes and oversized messages', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-log-'));
-  const file = path.join(dir, 'awrit.log');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-log-'));
+  const file = path.join(dir, 'lumek.log');
   try {
     fs.writeFileSync(file, 'old'.repeat(100));
     appendLogLine(file, 'latest\n', 32);

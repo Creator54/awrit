@@ -238,7 +238,7 @@ export async function detectCapabilities(
       'Prerequisites met (TTY, Kitty window, kitten installed), but inline presentation is not yet implemented and terminal ownership is unverified';
   }
 
-  const ownedShell = env.AWRIT_TERMINAL_OWNER === 'shell';
+  const ownedShell = env.LUMEK_TERMINAL_OWNER === 'shell';
   const hostOwnsTui = [
     'CLAUDE_CODE',
     'CLAUDE_SESSION_ID',

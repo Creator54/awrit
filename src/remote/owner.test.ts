@@ -1417,7 +1417,7 @@ describe('pending upload chooser grants', () => {
     }
     await receiving;
     expect(pending.canceled()).toBe(0);
-    // Abort the owning document so the retained awrit-upload-* temp dir is disposed.
+    // Abort the owning document so the retained lumek-upload-* temp dir is disposed.
     pending.controller.abort();
     await new Promise((resolve) => setTimeout(resolve, 10));
   });

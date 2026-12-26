@@ -152,10 +152,10 @@ export function extractVideoPayload(text: string): { payload: VideoMarkerPayload
   const remaining: string[] = [];
   let payload: VideoMarkerPayload | null = null;
   for (const line of lines) {
-    if (line.startsWith('awrit-video:')) {
+    if (line.startsWith('lumek-video:')) {
       if (!payload) {
         try {
-          const raw = JSON.parse(line.slice('awrit-video:'.length));
+          const raw = JSON.parse(line.slice('lumek-video:'.length));
           payload = parseVideoReceipt(raw);
         } catch {}
       }

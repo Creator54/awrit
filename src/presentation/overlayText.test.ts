@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import vm from 'node:vm';
 import { applyOverlayText, decodeOverlayTextRequest, updateOverlayText } from './overlayText';
 
-const target = 'file:///home/me/.local/share/awrit/video-pages/page-abc123/index.html';
+const target = 'file:///home/me/.local/share/lumek/video-pages/page-abc123/index.html';
 
 interface FakeElement {
   className: string;

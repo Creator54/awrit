@@ -109,18 +109,18 @@ export interface ContainerSummary {
   name: string;
   id: string;
   running: boolean;
-  /** Carries the `awrit.managed=1` label. Containers created before labelling lack it. */
+  /** Carries the `lumek.managed=1` label. Containers created before labelling lack it. */
   managed: boolean;
 }
 
-/** `podman ps -a` reduced to the fields Awrit reads, one entry per container. */
+/** `podman ps -a` reduced to the fields Lumek reads, one entry per container. */
 export async function listContainers(): Promise<ContainerSummary[]> {
   const bin = requireBinary();
   const args = [
     'ps',
     '-a',
     '--format',
-    '{{.Names}}|{{.ID}}|{{.State}}|{{index .Labels "awrit.managed"}}',
+    '{{.Names}}|{{.ID}}|{{.State}}|{{index .Labels "lumek.managed"}}',
   ];
   const { stdout } = await executeFile(bin, args, { timeout: 10000 });
   return stdout

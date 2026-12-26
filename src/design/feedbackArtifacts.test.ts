@@ -5,7 +5,7 @@ import path from 'node:path';
 import { persistFeedbackArtifacts } from './feedbackArtifacts';
 
 test('queued feedback artifacts survive session deletion and enforce retention', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-feedback-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-feedback-'));
   const old = process.env.XDG_DATA_HOME;
   process.env.XDG_DATA_HOME = root;
   try {

@@ -1,5 +1,5 @@
 // Live Milestone 2 gate over real ssh lanes, no TTY.
-// Usage: bun tests/remote-reattach-smoke.ts <ssh-alias> <absolute remote awrit path> [url]
+// Usage: bun tests/remote-reattach-smoke.ts <ssh-alias> <absolute remote lumek path> [url]
 // 1. Create a session, hold a pointer button down (mid-drag), then SIGKILL both
 //    local ssh lanes. The owner log must report the release.
 // 2. Reattach the same session: new generation, same id, a fresh frame at
@@ -14,7 +14,7 @@ import { sshArgv } from '../src/remote/sshCommand';
 
 const [alias, runtime, url = 'https://example.com'] = process.argv.slice(2);
 if (!alias || !runtime) {
-  console.error('Usage: bun tests/remote-reattach-smoke.ts <ssh-alias> <remote awrit path> [url]');
+  console.error('Usage: bun tests/remote-reattach-smoke.ts <ssh-alias> <remote lumek path> [url]');
   process.exit(2);
 }
 
@@ -32,7 +32,7 @@ setTimeout(() => fail('timed out after 150 s'), 150_000).unref();
 // Through `sh -s`: the remote login shell may not be POSIX (for example fish).
 const remoteLog = () =>
   spawnSync('ssh', ['-o', 'BatchMode=yes', '-T', alias, 'sh', '-s'], {
-    input: 'cat "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"/awrit-remote/*/owner.log\n',
+    input: 'cat "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"/lumek-remote/*/owner.log\n',
     encoding: 'utf8',
   }).stdout ?? '';
 

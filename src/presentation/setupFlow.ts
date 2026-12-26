@@ -68,14 +68,14 @@ export const LABELS: Record<SetupItemId, string> = {
 
 const DESCRIPTIONS: Record<SetupItemId, string> = {
   claude: 'Plugin and startup instructions',
-  codex: 'Awrit instructions in .codex/AGENTS.md',
-  opencode: 'Awrit instructions in opencode/AGENTS.md',
-  pi: 'Awrit instructions and feedback extension in .pi/agent/',
-  kiro: 'Awrit instructions in .kiro/steering/awrit.md',
-  kimchi: 'Awrit instructions in kimchi/harness/agent/AGENTS.md',
-  agy: 'Awrit instructions in .gemini/config/AGENTS.md',
-  cmd: 'Awrit instructions in .commandcode/AGENTS.md',
-  kimi: 'Awrit instructions in .kimi-code/AGENTS.md',
+  codex: 'Lumek instructions in .codex/AGENTS.md',
+  opencode: 'Lumek instructions in opencode/AGENTS.md',
+  pi: 'Lumek instructions and feedback extension in .pi/agent/',
+  kiro: 'Lumek instructions in .kiro/steering/lumek.md',
+  kimchi: 'Lumek instructions in kimchi/harness/agent/AGENTS.md',
+  agy: 'Lumek instructions in .gemini/config/AGENTS.md',
+  cmd: 'Lumek instructions in .commandcode/AGENTS.md',
+  kimi: 'Lumek instructions in .kimi-code/AGENTS.md',
 };
 
 export { DESCRIPTIONS };
@@ -123,7 +123,7 @@ export interface SetupFlowOptions {
     options?: { defaultChoice?: string; items?: import('./prompt').PromptItem[] },
   ) => Promise<string | null> | string | null;
   /** Asks for text with a default; null when cancelled. Without it, setup keeps the saved feedback key. */
-  /** Where the feedback key is saved; defaults to the Awrit data directory. */
+  /** Where the feedback key is saved; defaults to the Lumek data directory. */
   settingsFile?: string;
   askText?: (title: string, defaultValue: string) => Promise<string | null>;
   exec?: Exec;
@@ -171,8 +171,8 @@ export function instructionsFile(id: InstructionAgent, home: string, env: NodeJS
     case 'opencode':
       return path.join(config, 'opencode', 'AGENTS.md');
     case 'kiro':
-      // Kiro loads every file in steering/, so Awrit gets its own file instead of editing a shared one.
-      return path.join(home, '.kiro', 'steering', 'awrit.md');
+      // Kiro loads every file in steering/, so Lumek gets its own file instead of editing a shared one.
+      return path.join(home, '.kiro', 'steering', 'lumek.md');
     case 'kimchi':
       return path.join(
         env.KIMCHI_CODING_AGENT_DIR ?? path.join(config, 'kimchi', 'harness', 'agent'),
@@ -194,7 +194,7 @@ export function isConfigured(id: SetupItemId, home: string, env: NodeJS.ProcessE
     try {
       if (existsSync(installed)) {
         const data = JSON.parse(readFileSync(installed, 'utf8'));
-        hasPlugin = Boolean(data.plugins && 'awrit-chat@awrit' in data.plugins);
+        hasPlugin = Boolean(data.plugins && 'lumek-chat@lumek' in data.plugins);
       }
     } catch {}
 
@@ -202,15 +202,15 @@ export function isConfigured(id: SetupItemId, home: string, env: NodeJS.ProcessE
     let hasHook = false;
     try {
       if (existsSync(settings)) {
-        hasHook = readFileSync(settings, 'utf8').includes('# awrit-managed:v1');
+        hasHook = readFileSync(settings, 'utf8').includes('# lumek-managed:v1');
       }
     } catch {}
 
-    const skill = path.join(home, '.claude', 'skills', 'awrit', 'SKILL.md');
+    const skill = path.join(home, '.claude', 'skills', 'lumek', 'SKILL.md');
     let hasSkill = false;
     try {
       if (existsSync(skill)) {
-        hasSkill = readFileSync(skill, 'utf8').includes('<!-- awrit-managed: skill v1 -->');
+        hasSkill = readFileSync(skill, 'utf8').includes('<!-- lumek-managed: skill v1 -->');
       }
     } catch {}
 
@@ -221,7 +221,7 @@ export function isConfigured(id: SetupItemId, home: string, env: NodeJS.ProcessE
   let hasInstructions = false;
   try {
     if (existsSync(file)) {
-      hasInstructions = readFileSync(file, 'utf8').includes('<!-- awrit:begin');
+      hasInstructions = readFileSync(file, 'utf8').includes('<!-- lumek:begin');
     }
   } catch {}
 
@@ -230,7 +230,7 @@ export function isConfigured(id: SetupItemId, home: string, env: NodeJS.ProcessE
     let hasHook = false;
     try {
       if (existsSync(hooksFile)) {
-        hasHook = readFileSync(hooksFile, 'utf8').includes('# awrit-managed:v1');
+        hasHook = readFileSync(hooksFile, 'utf8').includes('# lumek-managed:v1');
       }
     } catch {}
     return hasInstructions || hasHook;
@@ -242,11 +242,11 @@ export function isConfigured(id: SetupItemId, home: string, env: NodeJS.ProcessE
     try {
       if (existsSync(hooksFile)) {
         const raw = readFileSync(hooksFile, 'utf8');
-        if (raw.includes('# awrit-managed:v1')) {
+        if (raw.includes('# lumek-managed:v1')) {
           hasHook = true;
         } else {
           const data = JSON.parse(raw);
-          hasHook = Boolean(data && typeof data === 'object' && !Array.isArray(data) && 'awrit' in data);
+          hasHook = Boolean(data && typeof data === 'object' && !Array.isArray(data) && 'lumek' in data);
         }
       }
     } catch {}
@@ -297,7 +297,7 @@ export async function setupAll(o: SetupFlowOptions): Promise<SetupFlowReceipt> {
     });
     const choices = available.map((id) => LABELS[id]);
     const picked = await o.selectMany(
-      o.uninstall ? 'Choose agents to remove Awrit from' : 'Choose agents to set up',
+      o.uninstall ? 'Choose agents to remove Lumek from' : 'Choose agents to set up',
       choices,
       {
         preselectAll: false,
@@ -331,14 +331,14 @@ export async function setupAll(o: SetupFlowOptions): Promise<SetupFlowReceipt> {
     let picked: string | null = null;
     if (o.selectOne) {
       picked = await o.selectOne(
-        'When should agents use Awrit?',
+        'When should agents use Lumek?',
         browsingItems.map((b) => b.label),
         { defaultChoice: 'useful', items: browsingItems },
       );
     } else {
       const { selectPrompt } = await import('./prompt');
       picked = await selectPrompt({
-        title: 'When should agents use Awrit?',
+        title: 'When should agents use Lumek?',
         items: browsingItems,
         defaultId: 'useful',
       });
@@ -661,7 +661,7 @@ export async function setupAll(o: SetupFlowOptions): Promise<SetupFlowReceipt> {
           exec: o.exec,
         });
       } else {
-        if (!o.root) throw new Error('Plugin root is missing; run through the Awrit launcher');
+        if (!o.root) throw new Error('Plugin root is missing; run through the Lumek launcher');
         pluginReceipt = await setupPlugins({
           root: o.root,
           dryRun: o.dryRun,
@@ -845,7 +845,7 @@ export function formatSetupSummary(r: SetupFlowReceipt): string {
   if (r.selected.length === 0) {
     if (r.uninstall) {
       if (r.unavailable.length === Object.keys(LABELS).length) {
-        return `${cyan}◆${reset}  ${dim}Nothing to remove. No agents have Awrit configured.${reset}`;
+        return `${cyan}◆${reset}  ${dim}Nothing to remove. No agents have Lumek configured.${reset}`;
       }
       return `${dim}No agents selected. No changes made.${reset}`;
     }
@@ -911,7 +911,7 @@ export function formatSetupSummary(r: SetupFlowReceipt): string {
           out.push(`${cyan}│${reset}    ${item.action.padEnd(25)} ${item.keys[0]}`);
       }
     }
-    out.push(`${cyan}│${reset}  ${dim}Remove:${reset} ${bold}awrit setup --uninstall${reset}`);
+    out.push(`${cyan}│${reset}  ${dim}Remove:${reset} ${bold}lumek setup --uninstall${reset}`);
   }
   out.push(`${cyan}└${reset}`);
   return out.join('\n');

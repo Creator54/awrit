@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { createCodePage, renderCodeTarget } from './codePage';
 
 test('source pages escape code and expose stable line links and source identity', async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'awrit-code-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lumek-code-'));
   try {
     const file = path.join(dir, 'example.ts');
     await fs.writeFile(file, 'const html = "<script>alert(1)</script>";\nsecond();\n');
@@ -30,7 +30,7 @@ test('source pages escape code and expose stable line links and source identity'
 });
 
 test('patch pages render old and new coordinates without executing changed text', async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'awrit-patch-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'lumek-patch-'));
   try {
     const file = path.join(root, 'change.patch');
     await fs.writeFile(file, '@@ -4 +6 @@\n-<script>old</script>\n+<script>new</script>');
@@ -45,7 +45,7 @@ test('patch pages render old and new coordinates without executing changed text'
 });
 
 test('source pages reject oversized and binary input', async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'awrit-code-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lumek-code-'));
   try {
     const file = path.join(dir, 'example.ts');
     await fs.writeFile(file, Buffer.from([0, 1, 2]));

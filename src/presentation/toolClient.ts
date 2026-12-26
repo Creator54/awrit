@@ -331,7 +331,7 @@ export async function readStatus(windowId = currentSourceWindowId()): Promise<Vi
   return describeStatus(await Promise.all(remote.map(remoteViewer)));
 }
 
-/** CLI entry for `awrit status`: always prints JSON so agents can check before browsing. */
+/** CLI entry for `lumek status`: always prints JSON so agents can check before browsing. */
 export async function runStatusCommand(): Promise<number> {
   try {
     console.log(JSON.stringify(await readStatus()));

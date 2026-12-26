@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-type TemporaryPrefix = 'awrit-companion-' | 'tty-graphics-protocol-awrit-';
+type TemporaryPrefix = 'lumek-companion-' | 'tty-graphics-protocol-lumek-';
 
 /** Recover only same-user directories owned by a process that no longer exists.
  * Root must be a temporary workspace where this application owns prefix-tagged

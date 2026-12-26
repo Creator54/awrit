@@ -47,7 +47,7 @@ export type ToggleOverlayResult =
       source: number;
       target: string;
       resumed: boolean;
-      /** The awrit/electron viewer process is running in the window; says nothing about frames. */
+      /** The lumek/electron viewer process is running in the window; says nothing about frames. */
       viewerRunning: boolean;
     }
   | {
@@ -205,7 +205,7 @@ export async function isOverlayAlive(
   }
 }
 
-const VIEWER_PATTERN = /awrit|electron/i;
+const VIEWER_PATTERN = /lumek|electron/i;
 
 type ViewerState = 'running' | 'pending' | 'gone';
 
@@ -397,7 +397,7 @@ export async function toggleOverlay(options: ToggleOverlayOptions): Promise<Togg
     if (st === 'gone') {
       saveOverlayState({ ...nextState, overlayWindowId: undefined, updatedAt: Date.now() });
       throw new Error(
-        `Overlay window ${receipt.id} closed before the viewer started; check that awrit can launch`,
+        `Overlay window ${receipt.id} closed before the viewer started; check that lumek can launch`,
       );
     }
     if (st === 'running') {

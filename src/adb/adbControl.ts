@@ -840,7 +840,7 @@ export async function createAdbControl(
   const CONTROL_RETRY_MS = 5000;
   const MAX_PENDING_CONTROLS = 64;
   // Random per instance, so device output cannot forge an acknowledgement.
-  const markerPrefix = `__awrit_${Math.random().toString(36).slice(2, 10)}_`;
+  const markerPrefix = `__lumek_${Math.random().toString(36).slice(2, 10)}_`;
   let controlShell: ChildProcess | null = null;
   let controlRetryAt = 0;
   let controlOutput = '';
@@ -1563,7 +1563,7 @@ const AWAKE_TIMEOUT_MS = '1800000';
 const VALID_SETTING_VALUE = /^(?:[0-9]+|null)$/;
 
 /**
- * Temporarily keeps a connected Android device awake while awrit controls it.
+ * Temporarily keeps a connected Android device awake while lumek controls it.
  * Reads previous values once, applies stay-on + 30 min timeout cap + wakeup,
  * and restores the exact previous values when the returned cleanup runs.
  */

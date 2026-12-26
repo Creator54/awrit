@@ -248,7 +248,7 @@ describe('createFrameSink', () => {
   });
 
   test('encodes in the compiled bundle without a sibling worker file', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'awrit-frame-sink-'));
+    const dir = await mkdtemp(join(tmpdir(), 'lumek-frame-sink-'));
     try {
       const outdir = join(dir, 'dist');
       const build = await Bun.build({

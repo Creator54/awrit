@@ -8,7 +8,7 @@ Validates that a video clip plays inside a real Claude Code chat row:
 
 Usage:
   python3 -I tests/kitty-video-playback-smoke.py \\
-      --launcher PATH_TO_awrit --plugin-dir plugins/awrit-chat --evidence-dir DIR
+      --launcher PATH_TO_lumek --plugin-dir plugins/lumek-chat --evidence-dir DIR
 """
 import argparse
 import importlib.util
@@ -69,10 +69,10 @@ def find_content_bbox(png_pixels_fn, image_path: Path):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--launcher", required=True, help="Path to awrit launcher")
+    p.add_argument("--launcher", required=True, help="Path to lumek launcher")
     p.add_argument("--plugin-dir", required=True, help="Path to plugin directory")
     p.add_argument("--evidence-dir", required=True, help="Evidence directory")
-    p.add_argument("--command", default="/awrit-video", help="Slash command (default: /awrit-video)")
+    p.add_argument("--command", default="/lumek-video", help="Slash command (default: /lumek-video)")
     p.add_argument("--pause-keys", default="", help="Keys to send for exploratory pause input (not an assertion)")
     p.add_argument("--columns", type=int, default=120, help="Isolated terminal width in cells")
     p.add_argument("--rows", type=int, default=36, help="Isolated terminal height in cells")
@@ -117,12 +117,12 @@ def main():
 
     clean_env = {
         k: v for k, v in os.environ.items()
-        if not (k.startswith(("KITTY_", "CLAUDE", "AWRIT_")) or k in ("CODEX_THREAD_ID",))
+        if not (k.startswith(("KITTY_", "CLAUDE", "LUMEK_")) or k in ("CODEX_THREAD_ID",))
     }
     clean_env.update({
         # Never redirect XDG_DATA_HOME: Claude relinks its own launcher there and would
         # leave a dangling ~/.local/bin/claude once the temp dir is removed.
-        "AWRIT_LAUNCHER": str(launcher),
+        "LUMEK_LAUNCHER": str(launcher),
     })
     if args.isolated_home:
         clean_env.update({"HOME": str(home), "XDG_CONFIG_HOME": str(home / "c"), "XDG_CACHE_HOME": str(home / "k"), "XDG_DATA_HOME": str(home / "d")})
@@ -208,7 +208,7 @@ def main():
 
         try:
             wait(
-                lambda: any(k in get_text() for k in ("Video loaded", "awrit-video", "Pause", "▶", "❚❚")),
+                lambda: any(k in get_text() for k in ("Video loaded", "lumek-video", "Pause", "▶", "❚❚")),
                 "video playback UI", timeout=15,
             )
         except RuntimeError:

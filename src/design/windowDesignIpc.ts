@@ -256,7 +256,7 @@ export function registerDesignIpc(deps: WindowDesignIpcDeps): WindowDesignIpc {
         (!terminal && sourceWindowIdOption
           ? String(sourceWindowIdOption).trim()
           : undefined) ||
-        process.env.AWRIT_SOURCE_WINDOW_ID;
+        process.env.LUMEK_SOURCE_WINDOW_ID;
 
       const ipc = getIpcServer();
       if (ipc) {

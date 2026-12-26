@@ -4,9 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { createTemporaryDirectory } from './temporaryDirectory';
 
-for (const prefix of ['awrit-companion-', 'tty-graphics-protocol-awrit-'] as const) {
+for (const prefix of ['lumek-companion-', 'tty-graphics-protocol-lumek-'] as const) {
   test(`${prefix} recovers a killed child without touching live or unfamiliar directories`, async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-recovery-test-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-recovery-test-'));
     const module = path.join(import.meta.dir, 'temporaryDirectory.ts');
     const child = Bun.spawn([process.execPath, '-e', `import { createTemporaryDirectory } from ${JSON.stringify(module)}; const d=createTemporaryDirectory(${JSON.stringify(prefix)},${JSON.stringify(root)}); console.log(d); setInterval(()=>{},1000);`], { stdout: 'pipe', stderr: 'pipe' });
     try {

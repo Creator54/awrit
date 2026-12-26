@@ -1,5 +1,5 @@
 {
-  description = "Actual Web Rendering in Terminal";
+  description = "Lumek: Chromium in your terminal with agent control";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -42,7 +42,7 @@
       };
 
       bunDeps = pkgs.stdenvNoCC.mkDerivation {
-        pname = "awrit-deps";
+        pname = "lumek-deps";
         inherit version;
         inherit src;
         nativeBuildInputs = [ pkgs.bun ];
@@ -70,7 +70,7 @@
       native = pkgs.callPackage ./awrit-native-rs/package.nix {};
 
       # Keep the install input outside the source tree to avoid recursive archives.
-      remoteSource = pkgs.runCommand "awrit-remote-source-${version}" {
+      remoteSource = pkgs.runCommand "lumek-remote-source-${version}" {
         nativeBuildInputs = [ pkgs.gnutar pkgs.coreutils ];
       } ''
         mkdir -p $out
@@ -83,7 +83,7 @@
       '';
 
     in pkgs.stdenv.mkDerivation {
-      pname = "awrit";
+      pname = "lumek";
       inherit version;
       inherit src;
 
@@ -124,61 +124,61 @@
       '';
 
       installPhase = ''
-        mkdir -p $out/lib/awrit $out/bin
+        mkdir -p $out/lib/lumek $out/bin
 
-        cp -r dist config.js package.json $out/lib/awrit/
-        cp -r ${remoteSource} $out/lib/awrit/remote-install
-        cp -r awrit-native-rs $out/lib/awrit/
-        cp -r src $out/lib/awrit/
-        cp -r containers skills kittens plugins .claude-plugin $out/lib/awrit/
-        ln -s ${bunDeps}/node_modules $out/lib/awrit/node_modules
+        cp -r dist config.js package.json $out/lib/lumek/
+        cp -r ${remoteSource} $out/lib/lumek/remote-install
+        cp -r awrit-native-rs $out/lib/lumek/
+        cp -r src $out/lib/lumek/
+        cp -r containers skills kittens plugins .claude-plugin $out/lib/lumek/
+        ln -s ${bunDeps}/node_modules $out/lib/lumek/node_modules
 
         # Copy the native binding into the packaged runtime.
-        cp ${native}/lib/*.node $out/lib/awrit/dist/
-        cp ${native}/lib/*.node $out/lib/awrit/awrit-native-rs/
+        cp ${native}/lib/*.node $out/lib/lumek/dist/
+        cp ${native}/lib/*.node $out/lib/lumek/awrit-native-rs/
 
         # Patch baked-in __dirname from build sandbox to nix store
-        substituteInPlace $out/lib/awrit/dist/android-cli.js \
+        substituteInPlace $out/lib/lumek/dist/android-cli.js \
           --replace-quiet 'import("awrit-native-rs")' 'import("../awrit-native-rs/index.js")' \
           --replace-quiet 'require("awrit-native-rs")' 'require("../awrit-native-rs/index.js")'
 
-        substituteInPlace $out/lib/awrit/dist/presentation-cli.js \
+        substituteInPlace $out/lib/lumek/dist/presentation-cli.js \
           --replace-fail 'import("awrit-native-rs")' 'import("../awrit-native-rs/index.js")' \
           --replace-fail 'require("awrit-native-rs")' 'require("../awrit-native-rs/index.js")'
 
         for entry in browserOwner/main.js terminal/main.js remote/androidOwner.js; do
-          substituteInPlace "$out/lib/awrit/dist/$entry" \
-            --replace-quiet '/build/source/node_modules/awrit-native-rs' "$out/lib/awrit/awrit-native-rs" \
-            --replace-quiet '/build/source/src' "$out/lib/awrit/src" \
-            --replace-quiet '/build/source/node_modules' "$out/lib/awrit/node_modules" \
-            --replace-quiet '/build/source/awrit-native-rs' "$out/lib/awrit/awrit-native-rs"
+          substituteInPlace "$out/lib/lumek/dist/$entry" \
+            --replace-quiet '/build/source/node_modules/awrit-native-rs' "$out/lib/lumek/awrit-native-rs" \
+            --replace-quiet '/build/source/src' "$out/lib/lumek/src" \
+            --replace-quiet '/build/source/node_modules' "$out/lib/lumek/node_modules" \
+            --replace-quiet '/build/source/awrit-native-rs' "$out/lib/lumek/awrit-native-rs"
         done
 
-        cat > $out/bin/awrit <<EOF
+        cat > $out/bin/lumek <<EOF
         #!/usr/bin/env bash
         export LD_LIBRARY_PATH="${libPath}\''${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
         export PATH="${pkgs.android-tools}/bin:${pkgs.ffmpeg-headless}/bin:${pkgs.podman}/bin:${pkgs.fzf}/bin:\$PATH"
-        export AWRIT_LAUNCHER="$out/bin/awrit"
-        export AWRIT_ELECTRON="${pkgs.electron}/bin/electron"
-        export AWRIT_CAPTURE_ENTRY="$out/lib/awrit/dist/captureMain.js"
-        export AWRIT_SKILL_PATH="$out/lib/awrit/skills/awrit/SKILL.md"
-        export AWRIT_KITTEN_PATH="$out/lib/awrit/kittens/awrit.py"
-        export AWRIT_PLUGIN_ROOT="$out/lib/awrit"
-        export AWRIT_CHAT_PLUGIN_DIR="$out/lib/awrit/plugins/awrit-chat"
+        export LUMEK_LAUNCHER="$out/bin/lumek"
+        export LUMEK_ELECTRON="${pkgs.electron}/bin/electron"
+        export LUMEK_CAPTURE_ENTRY="$out/lib/lumek/dist/captureMain.js"
+        export LUMEK_SKILL_PATH="$out/lib/lumek/skills/lumek/SKILL.md"
+        export LUMEK_KITTEN_PATH="$out/lib/lumek/kittens/lumek.py"
+        export LUMEK_PLUGIN_ROOT="$out/lib/lumek"
+        export LUMEK_CHAT_PLUGIN_DIR="$out/lib/lumek/plugins/lumek-chat"
 
         case "\$1" in
           design)
             if [ "\$2" = --help ] || [ "\$2" = -h ]; then
-              echo 'awrit design — comment on the current Kitty split (requires Kitty remote control)'
+              echo 'lumek design — comment on the current Kitty split (requires Kitty remote control)'
               exit 0
             fi
             if ! [[ "\$KITTY_WINDOW_ID" =~ ^[0-9]+$ ]]; then
-              echo 'Run awrit design in the Kitty split you want to comment on.' >&2
+              echo 'Run lumek design in the Kitty split you want to comment on.' >&2
               exit 1
             fi
-            exec kitten @ kitten --match "id:\$KITTY_WINDOW_ID" "\$AWRIT_KITTEN_PATH" design "\$AWRIT_LAUNCHER";;
+            exec kitten @ kitten --match "id:\$KITTY_WINDOW_ID" "\$LUMEK_KITTEN_PATH" design "\$LUMEK_LAUNCHER";;
           capabilities|show|snapshot|setup|context|overlay|capture|video|tool|status|remote-bridge)
-            exec "${pkgs.nodejs}/bin/node" $out/lib/awrit/dist/presentation-cli.js "\$@";;
+            exec "${pkgs.nodejs}/bin/node" $out/lib/lumek/dist/presentation-cli.js "\$@";;
         esac
 
         # device subcommands run headless under node, without Electron. "view NAME" needs
@@ -202,27 +202,27 @@
           if [ -n "\$is_view" ] && [ -z "\$is_remote" ] && [ -z "\$is_help" ]; then
             : # fall through to the viewer launch
           else
-            exec "${pkgs.nodejs}/bin/node" $out/lib/awrit/dist/android-cli.js "\$@"
+            exec "${pkgs.nodejs}/bin/node" $out/lib/lumek/dist/android-cli.js "\$@"
           fi
         fi
 
         for arg in "\$@"; do
           case "\$arg" in
-            -v|--version) echo "awrit ${version}"; exit 0;;
+            -v|--version) echo "lumek ${version}"; exit 0;;
           esac
         done
 
-        export AWRIT_ELECTRON="${pkgs.electron}/bin/electron"
-        export AWRIT_OWNER_ENTRY="$out/lib/awrit/dist/browserOwner/main.js"
-        exec "${pkgs.nodejs}/bin/node" $out/lib/awrit/dist/terminal/main.js "\$@"
+        export LUMEK_ELECTRON="${pkgs.electron}/bin/electron"
+        export LUMEK_OWNER_ENTRY="$out/lib/lumek/dist/browserOwner/main.js"
+        exec "${pkgs.nodejs}/bin/node" $out/lib/lumek/dist/terminal/main.js "\$@"
         EOF
-        chmod +x $out/bin/awrit
+        chmod +x $out/bin/lumek
       '';
     };
   in {
     packages = forAllSystems (system: {
       default = mkAwrit system;
-      awrit = mkAwrit system;
+      lumek = mkAwrit system;
     });
 
     devShells = forAllSystems (system:
@@ -231,7 +231,7 @@
       native = (mkAwrit system).native;
     in {
       default = pkgs.mkShell {
-        name = "awrit";
+        name = "lumek";
         buildInputs = [ pkgs.bun pkgs.electron pkgs.android-tools pkgs.ffmpeg-headless pkgs.podman pkgs.fzf ] ++ (electronDeps pkgs);
         LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (electronDeps pkgs);
         shellHook = ''

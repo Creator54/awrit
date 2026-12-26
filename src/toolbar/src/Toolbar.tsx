@@ -1218,7 +1218,7 @@ export function Toolbar() {
                   }}
                   onClick={toggleSiteInfo}
                   aria-expanded={siteInfoOpen()}
-                  aria-controls="awrit-site-info"
+                  aria-controls="lumek-site-info"
                   title={
                     connectionOf(lastCommittedUrl()) === 'secure'
                       ? 'Connection is secure'
@@ -1240,20 +1240,20 @@ export function Toolbar() {
                 aria-expanded={omniboxVisible() && !siteInfoOpen() && paletteView() === 'tabs'}
                 aria-controls={
                   siteInfoOpen()
-                    ? 'awrit-site-info'
+                    ? 'lumek-site-info'
                     : paletteView() === 'tabs'
-                      ? 'awrit-suggestions'
-                      : `awrit-panel-${paletteView()}`
+                      ? 'lumek-suggestions'
+                      : `lumek-panel-${paletteView()}`
                 }
                 aria-activedescendant={
                   siteInfoOpen()
                     ? undefined
                     : paletteView() === 'tabs' && selectedIndex() >= 0 && getSuggestions().length
-                      ? `awrit-suggestion-${selectedIndex()}`
+                      ? `lumek-suggestion-${selectedIndex()}`
                       : paletteView() === 'history' && filteredHistoryItems().length
-                        ? `awrit-history-row-${Math.min(historyIndex(), filteredHistoryItems().length - 1)}`
+                        ? `lumek-history-row-${Math.min(historyIndex(), filteredHistoryItems().length - 1)}`
                         : paletteView() === 'downloads' && filteredDownloads().length
-                          ? `awrit-download-row-${Math.min(downloadIndex(), filteredDownloads().length - 1)}`
+                          ? `lumek-download-row-${Math.min(downloadIndex(), filteredDownloads().length - 1)}`
                           : undefined
                 }
                 value={paletteView() === 'tabs' ? url() : panelQuery()}
@@ -1343,11 +1343,11 @@ export function Toolbar() {
                 <For each={PALETTE_ORDER}>
                   {(tab) => (
                     <button
-                      id={`awrit-tab-${tab}`}
+                      id={`lumek-tab-${tab}`}
                       type="button"
                       role="tab"
                       aria-selected={!siteInfoOpen() && paletteView() === tab}
-                      aria-controls={`awrit-panel-${tab}`}
+                      aria-controls={`lumek-panel-${tab}`}
                       class="palette-tab-btn"
                       classList={{ active: !siteInfoOpen() && paletteView() === tab }}
                       onMouseDown={(e) => e.preventDefault()}
@@ -1387,7 +1387,7 @@ export function Toolbar() {
             <Show when={siteInfoOpen()}>
               <div
                 ref={siteInfoPanelRef}
-                id="awrit-site-info"
+                id="lumek-site-info"
                 class="site-info-panel"
                 role="dialog"
                 aria-label="Site information"
@@ -1465,8 +1465,8 @@ export function Toolbar() {
             <Show when={!siteInfoOpen() && paletteView() === 'history'}>
               <div
                 ref={palettePanelRef}
-                id="awrit-panel-history"
-                aria-labelledby="awrit-tab-history"
+                id="lumek-panel-history"
+                aria-labelledby="lumek-tab-history"
                 class="palette-panel"
                 role="tabpanel"
                 onWheel={(e) => {
@@ -1504,7 +1504,7 @@ export function Toolbar() {
                   <For each={filteredHistoryItems()}>
                     {(item, idx) => (
                       <div
-                        id={`awrit-history-row-${idx()}`}
+                        id={`lumek-history-row-${idx()}`}
                         class="palette-row"
                         classList={{ selected: idx() === historyIndex() }}
                         onMouseEnter={() => {
@@ -1544,8 +1544,8 @@ export function Toolbar() {
             <Show when={!siteInfoOpen() && paletteView() === 'downloads'}>
               <div
                 ref={palettePanelRef}
-                id="awrit-panel-downloads"
-                aria-labelledby="awrit-tab-downloads"
+                id="lumek-panel-downloads"
+                aria-labelledby="lumek-tab-downloads"
                 class="palette-panel"
                 role="tabpanel"
                 onWheel={(e) => {
@@ -1601,7 +1601,7 @@ export function Toolbar() {
                           : 0;
                       return (
                         <div
-                          id={`awrit-download-row-${idx()}`}
+                          id={`lumek-download-row-${idx()}`}
                           class="palette-row"
                           classList={{ selected: idx() === downloadIndex() }}
                           onMouseEnter={() => {
@@ -1695,8 +1695,8 @@ export function Toolbar() {
             <Show when={!siteInfoOpen() && paletteView() === 'settings'}>
               <div
                 ref={palettePanelRef}
-                id="awrit-panel-settings"
-                aria-labelledby="awrit-tab-settings"
+                id="lumek-panel-settings"
+                aria-labelledby="lumek-tab-settings"
                 class="palette-panel settings-panel"
                 role="tabpanel"
                 onWheel={(e) => {
@@ -1741,7 +1741,7 @@ export function Toolbar() {
                       type="text"
                       class="settings-input url"
                       aria-label="Homepage URL"
-                      placeholder="awrit://start"
+                      placeholder="lumek://start"
                       value={homepageDraft()}
                       onInput={(e) => setHomepageDraft(e.currentTarget.value)}
                       onBlur={() =>
@@ -2012,7 +2012,7 @@ export function Toolbar() {
             <div
               ref={suggestionsContainerRef}
               hidden={siteInfoOpen() || paletteView() !== 'tabs'}
-              id="awrit-suggestions"
+              id="lumek-suggestions"
               role="listbox"
               aria-label="Address suggestions"
               class="suggestions-container"
@@ -2032,7 +2032,7 @@ export function Toolbar() {
                 <For each={getSuggestions()}>
                 {(item, index) => (
                   <div
-                    id={`awrit-suggestion-${index()}`}
+                    id={`lumek-suggestion-${index()}`}
                     role="option"
                     aria-selected={index() === selectedIndex()}
                     class="suggestion-item"
@@ -2201,7 +2201,7 @@ export function Toolbar() {
               class="permission-palette"
               role="alertdialog"
               aria-label={`${getDomain(req().url)} permission request`}
-              aria-describedby="awrit-permission-desc"
+              aria-describedby="lumek-permission-desc"
               onMouseDown={(e) => e.stopPropagation()}
               onKeyDown={(e) => {
                 if (e.key === 'Tab') {
@@ -2227,7 +2227,7 @@ export function Toolbar() {
             >
               <div class="permission-body">
                 <div class="permission-host">{getDomain(req().url)}</div>
-                <div id="awrit-permission-desc" class="permission-text">
+                <div id="lumek-permission-desc" class="permission-text">
                   Wants to use your{' '}
                   <span class="permission-what">
                     {req().permission === 'media'

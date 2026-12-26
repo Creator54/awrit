@@ -181,7 +181,7 @@ function setup(
     android: options.android,
     alias: 'phoenix',
     url: options.url ?? 'https://example.com/',
-    runtimePath: '/r/awrit',
+    runtimePath: '/r/lumek',
     ...(options.forward !== undefined ? { forward: options.forward } : {}),
     ...(options.session !== undefined ? { session: options.session } : {}),
     terminal,
@@ -460,7 +460,7 @@ describe('createRemoteClient', () => {
     expect(state.lanes[0]?.kills()).toBe(1);
     expect(state.writes.join('')).toContain('\x1b[?1049l');
     expect(state.errors).toEqual([
-      'Disconnected; the page stays on phoenix for 10 minutes. Reattach: awrit show https://example.com/ --host phoenix --session session',
+      'Disconnected; the page stays on phoenix for 10 minutes. Reattach: lumek show https://example.com/ --host phoenix --session session',
     ]);
   });
 
@@ -606,10 +606,10 @@ describe('createRemoteClient', () => {
         .split('\x1b]2;')
         .slice(1)
         .map((part) => part.split('\x07')[0]);
-    expect(titles()).toEqual(['phoenix · Connecting · awrit', 'phoenix · Attached · awrit']);
+    expect(titles()).toEqual(['phoenix · Connecting · lumek', 'phoenix · Attached · lumek']);
 
     state.lanes[0]?.close();
-    expect(titles().at(-1)).toBe('phoenix · Disconnected, reconnecting · awrit');
+    expect(titles().at(-1)).toBe('phoenix · Disconnected, reconnecting · lumek');
   });
 
   test('dims the last image while disconnected and clears it on reattach', () => {
@@ -799,7 +799,7 @@ describe('createRemoteClient', () => {
     const client = createRemoteClient({
       alias: 'phoenix',
       url: 'https://example.com/',
-      runtimePath: '/r/awrit',
+      runtimePath: '/r/lumek',
       terminal: createTerminalContext('remote-client-test', SIZE, FEATURES, () => {}, SETTINGS),
       size: () => SIZE,
       spawn: () => {
@@ -960,7 +960,7 @@ describe('remote capture artifacts', () => {
   }
 
   test('reads the offered bytes over a bulk lane and returns them', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-client-artifacts-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-client-artifacts-'));
     try {
       const provenance = { session: 'session-1', generation: 2, epoch: 3 };
       const { state, pending } = await captureWith(offer({ provenance }), root);
@@ -988,7 +988,7 @@ describe('remote capture artifacts', () => {
   });
 
   test('rejects a hash mismatch and publishes nothing', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-client-artifacts-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-client-artifacts-'));
     try {
       const { state, pending } = await captureWith(offer({ sha256: 'b'.repeat(64) }), root);
       const bulk = state.lanes.at(-1);
@@ -1004,7 +1004,7 @@ describe('remote capture artifacts', () => {
   });
 
   test('accepts any page url the local capture path can persist', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-client-artifacts-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-client-artifacts-'));
     try {
       const { state, pending } = await captureWith(offer({ url: 'about:blank' }), root);
       const bulk = state.lanes.at(-1);
@@ -1018,7 +1018,7 @@ describe('remote capture artifacts', () => {
   });
 
   test('times out a stalled bulk read and frees the transfer slot', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-client-artifacts-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-client-artifacts-'));
     try {
       const state = ready(root);
       const stalled = state.client.capture({}, 20);

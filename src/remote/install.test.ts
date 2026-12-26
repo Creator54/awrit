@@ -35,15 +35,15 @@ function probeBlock(overrides: Record<string, string> = {}, runtimes: string[] =
     ffmpeg: 'true',
     podman: 'false',
     adb: 'true',
-    runtimeDir: '/home/you/.local/share/awrit/runtime',
+    runtimeDir: '/home/you/.local/share/lumek/runtime',
     ...overrides,
   };
-  const lines = ['AWRIT-PROBE-1'];
+  const lines = ['LUMEK-PROBE-1'];
   for (const [key, value] of Object.entries(values)) {
     if (value !== '') lines.push(`${key}=${value}`);
   }
   lines.push(...runtimes.map((name) => `runtime=${name}`));
-  lines.push('AWRIT-PROBE-END');
+  lines.push('LUMEK-PROBE-END');
   return lines.join('\n');
 }
 
@@ -55,7 +55,7 @@ const localRuntime = { version: '2.0.5' };
 
 // Real output from `ssh -o BatchMode=yes -T phoenix sh -s`, read-only and sanitized:
 // no host names or addresses. Phoenix is an ARM64 Linux host without KVM.
-const PHOENIX_PROBE = `AWRIT-PROBE-1
+const PHOENIX_PROBE = `LUMEK-PROBE-1
 os=Linux
 arch=aarch64
 kernel=6.18.55
@@ -70,13 +70,13 @@ node=true
 ffmpeg=false
 podman=false
 adb=true
-runtimeDir=/home/you/.local/share/awrit/runtime
-AWRIT-PROBE-END`;
+runtimeDir=/home/you/.local/share/lumek/runtime
+LUMEK-PROBE-END`;
 
 describe('probe script', () => {
   test('is a fixed POSIX script with marked output', () => {
-    expect(PROBE_SCRIPT).toContain('AWRIT-PROBE-1');
-    expect(PROBE_SCRIPT.trimEnd().endsWith("printf 'AWRIT-PROBE-END\\n'")).toBe(true);
+    expect(PROBE_SCRIPT).toContain('LUMEK-PROBE-1');
+    expect(PROBE_SCRIPT.trimEnd().endsWith("printf 'LUMEK-PROBE-END\\n'")).toBe(true);
     expect(PROBE_SCRIPT).not.toContain('sudo');
     expect(PROBE_SCRIPT).toContain("printf 'runtimeDir=%s");
   });
@@ -101,7 +101,7 @@ describe('parseProbe', () => {
       podman: false,
       adb: true,
     });
-    expect(result.runtimeDir).toBe('/home/you/.local/share/awrit/runtime');
+    expect(result.runtimeDir).toBe('/home/you/.local/share/lumek/runtime');
     expect(result.runtimes).toEqual([]);
   });
 
@@ -130,18 +130,18 @@ describe('parseProbe', () => {
       userns: true,
       kvm: false,
       tools: { nix: true, node: true, ffmpeg: false, podman: false, adb: true },
-      runtimeDir: '/home/you/.local/share/awrit/runtime',
+      runtimeDir: '/home/you/.local/share/lumek/runtime',
       runtimes: [],
     });
     expect(installPlan(result, { version: '2.0.5' }).action).toBe('install');
   });
 
   test('rejects output without the marker', () => {
-    expect(() => parseProbe('os=Linux\nAWRIT-PROBE-END\n')).toThrow(/marker/);
+    expect(() => parseProbe('os=Linux\nLUMEK-PROBE-END\n')).toThrow(/marker/);
   });
 
   test('rejects output without the end marker', () => {
-    expect(() => parseProbe('AWRIT-PROBE-1\nos=Linux\n')).toThrow(/AWRIT-PROBE-END/);
+    expect(() => parseProbe('LUMEK-PROBE-1\nos=Linux\n')).toThrow(/LUMEK-PROBE-END/);
   });
 
   test('rejects unknown keys', () => {
@@ -180,14 +180,14 @@ describe('parseProbe', () => {
   });
 
   test('rejects an unsafe or missing runtime directory', () => {
-    expect(() => parsed({ runtimeDir: '~/.local/share/awrit/runtime' })).toThrow(/runtimeDir/);
+    expect(() => parsed({ runtimeDir: '~/.local/share/lumek/runtime' })).toThrow(/runtimeDir/);
     expect(() => parsed({ runtimeDir: '/home/you/../../etc' })).toThrow(/runtimeDir/);
     expect(() => parsed({ runtimeDir: '/home/you/a b' })).toThrow(/runtimeDir/);
     expect(() => parsed({ runtimeDir: '' })).toThrow(/runtimeDir/);
   });
 
   test('rejects trailing output after the end marker', () => {
-    expect(() => parseProbe(`${probeBlock()}\nlogout\n`)).toThrow(/after AWRIT-PROBE-END/);
+    expect(() => parseProbe(`${probeBlock()}\nlogout\n`)).toThrow(/after LUMEK-PROBE-END/);
   });
 });
 
@@ -197,7 +197,7 @@ describe('installPlan', () => {
     expect(plan.action).toBe('install');
     const text = plan.consentText ?? '';
     expect(text).toContain('2.0.5');
-    expect(text).toContain('/home/you/.local/share/awrit/runtime/2.0.5');
+    expect(text).toContain('/home/you/.local/share/lumek/runtime/2.0.5');
     expect(text).toContain('about 3 GiB');
     expect(text).toContain('your user only');
     expect(text).toContain('No sudo');
@@ -207,7 +207,7 @@ describe('installPlan', () => {
   test('consent names the source build and the host build tool', () => {
     const text = installPlan(parsed(), localRuntime).consentText ?? '';
     expect(text).toContain('Route:');
-    expect(text).toContain('nix builds the runtime on this host from this Awrit');
+    expect(text).toContain('nix builds the runtime on this host from this Lumek');
     expect(text).toContain('over SSH');
     expect(text).toContain('never touched');
   });
@@ -258,7 +258,7 @@ describe('installPlan', () => {
   });
 });
 
-const STAGED = ['AWRIT-SRC-1', 'src=/home/you/.cache/awrit/src.abc123', 'AWRIT-SRC-END', ''].join(
+const STAGED = ['LUMEK-SRC-1', 'src=/home/you/.cache/lumek/src.abc123', 'LUMEK-SRC-END', ''].join(
   '\n',
 );
 
@@ -268,7 +268,7 @@ function recorder() {
   const said: string[] = [];
   const deps: InstallDeps = {
     version: '2.0.5',
-    runtimeDir: '/home/you/.local/share/awrit/runtime',
+    runtimeDir: '/home/you/.local/share/lumek/runtime',
     runScript: async (script, args = []) => {
       scripts.push({ script, args });
       return { code: 0, stdout: STAGED };
@@ -297,11 +297,11 @@ describe('installRuntime', () => {
   test('stages the source, sends it, then builds the expected runtime', async () => {
     const run = recorder();
     expect(await installRuntime(run.deps)).toBe(
-      '/home/you/.local/share/awrit/runtime/2.0.5/bin/awrit',
+      '/home/you/.local/share/lumek/runtime/2.0.5/bin/lumek',
     );
     expect(run.scripts.map((call) => call.script)).toEqual([SOURCE_DIR_SCRIPT, BUILD_SCRIPT]);
-    expect(run.commands).toEqual([['tar', '-x', '-C', '/home/you/.cache/awrit/src.abc123']]);
-    expect(run.scripts[1]?.args).toEqual(['2.0.5', '/home/you/.cache/awrit/src.abc123']);
+    expect(run.commands).toEqual([['tar', '-x', '-C', '/home/you/.cache/lumek/src.abc123']]);
+    expect(run.scripts[1]?.args).toEqual(['2.0.5', '/home/you/.cache/lumek/src.abc123']);
   });
 
   for (const accepted of [true, false])
@@ -333,8 +333,8 @@ describe('installRuntime', () => {
         await result;
         expect(run.scripts.at(-1)?.args).toEqual([
           '2.0.5',
-          '/home/you/.cache/awrit/src.abc123/tree',
-          '/home/you/.cache/awrit/src.abc123',
+          '/home/you/.cache/lumek/src.abc123/tree',
+          '/home/you/.cache/lumek/src.abc123',
         ]);
       } else {
         await expect(result).rejects.toThrow('Verifying');
@@ -346,7 +346,7 @@ describe('installRuntime', () => {
           'rm',
           '-rf',
           '--',
-          '/home/you/.cache/awrit/src.abc123',
+          '/home/you/.cache/lumek/src.abc123',
         ]);
     });
 
@@ -360,8 +360,8 @@ describe('installRuntime', () => {
         return argv[0] === 'tar' ? 2 : 0;
       },
     };
-    await expect(installRuntime(deps)).rejects.toThrow('sending the Awrit source');
-    expect(run.commands[1]).toEqual(['rm', '-rf', '--', '/home/you/.cache/awrit/src.abc123']);
+    await expect(installRuntime(deps)).rejects.toThrow('sending the Lumek source');
+    expect(run.commands[1]).toEqual(['rm', '-rf', '--', '/home/you/.cache/lumek/src.abc123']);
     expect(run.scripts.map((call) => call.script)).toEqual([SOURCE_DIR_SCRIPT]);
   });
 
@@ -375,12 +375,12 @@ describe('installRuntime', () => {
       },
     };
     await expect(installRuntime(deps)).rejects.toThrow('ssh vanished');
-    expect(run.commands.at(-1)).toEqual(['rm', '-rf', '--', '/home/you/.cache/awrit/src.abc123']);
+    expect(run.commands.at(-1)).toEqual(['rm', '-rf', '--', '/home/you/.cache/lumek/src.abc123']);
   });
 
   test('the build script verifies a partial link before the final one', () => {
     expect(BUILD_SCRIPT).toContain('nix build --out-link "$runtime/$version.partial" "path:$src"');
-    expect(BUILD_SCRIPT).toContain('"$runtime/$version.partial/bin/awrit" --version');
+    expect(BUILD_SCRIPT).toContain('"$runtime/$version.partial/bin/lumek" --version');
     expect(BUILD_SCRIPT).toContain('nix build --out-link "$runtime/$version" "path:$src"');
     expect(BUILD_SCRIPT).toContain('rm -f "$runtime/$version.partial"');
     expect(BUILD_SCRIPT).toContain('rm -rf "$cleanup"');
@@ -391,7 +391,7 @@ describe('installRuntime', () => {
     const run = recorder();
     const deps = {
       ...run.deps,
-      runScript: async () => ({ code: 0, stdout: 'AWRIT-SRC-1\nsrc=../etc\nAWRIT-SRC-END\n' }),
+      runScript: async () => ({ code: 0, stdout: 'LUMEK-SRC-1\nsrc=../etc\nLUMEK-SRC-END\n' }),
     };
     await expect(installRuntime(deps)).rejects.toThrow(/runtime path/i);
   });
@@ -403,6 +403,6 @@ describe('installRuntime', () => {
       runScript: async (script: string, args: string[] = []) =>
         script === BUILD_SCRIPT ? { code: 1, stdout: '' } : run.deps.runScript(script, args),
     };
-    await expect(installRuntime(deps)).rejects.toThrow(/building the Awrit runtime/);
+    await expect(installRuntime(deps)).rejects.toThrow(/building the Lumek runtime/);
   });
 });

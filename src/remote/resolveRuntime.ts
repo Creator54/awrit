@@ -1,6 +1,6 @@
 /**
- * Local entry for `awrit show <url> --host <alias>`: finds a usable runtime on
- * the host, asking before it installs one. Without --remote-awrit this probes
+ * Local entry for `lumek show <url> --host <alias>`: finds a usable runtime on
+ * the host, asking before it installs one. Without --remote-bin this probes
  * the host over ssh; the install itself is planned and run in ./install.
  */
 
@@ -37,17 +37,17 @@ function findUp(name: string): string | undefined {
   return undefined;
 }
 
-/** The version this Awrit would install; the same string the local package has. */
+/** The version this Lumek would install; the same string the local package has. */
 function localVersion(): string {
   const file = findUp('package.json');
-  if (!file) throw new Error('cannot find the Awrit package.json next to this program');
+  if (!file) throw new Error('cannot find the Lumek package.json next to this program');
   const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
   const version = (parsed as { version?: unknown }).version;
-  if (typeof version !== 'string') throw new Error('the Awrit package.json has no version');
+  if (typeof version !== 'string') throw new Error('the Lumek package.json has no version');
   return version;
 }
 
-/** The checkout this Awrit can build from; a built package has no flake.nix. */
+/** The checkout this Lumek can build from; a built package has no flake.nix. */
 function sourceRoot(): string | undefined {
   const flake = findUp('flake.nix');
   if (!flake) return undefined;
@@ -186,9 +186,9 @@ export async function resolveRemoteRuntime(
   if (explicit !== undefined) return validateRuntimePath(explicit);
 
   const probe = await probeHost(alias);
-  const launcher = process.env.AWRIT_LAUNCHER;
+  const launcher = process.env.LUMEK_LAUNCHER;
   const installedSource = launcher
-    ? join(dirname(launcher), '../lib/awrit/remote-install')
+    ? join(dirname(launcher), '../lib/lumek/remote-install')
     : undefined;
   const packagedDirectory =
     installedSource && existsSync(installedSource) ? installedSource : undefined;
@@ -200,16 +200,16 @@ export async function resolveRemoteRuntime(
   const plan = installPlan(probe, { version });
   for (const reason of plan.reasons) process.stderr.write(`${alias}: ${reason}\n`);
   if (plan.action === 'unsupported') return undefined;
-  if (plan.action === 'none') return `${probe.runtimeDir}/${version}/bin/awrit`;
+  if (plan.action === 'none') return `${probe.runtimeDir}/${version}/bin/lumek`;
 
   if (!root && !packaged) {
     throw new Error(
-      'Installing the Awrit runtime needs its bundled source manifest or an Awrit source checkout. Pass --remote-awrit <path of awrit on the host> to use a runtime that is already there.',
+      'Installing the Lumek runtime needs its bundled source manifest or a Lumek source checkout. Pass --remote-bin <path of lumek on the host> to use a runtime that is already there.',
     );
   }
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
     throw new Error(
-      'Installing the Awrit runtime needs an interactive terminal. Pass --remote-awrit <path of awrit on the host> to use a runtime that is already there.',
+      'Installing the Lumek runtime needs an interactive terminal. Pass --remote-bin <path of lumek on the host> to use a runtime that is already there.',
     );
   }
 

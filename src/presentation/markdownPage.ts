@@ -38,7 +38,7 @@ export async function createMarkdownPage(
     throw new Error(`Markdown file exceeds ${MAX_MARKDOWN_BYTES} bytes: ${stat.size}`);
   // Raw HTML in the source is shown as text, never interpreted.
   const converter = (globalThis as { Bun?: { markdown: typeof import('bun').markdown } }).Bun?.markdown;
-  if (!converter) throw new Error('Markdown rendering needs the Bun-based awrit launcher');
+  if (!converter) throw new Error('Markdown rendering needs the Bun-based lumek launcher');
   const source = await fs.readFile(file);
   if (source.byteLength > MAX_MARKDOWN_BYTES)
     throw new Error(`Markdown file exceeds ${MAX_MARKDOWN_BYTES} bytes: ${source.byteLength}`);

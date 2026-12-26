@@ -83,7 +83,7 @@ export function terminalScheme(colors: Color[]): 'light' | 'dark' {
   return light ? 'light' : 'dark';
 }
 
-/** Kitty background as `#rrggbb`, so Awrit's backing fills match the terminal. */
+/** Kitty background as `#rrggbb`, so Lumek's backing fills match the terminal. */
 export function terminalBackground(colors: Color[]): string | undefined {
   const hex = colors.find(([name]) => name === 'kitty-bg')?.[1].slice(1);
   if (!hex || !/^([0-9a-f]{6}|[0-9a-f]{12})$/i.test(hex)) return undefined;

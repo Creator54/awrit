@@ -7,7 +7,7 @@ import { getCapturesDir, pruneOldCaptures } from './collaborativeCapture';
 
 for (const kind of ['capture', 'draft'] as const) {
   test(`${kind} pruning removes only stale owned regular temporary files`, () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-stale-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-stale-'));
     const original = process.env.XDG_DATA_HOME;
     process.env.XDG_DATA_HOME = root;
     try {

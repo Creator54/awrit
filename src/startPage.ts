@@ -9,7 +9,7 @@ import {
   type SearchEngineOption,
 } from './searchEngines';
 
-export const START_PAGE_URL = 'awrit://start';
+export const START_PAGE_URL = 'lumek://start';
 export { DEFAULT_SEARCH_ENGINE, normalizeSearchTemplate, SEARCH_ENGINES, type SearchEngineOption };
 
 export function isStartPageUrl(url: string): boolean {
@@ -80,7 +80,7 @@ export function renderStartPageHtml(
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>awrit</title>
+<title>lumek</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{height:100%;background:${bg};color:${fg};font:15px/1.4 ui-sans-serif,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
@@ -150,7 +150,7 @@ for(let i=0;i<ENGINES.length;i++){
   box.appendChild(b);
 }
 apply(active,false,false);
-window.__awritSetEngine=function(id){apply(findEngine(id),true,false);};
+window.__lumekSetEngine=function(id){apply(findEngine(id),true,false);};
 function focusInput(){if(!box.contains(document.activeElement))q.focus();}
 focusInput();
 requestAnimationFrame(focusInput);

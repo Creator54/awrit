@@ -24,7 +24,7 @@ test('misuse exits 2 and runtime failures exit 1', () => {
   const out = capture();
   try {
     expect(reportCliError(new UsageError('bad flag'), false)).toBe(2);
-    expect(out.writes.join('')).toBe('awrit: bad flag\n');
+    expect(out.writes.join('')).toBe('lumek: bad flag\n');
     expect(reportCliError(new Error('viewer is down'), false)).toBe(1);
   } finally {
     out.restore();

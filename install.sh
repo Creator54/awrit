@@ -1,19 +1,19 @@
 #!/bin/sh
-# Awrit install/uninstall script.
+# Lumek install/uninstall script.
 #   Install:   curl -fsSL https://raw.githubusercontent.com/Creator54/awrit/electron/install.sh | sh
-#   Uninstall (NixOS): nix profile remove awrit
+#   Uninstall (NixOS): nix profile remove lumek
 #   Uninstall (tarball): curl -fsSL https://raw.githubusercontent.com/Creator54/awrit/electron/install.sh | sh -s -- --uninstall
 #
 # Environment:
-#   AWRIT_VERSION  release tag to install, e.g. v2.1.0 (default: latest)
-#   AWRIT_PREFIX   tarball install root (default: ~/.local; NixOS uses the Nix profile)
+#   LUMEK_VERSION  release tag to install, e.g. v2.1.0 (default: latest)
+#   LUMEK_PREFIX   tarball install root (default: ~/.local; NixOS uses the Nix profile)
 #   NO_COLOR       disable colors
-#   AWRIT_BASE_URL override the download location (for testing)
+#   LUMEK_BASE_URL override the download location (for testing)
 set -eu
 
 REPO=Creator54/awrit
-PREFIX=${AWRIT_PREFIX:-$HOME/.local}
-LIB=$PREFIX/lib/awrit
+PREFIX=${LUMEK_PREFIX:-$HOME/.local}
+LIB=$PREFIX/lib/lumek
 BIN=$PREFIX/bin
 
 # --- output ------------------------------------------------------------
@@ -39,7 +39,7 @@ detect_target() {
     Linux-aarch64 | Linux-arm64) echo linux-arm64 ;;
     Darwin-arm64) echo macos-arm64 ;;
     Darwin-x86_64) echo macos-x64 ;;
-    *) die "Unsupported system: $(uname -s) $(uname -m). Awrit supports Linux and macOS (x86_64, arm64)." ;;
+    *) die "Unsupported system: $(uname -s) $(uname -m). Lumek supports Linux and macOS (x86_64, arm64)." ;;
   esac
 }
 
@@ -61,18 +61,18 @@ fetch() { # url dest
 
 # --- uninstall ---------------------------------------------------------
 do_uninstall() {
-  printf '\n%sAwrit uninstaller%s\n\n' "$B" "$Z"
+  printf '\n%sLumek uninstaller%s\n\n' "$B" "$Z"
   note "prefix  $PREFIX"
   printf '\n'
-  if [ -x "$BIN/awrit" ]; then
+  if [ -x "$BIN/lumek" ]; then
     step "Removing agent configs"
-    "$BIN/awrit" setup --uninstall --yes 2>/dev/null || true
+    "$BIN/lumek" setup --uninstall --yes 2>/dev/null || true
   fi
   step "Removing files"
-  rm -f "$BIN/awrit"
+  rm -f "$BIN/lumek"
   rm -rf "$LIB"
-  ok "Removed $LIB and $BIN/awrit"
-  printf '\n%sAwrit uninstalled.%s\n\n' "$G$B" "$Z"
+  ok "Removed $LIB and $BIN/lumek"
+  printf '\n%sLumek uninstalled.%s\n\n' "$G$B" "$Z"
 }
 
 # --- parse args --------------------------------------------------------
@@ -86,7 +86,7 @@ done
 
 if [ -n "$UNINSTALL" ]; then
   if [ -e /etc/NIXOS ]; then
-    note "For a Nix profile install, run: nix profile remove awrit"
+    note "For a Nix profile install, run: nix profile remove lumek"
   fi
   do_uninstall
   exit 0
@@ -96,10 +96,10 @@ fi
 if [ "$(uname -s)" = Linux ] && [ -e /etc/NIXOS ]; then
   need nix
   ref=github:$REPO
-  if [ -n "${AWRIT_VERSION:-}" ]; then
-    ref=$ref/$AWRIT_VERSION
+  if [ -n "${LUMEK_VERSION:-}" ]; then
+    ref=$ref/$LUMEK_VERSION
   fi
-  step "Installing Awrit into your Nix profile"
+  step "Installing Lumek into your Nix profile"
   exec nix --extra-experimental-features 'nix-command flakes' profile add "$ref"
 fi
 
@@ -108,14 +108,14 @@ need tar
 need uname
 
 target=$(detect_target)
-name=awrit-$target.tar.gz
-if [ -n "${AWRIT_VERSION:-}" ]; then
-  base=${AWRIT_BASE_URL:-https://github.com/$REPO/releases/download/$AWRIT_VERSION}
+name=lumek-$target.tar.gz
+if [ -n "${LUMEK_VERSION:-}" ]; then
+  base=${LUMEK_BASE_URL:-https://github.com/$REPO/releases/download/$LUMEK_VERSION}
 else
-  base=${AWRIT_BASE_URL:-https://github.com/$REPO/releases/latest/download}
+  base=${LUMEK_BASE_URL:-https://github.com/$REPO/releases/latest/download}
 fi
 
-printf '\n%sAwrit installer%s\n\n' "$B" "$Z"
+printf '\n%sLumek installer%s\n\n' "$B" "$Z"
 note "platform  $target"
 note "location  $LIB"
 printf '\n'
@@ -135,19 +135,19 @@ ok "sha256 ${got%"${got#????????????}"}…"
 
 step "Installing"
 tar -xzf "$tmp/$name" -C "$tmp" || die "Could not unpack $name."
-[ -x "$tmp/awrit/bin/awrit" ] || die "The archive does not contain awrit/bin/awrit."
+[ -x "$tmp/lumek/bin/lumek" ] || die "The archive does not contain lumek/bin/lumek."
 mkdir -p "$PREFIX/lib" "$BIN"
 rm -rf "$LIB"
-mv "$tmp/awrit" "$LIB"
+mv "$tmp/lumek" "$LIB"
 if [ "$(uname -s)" = Darwin ]; then
   # The build is not notarized; clear the download quarantine so it can run.
   xattr -cr "$LIB"
 fi
-ln -sf "$LIB/bin/awrit" "$BIN/awrit"
-ok "Installed $BIN/awrit"
+ln -sf "$LIB/bin/lumek" "$BIN/lumek"
+ok "Installed $BIN/lumek"
 
 if [ "$(uname -s)" = Linux ]; then
-  missing=$(ldd "$LIB/lib/awrit/runtime/electron/electron" 2>/dev/null | awk '/not found/ {print $1}' | tr '\n' ' ')
+  missing=$(ldd "$LIB/lib/lumek/runtime/electron/electron" 2>/dev/null | awk '/not found/ {print $1}' | tr '\n' ' ')
   if [ -n "$missing" ]; then
     warn "Missing system libraries: $missing"
     note "Debian/Ubuntu: sudo apt install libgtk-3-0 libnss3 libasound2t64 libgbm1"
@@ -157,16 +157,16 @@ fi
 step "Connecting your coding agents"
 # Under curl | sh, stdin is this script; use the terminal for setup's questions.
 if [ -t 0 ]; then
-  "$BIN/awrit" setup || warn "Setup did not finish. Run 'awrit setup' again."
+  "$BIN/lumek" setup || warn "Setup did not finish. Run 'lumek setup' again."
 elif (: </dev/tty) 2>/dev/null; then
-  "$BIN/awrit" setup </dev/tty || warn "Setup did not finish. Run 'awrit setup' again."
+  "$BIN/lumek" setup </dev/tty || warn "Setup did not finish. Run 'lumek setup' again."
 else
-  note "No terminal available. Run 'awrit setup' to connect your agents."
+  note "No terminal available. Run 'lumek setup' to connect your agents."
 fi
 
-printf '\n%sAwrit is installed.%s\n' "$G$B" "$Z"
+printf '\n%sLumek is installed.%s\n' "$G$B" "$Z"
 case ":$PATH:" in
-  *":$BIN:"*) note "Try: awrit https://example.com" ;;
+  *":$BIN:"*) note "Try: lumek https://example.com" ;;
   *)
     warn "$BIN is not on your PATH. Add it to your shell profile:"
     note "export PATH=\"$BIN:\$PATH\""

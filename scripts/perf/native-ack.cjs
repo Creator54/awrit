@@ -1,4 +1,4 @@
-// Manual Linux/macOS check: node scripts/perf/native-ack.cjs /absolute/path/to/awrit
+// Manual Linux/macOS check: node scripts/perf/native-ack.cjs /absolute/path/to/lumek
 // Requires Node with WebSocket support, Kitty remote control and a graphical session.
 const fs = require('node:fs');
 const os = require('node:os');
@@ -10,10 +10,10 @@ const assert = require('node:assert/strict');
 const executable = process.argv[2];
 if (!executable || !path.isAbsolute(executable) || !fs.existsSync(executable)
     || !process.env.KITTY_LISTEN_ON || !process.env.KITTY_WINDOW_ID) {
-  throw Error('Provide an absolute Awrit executable and run inside remote-control-enabled Kitty');
+  throw Error('Provide an absolute Lumek executable and run inside remote-control-enabled Kitty');
 }
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-native-ack-'));
-const kitten = path.resolve(__dirname, '../../kittens/awrit.py');
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-native-ack-'));
+const kitten = path.resolve(__dirname, '../../kittens/lumek.py');
 const rc = (...args) => cp.execFileSync('kitty', ['@', '--to', process.env.KITTY_LISTEN_ON, ...args],
   { encoding: 'utf8', timeout: 10000 }).trim();
 const windows = () => JSON.parse(rc('ls')).flatMap(o => o.tabs.flatMap(t => t.windows));
@@ -42,13 +42,13 @@ if os.environ.get('WAYLAND_DISPLAY') and not os.path.isabs(os.environ['WAYLAND_D
 os.environ['XDG_CONFIG_HOME']=root+'/config'
 os.environ['XDG_DATA_HOME']=root+'/data'
 os.environ['XDG_RUNTIME_DIR']=root
-os.environ['AWRIT_IPC_SOCKET']=root+'/feedback.sock'
+os.environ['LUMEK_IPC_SOCKET']=root+'/feedback.sock'
 s=socket.socket();s.bind(('127.0.0.1',0));port=s.getsockname()[1];s.close()
 with open(${JSON.stringify(metadata)},'w') as f: json.dump({'port':port},f)
-os.execv(${JSON.stringify(executable)},['awrit','--debug-port='+str(port)]+sys.argv[1:])
+os.execv(${JSON.stringify(executable)},['lumek','--debug-port='+str(port)]+sys.argv[1:])
 `, { mode: 0o700 });
   const source = rc('launch', '--match', 'window_id:' + process.env.KITTY_WINDOW_ID,
-    '--type=window', '--location=vsplit', '--title=Awrit isolated ACK check', 'sleep', '180');
+    '--type=window', '--location=vsplit', '--title=Lumek isolated ACK check', 'sleep', '180');
   let overlay, ws, socket, expectedClose = false;
   const pending = new Map();
   const cleanup = () => {
@@ -136,7 +136,7 @@ os.execv(${JSON.stringify(executable)},['awrit','--debug-port='+str(port)]+sys.a
     const sending = () => evaluate('document.body.innerText.includes("Sending…")');
     await sleep(300); // Acknowledge only after a visible in-flight interval.
     assert.equal(await sending(), true);
-    const draftFile = path.join(dir, 'data/awrit/design-drafts', feedback.draftId + '.json');
+    const draftFile = path.join(dir, 'data/lumek/design-drafts', feedback.draftId + '.json');
     const draft = () => JSON.parse(fs.readFileSync(draftFile));
     assert.notEqual(draft().state, 'accepted');
     // Native success closes the renderer immediately after persisting acceptance.

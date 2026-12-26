@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { type ArtifactOffer, parseArtifactOffer, receiveArtifact } from './artifacts';
 
-const UPLOAD_PREFIX = 'awrit-upload-';
+const UPLOAD_PREFIX = 'lumek-upload-';
 
 /**
  * Removes upload directories left by owners that died before disposing them.
@@ -16,7 +16,7 @@ export async function sweepStaleUploads(
   alive: (pid: number) => boolean,
   root = os.tmpdir(),
 ): Promise<void> {
-  const pattern = /^awrit-upload-(\d+)-[^/]+$/;
+  const pattern = /^lumek-upload-(\d+)-[^/]+$/;
   for (const name of await fs.readdir(root)) {
     const pid = Number(pattern.exec(name)?.[1]);
     if (!pid || pid === process.pid || alive(pid)) continue;

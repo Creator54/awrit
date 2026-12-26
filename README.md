@@ -1,4 +1,4 @@
-# Awrit ![NixOS](https://img.shields.io/badge/-NixOS-5277C3.svg?style=flat-square&logo=nixos&logoColor=white)
+# Lumek ![NixOS](https://img.shields.io/badge/-NixOS-5277C3.svg?style=flat-square&logo=nixos&logoColor=white)
 
 > Fork of [`chase/awrit`](https://github.com/chase/awrit): Chromium in your [Kitty](https://sw.kovidgoyal.net/kitty/) terminal, which coding agents can see and drive.
 
@@ -11,7 +11,7 @@
 - [x] Site permissions prompt (camera, mic, location)
 - [x] Tabs and multiple windows (`Alt+T`)
 - [x] System clipboard both ways (OSC 52 + bracketed paste)
-- [x] XDG data and log paths (`~/.local/share/awrit`)
+- [x] XDG data and log paths (`~/.local/share/lumek`)
 - [x] Find in page (`Alt+/`)
 - [x] Click-to-copy and double/triple-click selection
 - [x] Error pages for network failures and crashes
@@ -19,16 +19,16 @@
 - [x] DevTools (`F12` / `Ctrl+Shift+I`) and CDP (`--debug-port=9222`, off by default)
 - [x] Shared-memory, dirty-rect rendering with SIMD colour conversion
 - [x] Tear-free synchronized output (mode 2026)
-- [x] Agent browser tools: read, snapshot, click, type, scroll (`awrit tool list`)
+- [x] Agent browser tools: read, snapshot, click, type, scroll (`lumek tool list`)
 - [x] Design mode: point at page elements and send notes to the agent (`Alt+D`)
-- [x] Android via ADB (`awrit device --help`); managed emulators need Linux x86_64 with KVM
-- [x] Remote browser over SSH, experimental (`awrit show URL --host HOST`)
-- [x] Agent setup for Claude Code, Codex, OpenCode, Pi and more (`awrit setup`)
-- [x] Agent-selectable visual explanations: portable diagrams and interactive figures, with a bundled Anatomy kit loaded on demand (`awrit context --visualize`)
+- [x] Android via ADB (`lumek device --help`); managed emulators need Linux x86_64 with KVM
+- [x] Remote browser over SSH, experimental (`lumek show URL --host HOST`)
+- [x] Agent setup for Claude Code, Codex, OpenCode, Pi and more (`lumek setup`)
+- [x] Agent-selectable visual explanations: portable diagrams and interactive figures, with a bundled Anatomy kit loaded on demand (`lumek context --visualize`)
 - [x] Settings, history and downloads in the address bar
 - [x] Site permissions and cookie clearing
 
-![awrit screenshot](assets/screenshot.jpg)
+![lumek screenshot](assets/screenshot.jpg)
 
 ## Requirements
 
@@ -50,23 +50,23 @@ nix profile install github:creator54/awrit
 From source:
 
 ```bash
-git clone https://github.com/creator54/awrit.git
-cd awrit && nix run .
+git clone https://github.com/Creator54/awrit.git lumek
+cd lumek && nix run .
 ```
 
 ## Usage
 
 ```bash
-awrit https://example.com   # browse in the terminal
-awrit setup                 # connect your coding agents (--uninstall to remove)
-awrit show URL              # open a page beside the chat
-awrit capture --json        # screenshot the page or device
-awrit overlay URL           # live view over the chat; Escape returns
+lumek https://example.com   # browse in the terminal
+lumek setup                 # connect your coding agents (--uninstall to remove)
+lumek show URL              # open a page beside the chat
+lumek capture --json        # screenshot the page or device
+lumek overlay URL           # live view over the chat; Escape returns
 ```
 
-Agents control the browser through a local Unix socket (`awrit tool`). CDP is optional via `--debug-port`.
+Agents control the browser through a local Unix socket (`lumek tool`). CDP is optional via `--debug-port`.
 
-`awrit --help` lists all commands.
+`lumek --help` lists all commands.
 
 ## Contributing
 

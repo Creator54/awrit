@@ -30,7 +30,7 @@ import type { PresentationTarget } from './target';
 let testDir = '';
 
 beforeEach(() => {
-  testDir = mkdtempSync(path.join(os.tmpdir(), 'awrit-capture-test-'));
+  testDir = mkdtempSync(path.join(os.tmpdir(), 'lumek-capture-test-'));
 });
 
 afterEach(() => {
@@ -358,7 +358,7 @@ describe('captureSnapshot with fake executable', () => {
   });
 
   test('dynamically extracts electron from launcher script', () => {
-    const mockLauncher = path.join(testDir, 'mock-awrit');
+    const mockLauncher = path.join(testDir, 'mock-lumek');
     writeFileSync(
       mockLauncher,
       '#!/bin/sh\nexport LD_LIBRARY_PATH="/nix/store/mock-glib/lib"\nexec "/nix/store/mock-electron/bin/electron" "$@"\n',

@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-#: Run awrit with all Electron dependencies from nix-shell
+#: Run lumek with all Electron dependencies from nix-shell
 #:
 #: Usage:
-#:   ./awrit [options] [url]
+#:   ./lumek [options] [url]
 #:
 #: For Kitty keybinding (kitty.conf):
-#:   map ctrl+shift+b launch --location=split --cwd=current ./awrit
+#:   map ctrl+shift+b launch --location=split --cwd=current ./lumek
 
-export AWRIT_CALLER_CWD="${AWRIT_CALLER_CWD:-$PWD}"
+export LUMEK_CALLER_CWD="${LUMEK_CALLER_CWD:-$PWD}"
 cd "$(dirname "$0")"
 
 # Evaluating shell.nix takes seconds, so reuse a saved copy of its environment, keyed by the
 # files it is built from. Any failure here falls through to nix-shell below.
 if command -v nix >/dev/null 2>&1 && [ -z "$IN_NIX_SHELL" ] && [ -f "shell.nix" ] && [ -e .git ]; then
-  cache="${XDG_CACHE_HOME:-$HOME/.cache}/awrit/dev-env"
+  cache="${XDG_CACHE_HOME:-$HOME/.cache}/lumek/dev-env"
   if files=$(git ls-files -co --exclude-standard -z -- shell.nix flake.lock package.json awrit-native-rs | xargs -0r sha256sum) &&
     [ -n "$files" ]; then
     key=$(printf '%s\n' "$(uname -m)" "$files" | sha256sum | cut -c1-16)

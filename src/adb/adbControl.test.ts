@@ -763,7 +763,7 @@ describe('ADB Control', () => {
     expect(html).not.toContain('focus-proxy');
 
     const namedHtml = getAdbHtml(1080, 2400, 'device-test-123');
-    expect(namedHtml).toContain('Awrit ADB: device-test-123');
+    expect(namedHtml).toContain('Lumek ADB: device-test-123');
     expect(namedHtml).toContain('btn-screenshot');
 
     // Dynamic stream dimensions preservation across portrait & landscape
@@ -856,7 +856,7 @@ describe('ADB Control', () => {
     expect(requests[1].body.keycode).toBe('KEYCODE_DEL');
     expect(requests[9].body.keycodes).toEqual([113, 29]);
     expect(requests[10].body.keycodes).toEqual([59, 21]);
-    // Plain Ctrl+C sent nothing (Awrit's quit key); Ctrl+Shift+C copies on the phone.
+    // Plain Ctrl+C sent nothing (Lumek's quit key); Ctrl+Shift+C copies on the phone.
     expect(requests[11].body.keycodes).toEqual([113, 31]);
     expect(requests.slice(12).map((request) => request.body.text.length)).toEqual([256, 44]);
     key('x');
@@ -1915,7 +1915,7 @@ describe('ADB Control', () => {
     expect(shells).toHaveLength(1);
     expect(shells[0].args).toEqual(['-s', 'dev', 'shell']);
     expect(shells[0].stdin.writes).toHaveLength(1);
-    expect(shells[0].stdin.writes[0].startsWith('input tap 5 6; echo __awrit_')).toBe(true);
+    expect(shells[0].stdin.writes[0].startsWith('input tap 5 6; echo __lumek_')).toBe(true);
     expect(fallback).toHaveLength(0);
 
     expect((await request(servers[0], '/gesture', gestureEvent('down', 5, 6))).status).toBe(200);
@@ -1996,7 +1996,7 @@ describe('ADB Control', () => {
     expect(status).toBeNull();
 
     const marker = markerOf(shells[0].stdin.writes.at(-1));
-    expect(marker.startsWith('__awrit_')).toBe(true);
+    expect(marker.startsWith('__lumek_')).toBe(true);
     shells[0].stdout.emit('data', `${marker} 1\n`);
     expect((await pending).status).toBe(502);
 
@@ -2421,7 +2421,7 @@ describe('ADB Control', () => {
   });
 
   test('detectAdbDevice selects only connected devices', async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'awrit-adb-'));
+    const dir = mkdtempSync(path.join(tmpdir(), 'lumek-adb-'));
     const adb = path.join(dir, 'adb');
     try {
       writeFileSync(adb, '#!/bin/sh\nprintf "List of devices attached\\nserial-1\\tdevice\\n"\n', {
@@ -2438,7 +2438,7 @@ describe('ADB Control', () => {
   });
 
   test('getDeviceResolution follows rotation from the window dump', async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'awrit-adb-rotation-'));
+    const dir = mkdtempSync(path.join(tmpdir(), 'lumek-adb-rotation-'));
     const adb = path.join(dir, 'adb');
     writeFileSync(
       adb,
@@ -2459,7 +2459,7 @@ describe('ADB Control', () => {
   });
 
   test('control endpoint rejects cross-origin and invalid requests', async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'awrit-adb-server-'));
+    const dir = mkdtempSync(path.join(tmpdir(), 'lumek-adb-server-'));
     const originalPath = process.env.PATH;
     const adb = path.join(dir, 'adb');
     const ffmpeg = path.join(dir, 'ffmpeg');
@@ -2623,7 +2623,7 @@ else exec sleep 10; fi
   });
 
   test('resizing, external rotation and offline recovery update the stream', async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'awrit-adb-resize-'));
+    const dir = mkdtempSync(path.join(tmpdir(), 'lumek-adb-resize-'));
     const originalPath = process.env.PATH;
     const log = path.join(dir, 'recordings');
     const display = path.join(dir, 'display');
@@ -2721,7 +2721,7 @@ printf '\\377\\331'
   }, 20000);
 
   test('startup recording flushes its final frame before restarting', async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'awrit-adb-frame-'));
+    const dir = mkdtempSync(path.join(tmpdir(), 'lumek-adb-frame-'));
     const originalPath = process.env.PATH;
     const log = path.join(dir, 'recordings');
     const encoderLog = path.join(dir, 'encoder-options');
@@ -2881,7 +2881,7 @@ printf '\\377\\331'
 
   test('ffmpeg uses low-latency passthrough flags and onFrame transitions time-limit to 180', async () => {
     const originalPath = process.env.PATH ?? '';
-    const dir = mkdtempSync(path.join(tmpdir(), 'awrit-adb-onframe-'));
+    const dir = mkdtempSync(path.join(tmpdir(), 'lumek-adb-onframe-'));
     const log = path.join(dir, 'adb.log');
     const encoderLog = path.join(dir, 'ffmpeg.log');
     writeFileSync(log, '');
@@ -2991,7 +2991,7 @@ dd if=/dev/zero bs=65536 count=1 2>/dev/null
 
   test('/stream.h264 serves length-prefixed AUs, skips steady FFmpeg, and falls back for /screenshot', async () => {
     const originalPath = process.env.PATH ?? '';
-    const dir = mkdtempSync(path.join(tmpdir(), 'awrit-adb-h264-'));
+    const dir = mkdtempSync(path.join(tmpdir(), 'lumek-adb-h264-'));
     const adbLog = path.join(dir, 'adb.log');
     const ffmpegLog = path.join(dir, 'ffmpeg.log');
     writeFileSync(adbLog, '');

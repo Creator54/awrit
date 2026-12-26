@@ -31,11 +31,11 @@ test('renders Box with Image and removes marker on terminal', async ($, on) => {
   });
 
   const ui = await $.ui.mount({
-    plugin: 'awrit-chat',
+    plugin: 'lumek-chat',
     surface: 'terminal',
     component: 'AssistantMessage',
     props: {
-      text: 'First line of explanation\n![awrit:device screen](/tmp/valid-screen.png)\nFinal remark',
+      text: 'First line of explanation\n![lumek:device screen](/tmp/valid-screen.png)\nFinal remark',
       isFirstOfReply: true,
     },
     viewport: {
@@ -80,11 +80,11 @@ test('stacks vertically when viewport width is narrow (<70 cols)', async ($, on)
   });
 
   const ui = await $.ui.mount({
-    plugin: 'awrit-chat',
+    plugin: 'lumek-chat',
     surface: 'terminal',
     component: 'AssistantMessage',
     props: {
-      text: 'Narrow text\n![awrit:narrow cap](/tmp/screen.png)',
+      text: 'Narrow text\n![lumek:narrow cap](/tmp/screen.png)',
       isFirstOfReply: true,
     },
     viewport: {
@@ -107,18 +107,18 @@ test('preserves non-terminal surfaces without modification', async ($, on) => {
   });
 
   const ui = await $.ui.mount({
-    plugin: 'awrit-chat',
+    plugin: 'lumek-chat',
     surface: 'desktop',
     component: 'AssistantMessage',
     props: {
-      text: 'Message with ![awrit:cap](/tmp/img.png)',
+      text: 'Message with ![lumek:cap](/tmp/img.png)',
       isFirstOfReply: true,
     },
   });
 
   expect(passedE).toBeDefined();
   expect(passedE.surface).toBe('desktop');
-  expect(passedE.props.text).toBe('Message with ![awrit:cap](/tmp/img.png)');
+  expect(passedE.props.text).toBe('Message with ![lumek:cap](/tmp/img.png)');
   const drawn = await ui.drawn();
   expect(drawn.type).toBe('Text');
 });
@@ -133,21 +133,21 @@ test('falls back cleanly on unsafe paths or missing files', async ($, on) => {
 
   // Relative path or path traversal
   const ui = await $.ui.mount({
-    plugin: 'awrit-chat',
+    plugin: 'lumek-chat',
     surface: 'terminal',
     component: 'AssistantMessage',
     props: {
-      text: 'Look here:\n![awrit:bad](/tmp/../etc/shadow.png)',
+      text: 'Look here:\n![lumek:bad](/tmp/../etc/shadow.png)',
       isFirstOfReply: true,
     },
   });
 
-  expect(passedE.props.text).toContain('![awrit:bad](/tmp/../etc/shadow.png)');
+  expect(passedE.props.text).toContain('![lumek:bad](/tmp/../etc/shadow.png)');
   const drawn = await ui.drawn();
   expect(drawn.type).toBe('Text');
 });
 
-test('prompt.compose injects awrit instructions when loaded', async ($, on) => {
+test('prompt.compose injects lumek instructions when loaded', async ($, on) => {
   on('prompt.compose', async () => ({
     sections: [
       { id: 'intro', text: 'Intro text', scope: 'shared' as const },
@@ -163,11 +163,11 @@ test('prompt.compose injects awrit instructions when loaded', async ($, on) => {
     traits: [],
   });
 
-  const awritSection = res.sections.find((s) => s.id === 'awrit-chat:instructions');
-  expect(awritSection).toBeDefined();
-  expect(awritSection?.scope).toBe('session');
-  expect(awritSection?.text).toContain('/awrit-pane');
-  expect(awritSection?.text).not.toContain('Alt+D');
+  const lumekSection = res.sections.find((s) => s.id === 'lumek-chat:instructions');
+  expect(lumekSection).toBeDefined();
+  expect(lumekSection?.scope).toBe('session');
+  expect(lumekSection?.text).toContain('/lumek-pane');
+  expect(lumekSection?.text).not.toContain('Alt+D');
 });
 
  test('reallocates text width when the same reply is rendered at another viewport width', async ($, on) => {
@@ -179,8 +179,8 @@ test('prompt.compose injects awrit instructions when loaded', async ($, on) => {
   });
   for (const width of [120, 80, 50]) {
     const ui = await $.ui.mount({
-      plugin: 'awrit-chat', surface: 'terminal', component: 'AssistantMessage',
-      props: { text: 'Explanation that must wrap beside the media.\n![awrit:resize](/tmp/resize.png)', isFirstOfReply: true },
+      plugin: 'lumek-chat', surface: 'terminal', component: 'AssistantMessage',
+      props: { text: 'Explanation that must wrap beside the media.\n![lumek:resize](/tmp/resize.png)', isFirstOfReply: true },
       viewport: { columns: width, rows: 40 },
     });
     const drawn = await ui.drawn() as any;
@@ -198,7 +198,7 @@ test('preserves ordinary replies without replacing the host renderer', async ($,
     return $.ui.resolve(e).Text({ children: e.props.text });
   });
   const ui = await $.ui.mount({
-    plugin: 'awrit-chat', surface: 'terminal', component: 'AssistantMessage',
+    plugin: 'lumek-chat', surface: 'terminal', component: 'AssistantMessage',
     props: { text: 'Ordinary reply without media.', isFirstOfReply: true },
     viewport: { columns: 100, rows: 40 },
   });
@@ -209,8 +209,8 @@ test('renders image-only replies without an empty Markdown column', async ($, on
   on('fs.stat' as any, async () => ({ value: { kind: 'file', size: 500, mtimeMs: 1000, isLink: false } }));
   on('fs.read' as any, async () => ({ value: { base64: VALID_PNG_BASE64 } }));
   const ui = await $.ui.mount({
-    plugin: 'awrit-chat', surface: 'terminal', component: 'AssistantMessage',
-    props: { text: '![awrit:image only](/tmp/image-only.png)', isFirstOfReply: true },
+    plugin: 'lumek-chat', surface: 'terminal', component: 'AssistantMessage',
+    props: { text: '![lumek:image only](/tmp/image-only.png)', isFirstOfReply: true },
     viewport: { columns: 100, rows: 40 },
   });
   const drawn = await ui.drawn() as any;
@@ -222,14 +222,14 @@ test('workspace pane renders interactive controls and provides close control', a
   let closed = '';
   on('ui.close', async ($, e) => { closed = e.id; return { value: undefined }; });
   const ui = await $.ui.mount({
-    plugin: 'awrit-chat', surface: 'terminal', component: 'Pane', requestId: 'awrit-workspace',
-    props: { title: 'Awrit workspace', isFocused: false, bodyColumns: 38, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} },
+    plugin: 'lumek-chat', surface: 'terminal', component: 'Pane', requestId: 'lumek-workspace',
+    props: { title: 'Lumek workspace', isFocused: false, bodyColumns: 38, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} },
     viewport: { columns: 120, rows: 40 },
   });
   const drawn = await ui.drawn() as any;
   expect(drawn.type).toBe('Box');
   // Header with title
-  expect(drawn.children[0].children[0].children).toContain('📱 Awrit Android');
+  expect(drawn.children[0].children[0].children).toContain('📱 Lumek Android');
   // Button bar with actions
   const buttonBar = drawn.children[2];
   expect(buttonBar.children.some((btn: any) => btn.props.key === 'btn-pane-refresh')).toBe(true);
@@ -238,7 +238,7 @@ test('workspace pane renders interactive controls and provides close control', a
   expect(buttonBar.children.some((btn: any) => btn.props.key === 'btn-pane-recents')).toBe(true);
   expect(buttonBar.children.some((btn: any) => btn.props.key === 'close-workspace')).toBe(true);
   await ui.press({ key: 'close-workspace' });
-  expect(closed).toBe('awrit-workspace');
+  expect(closed).toBe('lumek-workspace');
 });
 
 test('workspace commands open without requesting focus and close without touching devices', async ($, on) => {
@@ -246,23 +246,23 @@ test('workspace commands open without requesting focus and close without touchin
   const closed: string[] = [];
   on('ui.open', async ($, e) => { opened.push(e); return { value: { isPlaced: true } }; });
   on('ui.close', async ($, e) => { closed.push(e.id); return { value: undefined }; });
-  const resultRefresh = await $.command.run({ command: 'awrit-pane', args: 'refresh', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } });
-  expect(resultRefresh.text).toContain('Awrit visual workspace opened beside chat');
+  const resultRefresh = await $.command.run({ command: 'lumek-pane', args: 'refresh', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } });
+  expect(resultRefresh.text).toContain('Lumek visual workspace opened beside chat');
 
-  const result = await $.command.run({ command: 'awrit-pane', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } });
-  expect(result.text).toContain('Awrit visual workspace opened beside chat');
+  const result = await $.command.run({ command: 'lumek-pane', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } });
+  expect(result.text).toContain('Lumek visual workspace opened beside chat');
   expect(opened.length).toBe(2);
-  expect(opened[0].id).toBe('awrit-workspace');
+  expect(opened[0].id).toBe('lumek-workspace');
   expect(opened[0].focus).toBeUndefined();
-  await $.command.run({ command: 'awrit-pane', args: 'close', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } });
-  expect(closed).toEqual(['awrit-workspace']);
-  const invalid = await $.command.run({ command: 'awrit-pane', args: 'bad arg!', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } });
-  expect(invalid.text).toBe('Usage: /awrit-pane [SERIAL|refresh|close]');
+  await $.command.run({ command: 'lumek-pane', args: 'close', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } });
+  expect(closed).toEqual(['lumek-workspace']);
+  const invalid = await $.command.run({ command: 'lumek-pane', args: 'bad arg!', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } });
+  expect(invalid.text).toBe('Usage: /lumek-pane [SERIAL|refresh|close]');
   expect(opened.length).toBe(2);
   expect(closed.length).toBe(1);
 });
 
-test('awrit-overlay command delegates to process.run and formats responses', async ($, on) => {
+test('lumek-overlay command delegates to process.run and formats responses', async ($, on) => {
   on('process.run' as any, async ($: any, e: any) => {
     if (e.argv.includes('status')) {
       return { value: { exitCode: 0, stdout: JSON.stringify({ action: 'status', open: true, target: '127.0.0.1:5558', id: 5 }), stderr: '' } };
@@ -273,32 +273,32 @@ test('awrit-overlay command delegates to process.run and formats responses', asy
     return { value: { exitCode: 0, stdout: JSON.stringify({ action: 'opened', id: 9, target: '127.0.0.1:5558', resumed: true, viewerRunning: true }), stderr: '' } };
   });
 
-  const resStatus = await $.command.run({ command: 'awrit-overlay', args: 'status', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } });
+  const resStatus = await $.command.run({ command: 'lumek-overlay', args: 'status', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } });
   expect(resStatus.text).toBe('Overlay is open for 127.0.0.1:5558 (window 5).');
 
-  const resClose = await $.command.run({ command: 'awrit-overlay', args: 'close', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } });
+  const resClose = await $.command.run({ command: 'lumek-overlay', args: 'close', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } });
   expect(resClose.text).toBe('Closed overlay (window 5). Chat focus restored.');
 
-  const resOpen = await $.command.run({ command: 'awrit-overlay', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } });
+  const resOpen = await $.command.run({ command: 'lumek-overlay', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } });
   expect(resOpen.text).toBe('Resumed overlay for 127.0.0.1:5558 (window 9, viewer running). Press Escape to return to chat.');
 });
 
-test('awrit-capture command delegates to process.run and returns marker', async ($, on) => {
+test('lumek-capture command delegates to process.run and returns marker', async ($, on) => {
   on('process.run' as any, async ($: any, e: any) => {
-    return { value: { exitCode: 0, stdout: JSON.stringify({ width: 1080, height: 1920, id: 'cap-123456789abc', marker: '![awrit:caption](/path/to/cap.png)' }), stderr: '' } };
+    return { value: { exitCode: 0, stdout: JSON.stringify({ width: 1080, height: 1920, id: 'cap-123456789abc', marker: '![lumek:caption](/path/to/cap.png)' }), stderr: '' } };
   });
 
-  const res = await $.command.run({ command: 'awrit-capture', args: 'Important bug', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } });
+  const res = await $.command.run({ command: 'lumek-capture', args: 'Important bug', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } });
   expect(res.text).toContain('Captured 1080x1920 image (cap-123456789abc)');
-  expect(res.text).toContain('![awrit:caption](/path/to/cap.png)');
+  expect(res.text).toContain('![lumek:caption](/path/to/cap.png)');
 });
 
-test('awrit-capture command row renders marker as an inline image', async ($, on) => {
+test('lumek-capture command row renders marker as an inline image', async ($, on) => {
   on('fs.stat' as any, async () => ({ value: { kind: 'file', size: 500, mtimeMs: 1, isLink: false } }));
   on('fs.read' as any, async () => ({ value: { base64: VALID_PNG_BASE64 } }));
   const ui = await $.ui.mount({
-    plugin: 'awrit-chat', surface: 'terminal', component: 'CommandOutput',
-    props: { command: 'awrit-capture', args: '', text: 'Captured 2x2 image (cap-0123456789ab):\n![awrit:shot](/tmp/cap.png)', isErrored: false } as any,
+    plugin: 'lumek-chat', surface: 'terminal', component: 'CommandOutput',
+    props: { command: 'lumek-capture', args: '', text: 'Captured 2x2 image (cap-0123456789ab):\n![lumek:shot](/tmp/cap.png)', isErrored: false } as any,
     viewport: { columns: 100, rows: 40 },
   });
   const drawn = await ui.drawn() as any;
@@ -307,14 +307,14 @@ test('awrit-capture command row renders marker as an inline image', async ($, on
   expect(JSON.stringify(drawn)).toContain('Copy path');
 });
 
-test('awrit_capture tool result renders its marker as an inline image', async ($, on) => {
+test('lumek_capture tool result renders its marker as an inline image', async ($, on) => {
   on('fs.stat' as any, async () => ({ value: { kind: 'file', size: 500, mtimeMs: 1, isLink: false } }));
   on('fs.read' as any, async () => ({ value: { base64: VALID_PNG_BASE64 } }));
   const ui = await $.ui.mount({
-    plugin: 'awrit-chat', surface: 'terminal', component: 'ToolResult',
+    plugin: 'lumek-chat', surface: 'terminal', component: 'ToolResult',
     props: {
-      tool_use_id: 'tu-1', tool: 'mcp__awrit-chat__awrit_capture', isErrored: false,
-      output: [{ type: 'text', text: 'Shown to the user: 2x2 capture (cap-0123456789ab).\n![awrit:shot](/tmp/cap.png)' }],
+      tool_use_id: 'tu-1', tool: 'mcp__lumek-chat__lumek_capture', isErrored: false,
+      output: [{ type: 'text', text: 'Shown to the user: 2x2 capture (cap-0123456789ab).\n![lumek:shot](/tmp/cap.png)' }],
     } as any,
     viewport: { columns: 100, rows: 40 },
   });
@@ -324,15 +324,15 @@ test('awrit_capture tool result renders its marker as an inline image', async ($
   expect(JSON.stringify(drawn)).toContain('Copy path');
 });
 
-test('awrit_capture result shows what changed and QA beside the image on wide terminals, below on narrow', async ($, on) => {
+test('lumek_capture result shows what changed and QA beside the image on wide terminals, below on narrow', async ($, on) => {
   on('fs.stat' as any, async () => ({ value: { kind: 'file', size: 500, mtimeMs: 1, isLink: false } }));
   on('fs.read' as any, async () => ({ value: { base64: VALID_PNG_BASE64 } }));
   const view = JSON.stringify({ changes: ['Annual toggle sets prices'], summary: [{ label: 'Billing', ok: true, passed: 1, total: 1 }] });
-  const output = `Shown.\n![awrit:shot](/tmp/cap.png)\nawrit-view:${view}`;
+  const output = `Shown.\n![lumek:shot](/tmp/cap.png)\nlumek-view:${view}`;
   for (const columns of [140, 80]) {
     const ui = await $.ui.mount({
-      plugin: 'awrit-chat', surface: 'terminal', component: 'ToolResult',
-      props: { tool_use_id: `tu-${columns}`, tool: 'mcp__awrit-chat__awrit_capture', isErrored: false, output } as any,
+      plugin: 'lumek-chat', surface: 'terminal', component: 'ToolResult',
+      props: { tool_use_id: `tu-${columns}`, tool: 'mcp__lumek-chat__lumek_capture', isErrored: false, output } as any,
       viewport: { columns, rows: 40 },
     });
     const tree = JSON.stringify(await ui.drawn());
@@ -340,12 +340,12 @@ test('awrit_capture result shows what changed and QA beside the image on wide te
     expect(tree).toContain('Annual toggle sets prices');
     expect(tree).toContain('QA (agent-reported)');
     expect(tree).toContain('✓ Billing (1/1)');
-    expect(tree).not.toContain('awrit-view:');
+    expect(tree).not.toContain('lumek-view:');
     expect(tree.includes('"flexDirection":"row","gap":2,"alignItems":"flex-start"')).toBe(columns >= 110);
   }
 });
 
-test('awrit_capture tool dispatches via $.tool.call, validates receipt, and formats result with QA', async ($, on) => {
+test('lumek_capture tool dispatches via $.tool.call, validates receipt, and formats result with QA', async ($, on) => {
   let capturedArgv: string[] = [];
   on('process.run' as any, async ($: any, e: any) => {
     capturedArgv = e.argv;
@@ -356,7 +356,7 @@ test('awrit_capture tool dispatches via $.tool.call, validates receipt, and form
           width: 1080,
           height: 1920,
           id: 'cap-123456789abc',
-          marker: '![awrit:caption](/path/to/cap.png)',
+          marker: '![lumek:caption](/path/to/cap.png)',
         }),
         stderr: '',
       },
@@ -364,7 +364,7 @@ test('awrit_capture tool dispatches via $.tool.call, validates receipt, and form
   });
 
   const res = (await $.tool.call({
-    tool: 'mcp__awrit-chat__awrit_capture',
+    tool: 'mcp__lumek-chat__lumek_capture',
     prompt_id: 'p-1',
     permission_mode: 'default',
     agent_id: 'a-1',
@@ -373,40 +373,40 @@ test('awrit_capture tool dispatches via $.tool.call, validates receipt, and form
     summary: [{ label: 'Visual test', ok: true, passed: 2, total: 2 }],
   } as any)) as any;
 
-  expect(capturedArgv).toEqual(['awrit', 'capture', '--comment', 'Inspect bug', '--json']);
+  expect(capturedArgv).toEqual(['lumek', 'capture', '--comment', 'Inspect bug', '--json']);
   expect(res.result).toContain('Captured; inline preview: 1080x1920 capture (cap-123456789abc).');
-  expect(res.result).toContain('![awrit:caption](/path/to/cap.png)');
-  expect(res.result).toContain('awrit-view:');
+  expect(res.result).toContain('![lumek:caption](/path/to/cap.png)');
+  expect(res.result).toContain('lumek-view:');
   expect(res.result).toContain('Visual test');
 });
 
-test('awrit_capture tool rejects removed adb and option-shaped targets', async ($, on) => {
+test('lumek_capture tool rejects removed adb and option-shaped targets', async ($, on) => {
   const adb = (await $.tool.call({
-    tool: 'mcp__awrit-chat__awrit_capture',
+    tool: 'mcp__lumek-chat__lumek_capture',
     adb: 'emulator-5554',
   } as any)) as any;
-  expect(adb.deny).toContain('awrit device view NAME');
+  expect(adb.deny).toContain('lumek device view NAME');
 
   const optionTarget = (await $.tool.call({
-    tool: 'mcp__awrit-chat__awrit_capture',
+    tool: 'mcp__lumek-chat__lumek_capture',
     target: '--malicious-flag',
   } as any)) as any;
   expect(optionTarget.deny).toContain('Invalid target');
 
   const contradictory = (await $.tool.call({
-    tool: 'mcp__awrit-chat__awrit_capture',
+    tool: 'mcp__lumek-chat__lumek_capture',
     summary: [{ label: 'Suite', ok: true, passed: 1, total: 2 }],
   } as any)) as any;
   expect(contradictory.deny).toContain('cannot be ok');
 
   const badCounts = (await $.tool.call({
-    tool: 'mcp__awrit-chat__awrit_capture',
+    tool: 'mcp__lumek-chat__lumek_capture',
     summary: [{ label: 'Suite', ok: false, passed: 5, total: 2 }],
   } as any)) as any;
   expect(badCounts.deny).toContain('Invalid summary counts');
 });
 
-test('awrit_capture tool handles CLI failures and malformed receipts, and caps portrait image height', async ($, on) => {
+test('lumek_capture tool handles CLI failures and malformed receipts, and caps portrait image height', async ($, on) => {
   on('process.run' as any, async ($: any, e: any) => {
     if (e.argv.includes('offline-device')) {
       return { value: { exitCode: 1, stdout: '', stderr: 'device offline' } };
@@ -426,27 +426,27 @@ test('awrit_capture tool handles CLI failures and malformed receipts, and caps p
   on('fs.read' as any, async () => ({ value: { base64: PORTRAIT_PNG_BASE64 } }));
 
   const failedCli = (await $.tool.call({
-    tool: 'mcp__awrit-chat__awrit_capture',
+    tool: 'mcp__lumek-chat__lumek_capture',
     target: 'offline-device',
   } as any)) as any;
-  expect(failedCli.deny).toContain('awrit capture failed (exit code 1): device offline');
+  expect(failedCli.deny).toContain('lumek capture failed (exit code 1): device offline');
 
   const badReceipt = (await $.tool.call({
-    tool: 'mcp__awrit-chat__awrit_capture',
+    tool: 'mcp__lumek-chat__lumek_capture',
   } as any)) as any;
   expect(badReceipt.deny).toContain('Invalid capture dimensions');
 
   // Portrait image in a 30-row viewport:
   // Rows must be capped to available viewport minus controls (30 - 4 = 26) and columns shrunk proportionally below 45.
   const ui = await $.ui.mount({
-    plugin: 'awrit-chat',
+    plugin: 'lumek-chat',
     surface: 'terminal',
     component: 'ToolResult',
     props: {
       tool_use_id: 'tu-portrait',
-      tool: 'mcp__awrit-chat__awrit_capture',
+      tool: 'mcp__lumek-chat__lumek_capture',
       isErrored: false,
-      output: 'Captured:\n![awrit:phone](/tmp/phone.png)',
+      output: 'Captured:\n![lumek:phone](/tmp/phone.png)',
     } as any,
     viewport: { columns: 100, rows: 30 },
   });

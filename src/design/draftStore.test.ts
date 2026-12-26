@@ -45,7 +45,7 @@ function createSampleDraft(
 
 describe('draftStore', () => {
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-drafts-test-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-drafts-test-'));
     process.env.XDG_DATA_HOME = tempDir;
   });
 

@@ -10,7 +10,7 @@ test('terminal review target preserves exact source and capture path', () => {
 });
 
 test('rejects malformed or ambiguous terminal targets', () => {
-  for (const target of ['awrit://terminal-review/0?image=/tmp/a', 'awrit://terminal-review/12?image=relative', 'awrit://terminal-review/12?image=/tmp/a&image=/tmp/b', 'awrit://terminal-review/not-a-pane?image=/tmp/a']) {
+  for (const target of ['lumek://terminal-review/0?image=/tmp/a', 'lumek://terminal-review/12?image=relative', 'lumek://terminal-review/12?image=/tmp/a&image=/tmp/b', 'lumek://terminal-review/not-a-pane?image=/tmp/a']) {
     expect(() => parseTerminalReviewTarget(target)).toThrow();
   }
 });

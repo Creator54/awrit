@@ -54,7 +54,7 @@ test('keeps one attachment until every concurrent lease is released', async () =
   expect(debuggerApi.detachCalls).toBe(1);
 });
 
-test('never detaches a debugger attached before Awrit acquired a lease', () => {
+test('never detaches a debugger attached before Lumek acquired a lease', () => {
   const manager = new DebuggerManager();
   const debuggerApi = new FakeDebugger();
   debuggerApi.attached = true;

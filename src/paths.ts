@@ -4,9 +4,9 @@ import path from 'node:path';
 
 /**
  * Returns the application data directory. XDG_DATA_HOME wins on every OS when set.
- * Linux: ~/.local/share/awrit
- * macOS: ~/Library/Application Support/awrit
- * Windows: %LOCALAPPDATA%/awrit
+ * Linux: ~/.local/share/lumek
+ * macOS: ~/Library/Application Support/lumek
+ * Windows: %LOCALAPPDATA%/lumek
  */
 export function getAppDataPath() {
   const home = os.homedir();
@@ -23,7 +23,7 @@ export function getAppDataPath() {
     appData = path.join(home, '.local', 'share');
   }
 
-  const p = path.join(appData, 'awrit');
+  const p = path.join(appData, 'lumek');
 
   // Ensure the directory exists
   if (!fs.existsSync(p)) {
@@ -37,5 +37,5 @@ export function getAppDataPath() {
  * Returns the absolute path to the main log file.
  */
 export function getLogPath() {
-  return path.join(getAppDataPath(), 'awrit.log');
+  return path.join(getAppDataPath(), 'lumek.log');
 }

@@ -39,11 +39,11 @@ async function main(retried = false) {
   if (!process.stdin.isTTY || !process.stdout.isTTY || process.env.TERM === 'dumb') {
     // An agent shell has no terminal: open the viewer beside the caller's own Kitty window,
     // not whichever window has focus.
-    const launcher = process.env.AWRIT_LAUNCHER;
+    const launcher = process.env.LUMEK_LAUNCHER;
     if (launcher) {
       const pendingLaunch = normalizePaneLaunch(
         process.argv.slice(2),
-        process.env.AWRIT_CALLER_CWD ?? process.cwd(),
+        process.env.LUMEK_CALLER_CWD ?? process.cwd(),
       );
       let aspectRatio: number | undefined;
       if (pendingLaunch.android) {
@@ -105,17 +105,17 @@ async function main(retried = false) {
         return;
       }
     }
-    console.error('Awrit browser panes require an interactive terminal.');
+    console.error('Lumek browser panes require an interactive terminal.');
     process.exitCode = 1;
     return;
   }
   const launch = normalizePaneLaunch(
     process.argv.slice(2),
-    process.env.AWRIT_CALLER_CWD ?? process.cwd(),
+    process.env.LUMEK_CALLER_CWD ?? process.cwd(),
   );
   const socketPath = ownerSocketPath();
   const entry =
-    process.env.AWRIT_OWNER_ENTRY ??
+    process.env.LUMEK_OWNER_ENTRY ??
     path.resolve(path.dirname(process.argv[1]), '../browserOwner/main.js');
   const build = ownerBuildIdentity(entry);
   let socket: net.Socket | undefined;
@@ -149,8 +149,8 @@ async function main(retried = false) {
     try {
       socket = await connect();
     } catch {
-      const electron = process.env.AWRIT_ELECTRON;
-      if (!electron) throw new Error('AWRIT_ELECTRON is required for the terminal client');
+      const electron = process.env.LUMEK_ELECTRON;
+      if (!electron) throw new Error('LUMEK_ELECTRON is required for the terminal client');
       const log = path.join(path.dirname(socketPath), 'owner.log');
       let logStart = 0;
       let spawnError: Error | undefined;
@@ -159,7 +159,7 @@ async function main(retried = false) {
       let startedAt = 0;
       if (typeof process.geteuid === 'function' && process.geteuid() === 0) {
         throw new Error(
-          'Cannot start Awrit browser owner as root (UID 0); Electron requires a non-root user. Run Awrit from a normal user shell (or outside a --map-root-user namespace).',
+          'Cannot start Lumek browser owner as root (UID 0); Electron requires a non-root user. Run Lumek from a normal user shell (or outside a --map-root-user namespace).',
         );
       }
       const startOwner = () => {
@@ -200,13 +200,13 @@ async function main(retried = false) {
           socket = await connect();
         } catch {
           if (earlyExit) {
-            throw new Error(`Awrit browser owner exited with ${earlyExit}; see ${log}${logTail(log, logStart)}`);
+            throw new Error(`Lumek browser owner exited with ${earlyExit}; see ${log}${logTail(log, logStart)}`);
           }
           /* Lock winner may still be starting. */
         }
       }
       if (!socket)
-        throw new Error('Awrit browser owner did not become ready; close incompatible old viewers');
+        throw new Error('Lumek browser owner did not become ready; close incompatible old viewers');
     }
     if (closed) {
       socket.destroy();
@@ -226,10 +226,10 @@ async function main(retried = false) {
     features = termEnableFeatures();
     if (!features.keyboard || !features.images)
       throw new Error(
-        'This terminal lacks Kitty keyboard and graphics support. Run awrit in Kitty.',
+        'This terminal lacks Kitty keyboard and graphics support. Run lumek in Kitty.',
       );
     const size = getWindowSize();
-    let sourceWindowId = launch.sourceWindowId ?? process.env.AWRIT_SOURCE_WINDOW_ID;
+    let sourceWindowId = launch.sourceWindowId ?? process.env.LUMEK_SOURCE_WINDOW_ID;
     if (!sourceWindowId && process.env.KITTY_WINDOW_ID) {
       try {
         const { findKittyNeighborWindowId } = await import('../presentation/kittyDiscovery');
@@ -238,9 +238,9 @@ async function main(retried = false) {
     }
     send({
       type: 'attach',
-      terminalScheme: process.env.AWRIT_TERMINAL_SCHEME === 'light' ? 'light' : 'dark',
-      ...(process.env.AWRIT_TERMINAL_BACKGROUND && /^#[0-9a-f]{6}$/.test(process.env.AWRIT_TERMINAL_BACKGROUND)
-        ? { terminalBackground: process.env.AWRIT_TERMINAL_BACKGROUND }
+      terminalScheme: process.env.LUMEK_TERMINAL_SCHEME === 'light' ? 'light' : 'dark',
+      ...(process.env.LUMEK_TERMINAL_BACKGROUND && /^#[0-9a-f]{6}$/.test(process.env.LUMEK_TERMINAL_BACKGROUND)
+        ? { terminalBackground: process.env.LUMEK_TERMINAL_BACKGROUND }
         : {}),
       version: 1,
       build,
@@ -251,11 +251,11 @@ async function main(retried = false) {
       settings: launch.settings,
       ...(launch.android ? { android: launch.android } : {}),
       ...(launch.companion ? { companion: launch.companion } : {}),
-      ...(process.env.AWRIT_PROFILE
+      ...(process.env.LUMEK_PROFILE
         ? {
             profile: path.resolve(
-              process.env.AWRIT_CALLER_CWD ?? process.cwd(),
-              process.env.AWRIT_PROFILE,
+              process.env.LUMEK_CALLER_CWD ?? process.cwd(),
+              process.env.LUMEK_PROFILE,
             ),
           }
         : {}),
@@ -286,7 +286,7 @@ async function main(retried = false) {
               return;
             }
             if (control.type !== 'attached' || !('build' in control) || control.build !== build)
-              throw new Error('Incompatible Awrit owner');
+              throw new Error('Incompatible Lumek owner');
           }
           if (frame.kind === 'output' && !process.stdout.write(frame.payload)) {
             connection.pause();

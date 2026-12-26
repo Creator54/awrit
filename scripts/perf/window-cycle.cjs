@@ -1,7 +1,7 @@
-// Plain Electron control: no Awrit code, sandbox/GPU defaults unchanged.
+// Plain Electron control: no Lumek code, sandbox/GPU defaults unchanged.
 const { app, BrowserWindow } = require('electron');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const cycles = Number(process.env.AWRIT_SOAK_CYCLES || 60);
+const cycles = Number(process.env.LUMEK_SOAK_CYCLES || 60);
 app.on('window-all-closed', () => {});
 app.whenReady().then(async () => {
   const make = async () => {

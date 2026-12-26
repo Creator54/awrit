@@ -41,18 +41,18 @@ import {
 
 describe('Android Manager', () => {
   let tempDir = '';
-  const originalEnv = process.env.AWRIT_ANDROID_REGISTRY_PATH;
+  const originalEnv = process.env.LUMEK_ANDROID_REGISTRY_PATH;
 
   beforeAll(() => {
-    tempDir = mkdtempSync(path.join(tmpdir(), 'awrit-reg-test-'));
-    process.env.AWRIT_ANDROID_REGISTRY_PATH = path.join(tempDir, 'devices.json');
+    tempDir = mkdtempSync(path.join(tmpdir(), 'lumek-reg-test-'));
+    process.env.LUMEK_ANDROID_REGISTRY_PATH = path.join(tempDir, 'devices.json');
   });
 
   afterAll(() => {
     if (originalEnv) {
-      process.env.AWRIT_ANDROID_REGISTRY_PATH = originalEnv;
+      process.env.LUMEK_ANDROID_REGISTRY_PATH = originalEnv;
     } else {
-      delete process.env.AWRIT_ANDROID_REGISTRY_PATH;
+      delete process.env.LUMEK_ANDROID_REGISTRY_PATH;
     }
     try {
       rmSync(tempDir, { recursive: true, force: true });
@@ -65,7 +65,7 @@ describe('Android Manager', () => {
       r.devices.hintB = { name: 'hintB', type: 'podman', status: 'stopped', createdAt: 0 };
     });
     try {
-      expect(slowBootHint('hintB')).toContain("'hintA' is marked running (awrit device stop hintA)");
+      expect(slowBootHint('hintB')).toContain("'hintA' is marked running (lumek device stop hintA)");
       expect(slowBootHint('hintA')).not.toContain('marked running');
     } finally {
       await updateRegistry((r) => {
@@ -145,7 +145,7 @@ describe('Android Manager', () => {
       `import { createDevice } from ${JSON.stringify(managerPath)};
        const result = await createDevice('concurrent-${index}');
        if (!result.ok) throw new Error(result.message);`,
-    ], { env: { ...process.env, AWRIT_ANDROID_REGISTRY_PATH: registryPath }, stdout: 'pipe', stderr: 'pipe' }));
+    ], { env: { ...process.env, LUMEK_ANDROID_REGISTRY_PATH: registryPath }, stdout: 'pipe', stderr: 'pipe' }));
     try {
       expect(await Promise.all(workers.map((worker) => worker.exited))).toEqual(Array(24).fill(0));
       const registry = JSON.parse(readFileSync(registryPath, 'utf8'));
@@ -215,7 +215,7 @@ describe('Android Manager', () => {
   });
 
   test('a profile without a resolution still starts', async () => {
-    const bin = mkdtempSync(path.join(tmpdir(), 'awrit-start-'));
+    const bin = mkdtempSync(path.join(tmpdir(), 'lumek-start-'));
     const runLog = path.join(bin, 'runs.log');
     const previousPath = process.env.PATH;
     const created = await createDevice('no-resolution-start', { port: 5597, image: LOCAL_AOSP_IMAGE });
@@ -223,7 +223,7 @@ describe('Android Manager', () => {
     expect(created.profile?.resolution).toBeUndefined();
     writeFileSync(
       path.join(bin, 'podman'),
-      '#!/bin/sh\ncase "$1" in\n  container) exit 1;;\n  run) echo "$@" >> "$AWRIT_TEST_RUN_LOG"; exit 0;;\nesac\nexit 0\n',
+      '#!/bin/sh\ncase "$1" in\n  container) exit 1;;\n  run) echo "$@" >> "$LUMEK_TEST_RUN_LOG"; exit 0;;\nesac\nexit 0\n',
       { mode: 0o755 },
     );
     writeFileSync(
@@ -232,7 +232,7 @@ describe('Android Manager', () => {
       { mode: 0o755 },
     );
     process.env.PATH = `${bin}${path.delimiter}${previousPath}`;
-    process.env.AWRIT_TEST_RUN_LOG = runLog;
+    process.env.LUMEK_TEST_RUN_LOG = runLog;
     try {
       // Force skips the host free-memory guard; this test fakes Podman and never boots an emulator.
       const started = await startDevice('no-resolution-start', { force: true });
@@ -252,7 +252,7 @@ describe('Android Manager', () => {
     } finally {
       await executeDeviceAction('delete', 'ram-start', { force: true });
       process.env.PATH = previousPath;
-      delete process.env.AWRIT_TEST_RUN_LOG;
+      delete process.env.LUMEK_TEST_RUN_LOG;
       await executeDeviceAction('delete', 'no-resolution-start', { force: true });
       rmSync(bin, { recursive: true, force: true });
     }
@@ -270,8 +270,8 @@ describe('Android Manager', () => {
   });
 
   test('registry lifecycle: create, list, and delete device profile with isolation', async () => {
-    const bin = mkdtempSync(path.join(tmpdir(), 'awrit-registry-bin-'));
-    const dataHome = mkdtempSync(path.join(tmpdir(), 'awrit-registry-data-'));
+    const bin = mkdtempSync(path.join(tmpdir(), 'lumek-registry-bin-'));
+    const dataHome = mkdtempSync(path.join(tmpdir(), 'lumek-registry-data-'));
     const previousPath = process.env.PATH;
     const previousDataHome = process.env.XDG_DATA_HOME;
     writeFileSync(path.join(bin, 'adb'), '#!/bin/sh\nif [ "$1" = devices ]; then printf "List of devices attached\\n"; fi\nexit 0\n', { mode: 0o755 });
@@ -330,7 +330,7 @@ describe('Android Manager', () => {
       expect(JSON.parse(showJson.message).name).toBe('test-phone-1');
       const showMissing = await executeDeviceAction('show', 'nope');
       expect(showMissing.ok).toBe(false);
-      expect(showMissing.message).toContain('awrit device list');
+      expect(showMissing.message).toContain('lumek device list');
       expect((await executeDeviceAction('show')).message).toContain('Usage');
 
       const jsonCreateRes = await executeDeviceAction('create', 'test-phone-json', {
@@ -448,7 +448,7 @@ describe('Android Manager', () => {
   });
 
   test('list reflects ADB availability without changing saved lifecycle state', async () => {
-    const bin = mkdtempSync(path.join(tmpdir(), 'awrit-list-'));
+    const bin = mkdtempSync(path.join(tmpdir(), 'lumek-list-'));
     const previousPath = process.env.PATH;
     const registryPath = path.join(tempDir, 'devices.json');
     const previousRegistry = readFileSync(registryPath, 'utf8');
@@ -517,7 +517,7 @@ describe('Android Manager', () => {
   });
 
   test('list merges registry entries with Podman containers, labelled or not', async () => {
-    const bin = mkdtempSync(path.join(tmpdir(), 'awrit-merge-'));
+    const bin = mkdtempSync(path.join(tmpdir(), 'lumek-merge-'));
     const previousPath = process.env.PATH;
     const registryPath = path.join(tempDir, 'devices.json');
     const previousRegistry = readFileSync(registryPath, 'utf8');
@@ -525,7 +525,7 @@ describe('Android Manager', () => {
       path.join(bin, 'podman'),
       `#!/bin/sh
 if [ "$1" = --version ]; then printf 'podman test\\n';
-elif [ "$1" = ps ]; then printf 'awrit-android-run|aaaaaaaaaaaa|running|1\\nawrit-android-stop|bbbbbbbbbbbb|exited|\\nawrit-android-orphan|cccccccccccc|exited|1\\nother|eeeeeeeeeeee|running|\\n';
+elif [ "$1" = ps ]; then printf 'lumek-android-run|aaaaaaaaaaaa|running|1\\nlumek-android-stop|bbbbbbbbbbbb|exited|\\nlumek-android-orphan|cccccccccccc|exited|1\\nother|eeeeeeeeeeee|running|\\n';
 fi
 `,
       { mode: 0o700 },
@@ -553,14 +553,14 @@ fi
       ]);
       expect(listed.orphans).toEqual([
         {
-          name: 'awrit-android-orphan',
+          name: 'lumek-android-orphan',
           containerId: 'cccccccccccc',
           running: false,
           state: 'orphan',
         },
       ]);
       const text = await executeDeviceAction('list');
-      expect(text.message).toContain('awrit-android-orphan · orphan · stopped');
+      expect(text.message).toContain('lumek-android-orphan · orphan · stopped');
     } finally {
       process.env.PATH = previousPath;
       writeFileSync(registryPath, previousRegistry);
@@ -569,7 +569,7 @@ fi
   });
 
   test('list still reports connected ADB devices when Podman fails', async () => {
-    const bin = mkdtempSync(path.join(tmpdir(), 'awrit-list-adb-'));
+    const bin = mkdtempSync(path.join(tmpdir(), 'lumek-list-adb-'));
     const previousPath = process.env.PATH;
     writeFileSync(
       path.join(bin, 'adb'),
@@ -594,13 +594,13 @@ fi
       const parsed = JSON.parse(jsonRes.message);
       expect(parsed.connected).toEqual(['172.17.183.47:5555']);
       expect(parsed.ready).toEqual(['172.17.183.47:5555']);
-      expect(parsed.next_step).toContain('awrit device view 172.17.183.47:5555');
+      expect(parsed.next_step).toContain('lumek device view 172.17.183.47:5555');
       expect(parsed.podmanError).toContain('permission denied');
 
       const textRes = await executeDeviceAction('list');
       expect(textRes.ok).toBe(true);
       expect(textRes.message).toContain('172.17.183.47:5555 · online');
-      expect(textRes.message).toContain('Next: Run `awrit device view 172.17.183.47:5555`');
+      expect(textRes.message).toContain('Next: Run `lumek device view 172.17.183.47:5555`');
       expect(textRes.message).toContain('Podman unavailable:');
     } finally {
       process.env.PATH = previousPath;
@@ -609,7 +609,7 @@ fi
   });
 
   test('prune lists orphans and leftover locks and only deletes with --yes', async () => {
-    const bin = mkdtempSync(path.join(tmpdir(), 'awrit-prune-'));
+    const bin = mkdtempSync(path.join(tmpdir(), 'lumek-prune-'));
     const previousPath = process.env.PATH;
     const previousXdg = process.env.XDG_DATA_HOME;
     const registryPath = path.join(tempDir, 'devices.json');
@@ -619,7 +619,7 @@ fi
       path.join(bin, 'podman'),
       `#!/bin/sh
 if [ "$1" = --version ]; then printf 'podman test\\n';
-elif [ "$1" = ps ]; then printf 'awrit-android-prune-orphan|dddddddddddd|exited|1\\nawrit-android-unlabelled|ffffffffffff|exited|\\n';
+elif [ "$1" = ps ]; then printf 'lumek-android-prune-orphan|dddddddddddd|exited|1\\nlumek-android-unlabelled|ffffffffffff|exited|\\n';
 elif [ "$1" = rm ]; then printf '%s\\n' "$*" >> '${calls}';
 fi
 `,
@@ -647,7 +647,7 @@ fi
       const dryRun = JSON.parse(dry.message);
       expect(dryRun.dryRun).toBe(true);
       expect(dryRun.orphans.map((o: { name: string }) => o.name)).toEqual([
-        'awrit-android-prune-orphan',
+        'lumek-android-prune-orphan',
       ]);
       expect(dryRun.locks.some((p: string) => p.endsWith(`${lockName}.lock`))).toBe(true);
       expect(existsSync(calls)).toBe(false);
@@ -656,7 +656,7 @@ fi
 
       const confirmed = await executeDeviceAction('prune', undefined, { json: true, yes: true });
       expect(JSON.parse(confirmed.message).removed).toEqual({ containers: 1, locks: 1 });
-      expect(readFileSync(calls, 'utf8')).toContain('rm -f awrit-android-prune-orphan');
+      expect(readFileSync(calls, 'utf8')).toContain('rm -f lumek-android-prune-orphan');
       expect(existsSync(lockPath)).toBe(false);
     } finally {
       process.env.PATH = previousPath;
@@ -681,7 +681,7 @@ fi
   });
 
   test('managed docker-android uses native headless mode while custom images keep their command', async () => {
-    const bin = mkdtempSync(path.join(tmpdir(), 'awrit-headless-'));
+    const bin = mkdtempSync(path.join(tmpdir(), 'lumek-headless-'));
     const previousPath = process.env.PATH;
     const commands = path.join(bin, 'commands');
     writeFileSync(
@@ -734,7 +734,7 @@ fi
   });
 
   test('start refuses an occupied ADB port and removes a container left by a failed run', async () => {
-    const bin = mkdtempSync(path.join(tmpdir(), 'awrit-transactional-'));
+    const bin = mkdtempSync(path.join(tmpdir(), 'lumek-transactional-'));
     const previousPath = process.env.PATH;
     const calls = path.join(bin, 'calls');
     const failRun = path.join(bin, 'fail-run');
@@ -769,7 +769,7 @@ exit 0
       const failed = await executeDeviceAction('start', 'half-created', { force: true });
       expect(failed.ok).toBe(false);
       expect(failed.message).toContain('Failed to start container');
-      expect(readFileSync(calls, 'utf8')).toContain('rm -f awrit-android-half-created');
+      expect(readFileSync(calls, 'utf8')).toContain('rm -f lumek-android-half-created');
       const registry = JSON.parse(readFileSync(path.join(tempDir, 'devices.json'), 'utf8'));
       expect(registry.devices['half-created'].status).toBe('stopped');
       expect(registry.devices['half-created'].containerId).toBeUndefined();
@@ -784,7 +784,7 @@ exit 0
   });
 
   test('start reuses container state and refuses inspection errors without mutation', async () => {
-    const bin = mkdtempSync(path.join(tmpdir(), 'awrit-resume-'));
+    const bin = mkdtempSync(path.join(tmpdir(), 'lumek-resume-'));
     const previousPath = process.env.PATH;
     const commands = path.join(bin, 'commands');
     const state = path.join(bin, 'state');
@@ -863,7 +863,7 @@ esac
         expect(calls.some((call) => call.startsWith('run '))).toBe(
           scenario === 'absent' || scenario === 'create-error',
         );
-        expect(calls.includes(`start awrit-android-${name}`)).toBe(scenario === 'stopped');
+        expect(calls.includes(`start lumek-android-${name}`)).toBe(scenario === 'stopped');
         expect(calls.join('\n')).not.toContain('--replace');
         expect(existsSync(getDeviceLockPath(name))).toBe(false);
         expect(readFileSync(path.join(avd, 'userdata-qemu.img'), 'utf8')).toBe('preserved');
@@ -918,11 +918,11 @@ esac
         if (scenario === 'shutdown-timeout') {
           expect(stopped.message).toContain('Shutdown command exceeded the 15-second limit.');
           expect(stopped.data).toEqual(JSON.parse(stopped.message));
-          expect(readFileSync(commands, 'utf8')).toContain(`stop -t 30 awrit-android-${name}`);
+          expect(readFileSync(commands, 'utf8')).toContain(`stop -t 30 lumek-android-${name}`);
         }
         if (scenario === 'stale-stop') {
           expect(readFileSync(commands, 'utf8')).toContain(
-            `exec --user androidusr -e HOME=/home/androidusr awrit-android-${name}`,
+            `exec --user androidusr -e HOME=/home/androidusr lumek-android-${name}`,
           );
           expect(registry.devices[name].containerId).toBe(containerId.substring(0, 12));
         }

@@ -430,7 +430,7 @@ export function generateCompanionHtml(options: CompanionViewOptions): string {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta http-equiv="Referrer-Policy" content="no-referrer" />
-  <title>Awrit Presentation Companion</title>
+  <title>Lumek Presentation Companion</title>
   <style>${css}</style>
 </head>
 <body>
@@ -453,7 +453,7 @@ export function createCompanionHtmlFile(
   if (!fs.existsSync(baseDir)) {
     fs.mkdirSync(baseDir, { recursive: true, mode: 0o700 });
   }
-  const tempDir = createTemporaryDirectory('awrit-companion-', baseDir);
+  const tempDir = createTemporaryDirectory('lumek-companion-', baseDir);
   const filePath = path.join(tempDir, 'index.html');
   try {
     fs.writeFileSync(filePath, html, { encoding: 'utf8', mode: 0o600, flag: 'wx' });

@@ -11,7 +11,7 @@ afterEach(async () => {
   for (const root of roots.splice(0)) await fs.rm(root, { recursive: true, force: true });
 });
 async function fixture() {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'awrit-upload-source-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'lumek-upload-source-'));
   roots.push(root);
   return root;
 }

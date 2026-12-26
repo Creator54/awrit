@@ -1,5 +1,5 @@
 // Direct transport acceptance; does NOT verify native picker consent or Kitty UI.
-// Usage: bun tests/remote-upload-smoke.ts <ssh-alias> <absolute remote awrit path>
+// Usage: bun tests/remote-upload-smoke.ts <ssh-alias> <absolute remote lumek path>
 // Requires python3 on the host; opens one temporary IPv4 loopback HTTP fixture.
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -11,7 +11,7 @@ import { sshArgv, sshCommandArgv, sshScriptArgv } from '../src/remote/sshCommand
 import { writeUpload } from '../src/remote/uploadWriter';
 
 const [alias, runtime] = process.argv.slice(2);
-if (!alias || !runtime) throw Error('Usage: bun tests/remote-upload-smoke.ts <ssh-alias> <remote awrit path>');
+if (!alias || !runtime) throw Error('Usage: bun tests/remote-upload-smoke.ts <ssh-alias> <remote lumek path>');
 const lanes: ChildProcessWithoutNullStreams[] = [];
 const deadline = AbortSignal.timeout(60_000);
 let failure: Error | undefined;
@@ -102,7 +102,7 @@ PY
     event: { kind: 'pointer', action, x: 40, y: 30, button: 'left' },
   });
   const chooser = await wait((m): m is Extract<ControlMessage, { type: 'file-chooser' }> => m.type === 'file-chooser');
-  const payload = Buffer.from('awrit-ssh-upload-exact-7c19');
+  const payload = Buffer.from('lumek-ssh-upload-exact-7c19');
   send({ type: 'upload-offer', chooser: chooser.chooser, offer: {
     id: 'smoke', name: 'fixture.txt', mime: 'text/plain', size: payload.length,
     sha256: createHash('sha256').update(payload).digest('hex'),

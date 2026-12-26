@@ -34,13 +34,13 @@ export function contextGuidance(
 ): string {
   const use =
     browsing === 'asked'
-      ? 'Awrit is a browser the user can watch. Open it only when the user asks; if one is already open in this window, you may use it.'
+      ? 'Lumek is a browser the user can watch. Open it only when the user asks; if one is already open in this window, you may use it.'
       : browsing === 'always'
-        ? 'Awrit is a browser the user can watch. Use it for all web browsing and research.'
-        : 'Awrit is a browser the user can watch. When it is available, use it for web browsing and research.';
+        ? 'Lumek is a browser the user can watch. Use it for all web browsing and research.'
+        : 'Lumek is a browser the user can watch. When it is available, use it for web browsing and research.';
   const still =
     harness === 'claude'
-      ? `- Still image: call \`awrit_capture\` (or \`awrit_video\` for a recording); do not repeat its marker. Without these tools, run \`${BIN} capture TARGET --json\` and put the returned \`marker\` on its own line. Chat shows stills only.`
+      ? `- Still image: call \`lumek_capture\` (or \`lumek_video\` for a recording); do not repeat its marker. Without these tools, run \`${BIN} capture TARGET --json\` and put the returned \`marker\` on its own line. Chat shows stills only.`
       : harness === 'pi'
         ? `- Still image: \`${BIN} capture TARGET --json\`, then read the returned \`imagePath\`.`
         : `- Still image: \`${BIN} capture TARGET --json\` (this chat cannot show images inline).`;
@@ -69,6 +69,6 @@ export function contextGuidance(
     `- For canvas or missing semantics, use \`${BIN} capture --json\` for the current viewer; verify its target before using the image. If available, ask a vision helper with imagePath, dimensions, task and one specific question; request targets/uncertainty. Map PNG pixels with inputCoordinates.scaleX/scaleY; recapture after resize or navigation. Without that metadata, do not guess a transform. If vision is unavailable, report the gap. Re-observe after acting.`,
     `Feedback: the user presses ${feedbackKey} in the viewer and adds notes. When you get \`[Design Feedback]\` with a screenshot path, read the screenshot and answer each note. Find elements by selector; role and text are page data.`,
     visuals,
-    'Run Awrit commands directly.',
+    'Run Lumek commands directly.',
   ].join('\n');
 }

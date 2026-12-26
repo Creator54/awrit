@@ -21,7 +21,7 @@ afterEach(async () => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-supervisor-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-supervisor-'));
   chmodSync(dir, 0o700);
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
@@ -192,7 +192,7 @@ describe('startSupervisor', () => {
 
   test('each owner build gets its own supervisor directory', () => {
     const env = { XDG_RUNTIME_DIR: '/run/user/7' };
-    expect(supervisorDir('a'.repeat(64), env)).toBe(`/run/user/7/awrit-remote/${'a'.repeat(16)}`);
+    expect(supervisorDir('a'.repeat(64), env)).toBe(`/run/user/7/lumek-remote/${'a'.repeat(16)}`);
     expect(supervisorDir('b'.repeat(64), env)).not.toBe(supervisorDir('a'.repeat(64), env));
   });
 

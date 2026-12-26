@@ -40,10 +40,10 @@ def main(args):
         source = args[1]
     if not source or not source.isdecimal() or int(source) <= 0:
         raise ValueError('Could not find the Kitty split')
-    launcher = args[2] if len(args) > 2 else os.environ.get('AWRIT_LAUNCHER') or shutil.which('awrit')
+    launcher = args[2] if len(args) > 2 else os.environ.get('LUMEK_LAUNCHER') or shutil.which('lumek')
     if not launcher:
-        raise ValueError('awrit is not available; run awrit setup first')
-    with cancellation_cleanup(), tempfile.TemporaryDirectory(prefix='awrit-review-') as directory:
+        raise ValueError('lumek is not available; run lumek setup first')
+    with cancellation_cleanup(), tempfile.TemporaryDirectory(prefix='lumek-review-') as directory:
         capture = pathlib.Path(directory) / 'capture.png'
         overlay = os.environ.get('KITTY_WINDOW_ID')
         focused = main.remote_control(['focus-window', '--match', 'id:' + source], capture_output=True, timeout=3)
@@ -68,18 +68,18 @@ def main(args):
         if failure is not None:
             raise RuntimeError(failure)
         capture.write_bytes(result.stdout)
-        target = 'awrit://terminal-review/' + source + '?image=' + quote(str(capture), safe='')
+        target = 'lumek://terminal-review/' + source + '?image=' + quote(str(capture), safe='')
         ready = pathlib.Path(str(capture) + '.ready')
         environment = dict(os.environ)
-        environment['AWRIT_SOURCE_WINDOW_ID'] = source
+        environment['LUMEK_SOURCE_WINDOW_ID'] = source
         if len(args) > 3:
             background = args[3]
             if len(background) != 7 or background[0] != '#' or any(c not in '0123456789abcdefABCDEF' for c in background[1:]):
                 raise ValueError('Invalid Kitty background color')
-            environment['AWRIT_TERMINAL_BACKGROUND'] = background.lower()
+            environment['LUMEK_TERMINAL_BACKGROUND'] = background.lower()
             channels = [int(background[i:i + 2], 16) / 255 for i in (1, 3, 5)]
             light = sum(c * weight for c, weight in zip(channels, (0.2126, 0.7152, 0.0722))) > 0.5
-            environment['AWRIT_TERMINAL_SCHEME'] = 'light' if light else 'dark'
+            environment['LUMEK_TERMINAL_SCHEME'] = 'light' if light else 'dark'
         diagnostics = (pathlib.Path(directory) / 'launcher.stderr').open('w+b')
         try:
             process = subprocess.Popen(

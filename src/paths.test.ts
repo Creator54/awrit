@@ -6,12 +6,12 @@ describe('paths', () => {
   test('getAppDataPath returns valid path under user data directory', () => {
     const appData = getAppDataPath();
     expect(typeof appData).toBe('string');
-    expect(appData.endsWith('awrit')).toBe(true);
+    expect(appData.endsWith('lumek')).toBe(true);
     expect(appData).not.toBe(process.cwd());
   });
 
-  test('getLogPath returns awrit.log inside appData path', () => {
+  test('getLogPath returns lumek.log inside appData path', () => {
     const logPath = getLogPath();
-    expect(logPath.endsWith(path.join('awrit', 'awrit.log'))).toBe(true);
+    expect(logPath.endsWith(path.join('lumek', 'lumek.log'))).toBe(true);
   });
 });

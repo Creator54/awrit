@@ -58,12 +58,12 @@ export interface PaneSettings {
 export function normalizePaneLaunch(argv: string[], cwd: string) {
   const options = parseArgs(argv, cwd);
   const androidMode =
-    options.deviceCommand === 'view' || /^awrit:\/\/adb(?:\/|$)/.test(options.url ?? '');
+    options.deviceCommand === 'view' || /^lumek:\/\/adb(?:\/|$)/.test(options.url ?? '');
   const target =
     options.deviceCommand === 'view'
       ? options.nonFlagArgs?.[0]
-      : options.url?.startsWith('awrit://adb')
-        ? options.url.replace(/^awrit:\/\/adb\/?/, '').trim()
+      : options.url?.startsWith('lumek://adb')
+        ? options.url.replace(/^lumek:\/\/adb\/?/, '').trim()
         : undefined;
   const android = androidMode
     ? decodeAndroidLaunch({

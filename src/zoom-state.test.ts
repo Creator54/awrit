@@ -4,11 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 
 test('saving one origin keeps zoom saved earlier for other origins', async () => {
-  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-zoom-'));
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-zoom-'));
   const prev = process.env.XDG_DATA_HOME;
   try {
     process.env.XDG_DATA_HOME = data;
-    const file = path.join(data, 'awrit', 'zoom-state.json');
+    const file = path.join(data, 'lumek', 'zoom-state.json');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify({ 'https://old.example': 1.5 }));
 

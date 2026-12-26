@@ -1,6 +1,6 @@
 export type Connection = 'secure' | 'insecure' | 'local';
 
-/** Connection state shown by the address-bar lock. Non-web pages (awrit:, file:, about:) are local. */
+/** Connection state shown by the address-bar lock. Non-web pages (lumek:, file:, about:) are local. */
 export function connectionOf(url: string): Connection {
   try {
     const { protocol } = new URL(url);

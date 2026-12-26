@@ -13,7 +13,7 @@ if destination.exists() or pathlib.Path(str(destination) + '.sha256').exists():
 verify(root)
 with destination.open('xb') as output:
     with tarfile.open(fileobj=output, mode='w:gz', dereference=False) as archive:
-        archive.add(root, arcname='awrit')
+        archive.add(root, arcname='lumek')
 digest = hashlib.sha256(destination.read_bytes()).hexdigest()
 pathlib.Path(str(destination) + '.sha256').write_text(f'{digest}  {destination.name}\n')
 print(destination)

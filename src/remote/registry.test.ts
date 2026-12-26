@@ -8,7 +8,7 @@ import { findRemotePane, readRemotePanes, startRemotePane } from './registry';
 const dirs: string[] = [];
 
 function tempDir(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-remote-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-remote-'));
   dirs.push(dir);
   return dir;
 }

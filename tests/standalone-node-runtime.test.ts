@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { copyNodeRuntime } from '../packaging/nodeRuntime';
 
 test('ships the Node executable and license, not development tools', () => {
-  const root = mkdtempSync(join(tmpdir(), 'awrit-node-runtime-'));
+  const root = mkdtempSync(join(tmpdir(), 'lumek-node-runtime-'));
   try {
     const source = join(root, 'source'); const destination = join(root, 'output');
     for (const name of ['bin/node', 'bin/npm', 'include/node/header.h', 'lib/node_modules/npm/index.js', 'LICENSE']) {

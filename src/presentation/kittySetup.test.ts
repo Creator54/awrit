@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setupKitty } from './kittySetup';
 
-const realKitten = path.resolve(import.meta.dir, '../../kittens/awrit.py');
+const realKitten = path.resolve(import.meta.dir, '../../kittens/lumek.py');
 let root: string;
 let dir: string;
 let launcher: string;
@@ -41,30 +41,30 @@ describe('setupKitty', () => {
     mkdirOther();
     const r = run();
     expect(r.suggestedMapping).toContain('map alt+d kitten');
-    const snippetText = readFileSync(path.join(dir, 'awrit.conf'), 'utf8');
+    const snippetText = readFileSync(path.join(dir, 'lumek.conf'), 'utf8');
     expect(snippetText).toContain('\nmap alt+d kitten');
     // Other windows keep Kitty's own copy, so plain shells never get the key.
     expect(snippetText).toContain(
       '\nmap --when-focus-on "cmdline:/terminal/main\\.[jt]s or cmdline:tuios or cmdline:tmux" ctrl+shift+c copy_or_noop\n',
     );
-    expect(readFileSync(path.join(dir, 'awrit-kitten.py'), 'utf8')).toContain(
+    expect(readFileSync(path.join(dir, 'lumek-kitten.py'), 'utf8')).toContain(
       readFileSync(realKitten, 'utf8'),
     );
     expect(run().changes.map((c) => c.action)).toEqual(['unchanged', 'unchanged', 'unchanged', 'unchanged']);
     const conf = readFileSync(path.join(dir, 'kitty.conf'), 'utf8');
     expect(conf.startsWith('map f1 noop\n')).toBe(true);
-    expect(conf.match(/^include awrit\.conf$/gm)).toHaveLength(1);
-    expect(readdirSync(dir).sort()).toEqual(['awrit-kitten.py', 'awrit.conf', 'awrit_design.py', 'kitty.conf']);
+    expect(conf.match(/^include lumek\.conf$/gm)).toHaveLength(1);
+    expect(readdirSync(dir).sort()).toEqual(['kitty.conf', 'lumek-kitten.py', 'lumek.conf', 'lumek_design.py']);
     expect(run({ designKey: '<C-S-d>' }).suggestedMapping).toContain('map ctrl+shift+d kitten');
   });
 
   test('refuses unowned file and symlink; nothing else written', () => {
     mkdirOther();
-    writeFileSync(path.join(dir, 'awrit.conf'), 'mine\n');
+    writeFileSync(path.join(dir, 'lumek.conf'), 'mine\n');
     expect(() => run()).toThrow(/unowned/);
-    expect(readdirSync(dir)).not.toContain('awrit-kitten.py');
-    rmSync(path.join(dir, 'awrit.conf'));
-    symlinkSync(realKitten, path.join(dir, 'awrit-kitten.py'));
+    expect(readdirSync(dir)).not.toContain('lumek-kitten.py');
+    rmSync(path.join(dir, 'lumek.conf'));
+    symlinkSync(realKitten, path.join(dir, 'lumek-kitten.py'));
     expect(() => run()).toThrow(/unowned/);
   });
 
@@ -88,18 +88,18 @@ describe('setupKitty', () => {
     expect(() => run()).toThrow();
   });
 
-  test('omits env AWRIT_LAUNCHER when PATH awrit resolves to the same binary', () => {
+  test('omits env LUMEK_LAUNCHER when PATH lumek resolves to the same binary', () => {
     mkdirOther();
     const binDir = path.join(root, 'bin');
     require('node:fs').mkdirSync(binDir);
-    const onPath = path.join(binDir, 'awrit');
+    const onPath = path.join(binDir, 'lumek');
     symlinkSync(launcher, onPath);
     const prevPath = process.env.PATH;
     process.env.PATH = binDir;
     try {
       const r = run();
-      expect(r.suggestedMapping).not.toContain('AWRIT_LAUNCHER');
-      expect(readFileSync(path.join(dir, 'awrit.conf'), 'utf8')).not.toContain('AWRIT_LAUNCHER');
+      expect(r.suggestedMapping).not.toContain('LUMEK_LAUNCHER');
+      expect(readFileSync(path.join(dir, 'lumek.conf'), 'utf8')).not.toContain('LUMEK_LAUNCHER');
     } finally {
       process.env.PATH = prevPath;
     }
@@ -132,7 +132,7 @@ test('edits a symlinked regular kitty.conf without replacing the link', () => {
   expect(readFileSync(real, 'utf8')).toBe('map f1 noop\n');
   expect(run().changes.at(-1)?.action).toBe('update');
   expect(lstatSync(path.join(dir, 'kitty.conf')).isSymbolicLink()).toBe(true);
-  expect(readFileSync(real, 'utf8')).toContain('include awrit.conf');
+  expect(readFileSync(real, 'utf8')).toContain('include lumek.conf');
   expect(run().changes.at(-1)?.action).toBe('unchanged');
   expect(run({ uninstall: true }).changes.at(-1)?.action).toBe('update');
   expect(readFileSync(real, 'utf8')).toBe('map f1 noop\n');
@@ -151,10 +151,10 @@ test.skipIf(process.platform !== 'linux')('warns when a resolved target cannot b
   expect(lstatSync(path.join(dir, 'kitty.conf')).isSymbolicLink()).toBe(true);
 });
 
-test('leaves a managed globinclude awrit.conf untouched on install and uninstall', () => {
+test('leaves a managed globinclude lumek.conf untouched on install and uninstall', () => {
   mkdirOther();
   const conf = path.join(dir, 'kitty.conf');
-  const content = 'map f1 noop\nglobinclude awrit.conf\n';
+  const content = 'map f1 noop\nglobinclude lumek.conf\n';
   writeFileSync(conf, content);
   expect(run().changes.at(-1)?.action).toBe('unchanged');
   expect(readFileSync(conf, 'utf8')).toBe(content);

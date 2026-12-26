@@ -17,7 +17,7 @@ describe('piAwrit extension setup', () => {
     const home = tmp();
     const env = { PI_CODING_AGENT_DIR: path.join(home, 'custom-pi') };
     const p = piExtensionPath(home, env);
-    expect(p).toBe(path.join(home, 'custom-pi', 'extensions', 'awrit.ts'));
+    expect(p).toBe(path.join(home, 'custom-pi', 'extensions', 'lumek.ts'));
     expect(isPiExtensionInstalled(home, env)).toBe(false);
   });
 
@@ -72,7 +72,7 @@ describe('piAwrit extension setup', () => {
     expect(unchangedRes.action).toBe('unchanged');
 
     // Modifying file triggers update
-    fs.writeFileSync(target, '// @awrit-managed-pi-extension\n// modified');
+    fs.writeFileSync(target, '// @lumek-managed-pi-extension\n// modified');
     const updateRes = setupPiExtension({ home, env, dryRun: false });
     expect(updateRes.action).toBe('update');
     expect(fs.readFileSync(target, 'utf8')).toBe(PI_EXTENSION_SCRIPT);
@@ -94,21 +94,21 @@ describe('piAwrit extension setup', () => {
 
 describe('piAwrit runtime executable extension bridge', () => {
   test('executes generated script with real net server: delayed ACK, dedup, reconnect retained, wrong source ignored, rejection false', async () => {
-    const sockDir = fs.mkdtempSync(path.join(tmpdir(), 'awrit-bridge-test-'));
+    const sockDir = fs.mkdtempSync(path.join(tmpdir(), 'lumek-bridge-test-'));
     const testSock = path.join(sockDir, 'ipc.sock');
-    const prevSocket = process.env.AWRIT_IPC_SOCKET;
+    const prevSocket = process.env.LUMEK_IPC_SOCKET;
     const prevWindowId = process.env.KITTY_WINDOW_ID;
-    const prevTrace = process.env.AWRIT_TRACE_FEEDBACK;
+    const prevTrace = process.env.LUMEK_TRACE_FEEDBACK;
     const prevTuiosPaneId = process.env.TUIOS_PANE_ID;
     const traceFile = path.join(sockDir, 'trace.jsonl');
     let server: net.Server | undefined;
     let activeClientSocket: net.Socket | null = null;
     try {
-    process.env.AWRIT_TRACE_FEEDBACK = traceFile;
+    process.env.LUMEK_TRACE_FEEDBACK = traceFile;
     // This fixture models Kitty; TUIOS takes precedence over KITTY_WINDOW_ID.
     delete process.env.TUIOS_PANE_ID;
 
-    process.env.AWRIT_IPC_SOCKET = testSock;
+    process.env.LUMEK_IPC_SOCKET = testSock;
     process.env.KITTY_WINDOW_ID = 'test-window-101';
 
     const conversation: any[] = [];
@@ -469,8 +469,8 @@ describe('piAwrit runtime executable extension bridge', () => {
     const trace = fs.readFileSync(traceFile, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
     expect(trace.length).toBeGreaterThan(0);
     expect(trace.every((entry) => entry.sessionId === 'switched-session')).toBe(true);
-    if (prevTrace === undefined) delete process.env.AWRIT_TRACE_FEEDBACK;
-    else process.env.AWRIT_TRACE_FEEDBACK = prevTrace;
+    if (prevTrace === undefined) delete process.env.LUMEK_TRACE_FEEDBACK;
+    else process.env.LUMEK_TRACE_FEEDBACK = prevTrace;
 
     for (const handler of eventHandlers.session_shutdown || []) {
       handler();
@@ -486,12 +486,12 @@ describe('piAwrit runtime executable extension bridge', () => {
       try {
         fs.rmSync(sockDir, { recursive: true, force: true });
       } catch {}
-      if (prevTrace === undefined) delete process.env.AWRIT_TRACE_FEEDBACK;
-      else process.env.AWRIT_TRACE_FEEDBACK = prevTrace;
+      if (prevTrace === undefined) delete process.env.LUMEK_TRACE_FEEDBACK;
+      else process.env.LUMEK_TRACE_FEEDBACK = prevTrace;
       if (prevSocket !== undefined) {
-        process.env.AWRIT_IPC_SOCKET = prevSocket;
+        process.env.LUMEK_IPC_SOCKET = prevSocket;
       } else {
-        delete process.env.AWRIT_IPC_SOCKET;
+        delete process.env.LUMEK_IPC_SOCKET;
       }
       if (prevWindowId !== undefined) {
         process.env.KITTY_WINDOW_ID = prevWindowId;
@@ -514,16 +514,16 @@ async function withStatusServer(
   adbScript?: string,
   preserveTuiosPane = false,
 ) {
-  const dir = fs.mkdtempSync(path.join(tmpdir(), 'awrit-status-test-'));
+  const dir = fs.mkdtempSync(path.join(tmpdir(), 'lumek-status-test-'));
   const sock = path.join(dir, 'ipc.sock');
   const prev = {
-    sock: process.env.AWRIT_IPC_SOCKET,
+    sock: process.env.LUMEK_IPC_SOCKET,
     win: process.env.KITTY_WINDOW_ID,
     path: process.env.PATH,
     tuiosPaneId: process.env.TUIOS_PANE_ID,
   };
   if (!preserveTuiosPane) delete process.env.TUIOS_PANE_ID;
-  process.env.AWRIT_IPC_SOCKET = sock;
+  process.env.LUMEK_IPC_SOCKET = sock;
   process.env.KITTY_WINDOW_ID = '429';
   process.env.PATH = dir;
   if (adbScript) {
@@ -558,8 +558,8 @@ async function withStatusServer(
     for (const fn of handlers.session_shutdown ?? []) fn();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     fs.rmSync(dir, { recursive: true, force: true });
-    if (prev.sock === undefined) delete process.env.AWRIT_IPC_SOCKET;
-    else process.env.AWRIT_IPC_SOCKET = prev.sock;
+    if (prev.sock === undefined) delete process.env.LUMEK_IPC_SOCKET;
+    else process.env.LUMEK_IPC_SOCKET = prev.sock;
     if (prev.win === undefined) delete process.env.KITTY_WINDOW_ID;
     else process.env.KITTY_WINDOW_ID = prev.win;
     if (prev.path === undefined) delete process.env.PATH;
@@ -586,7 +586,7 @@ test('first turn gets this window viewer status; unchanged status is not repeate
     async (beforeTurn, asked) => {
       const first = (await beforeTurn()) as { message: { content: string; display: boolean } };
       expect(first.message.content).toBe(
-        'Awrit status: a viewer is open in this terminal window. Open and read pages there with awrit tool navigate and awrit tool text, not curl.',
+        'Lumek status: a viewer is open in this terminal window. Open and read pages there with lumek tool navigate and lumek tool text, not curl.',
       );
       expect(first.message.display).toBe(false);
       expect(asked).toEqual(['429']);
@@ -604,7 +604,7 @@ test('an older viewer that never answers is asked only once and is not reported 
     async (beforeTurn, asked) => {
       const first = (await beforeTurn()) as { message: { content: string } };
       expect(first.message.content).toBe(
-        'Awrit status: unknown, the viewer did not answer. Run awrit status before opening another viewer.',
+        'Lumek status: unknown, the viewer did not answer. Run lumek status before opening another viewer.',
       );
       const started = performance.now();
       expect(await beforeTurn()).toBeUndefined();
@@ -620,7 +620,7 @@ test('before_agent_start injects online ADB devices once and deduplicates', asyn
     async (beforeTurn) => {
       const first = (await beforeTurn()) as { message: { content: string } };
       expect(first.message.content).toContain(
-        'Android online: 172.17.183.47:5555 (open with awrit device view 172.17.183.47:5555; skip emulator start).',
+        'Android online: 172.17.183.47:5555 (open with lumek device view 172.17.183.47:5555; skip emulator start).',
       );
       expect(await beforeTurn()).toBeUndefined();
     },
@@ -650,17 +650,17 @@ test('curl of a web page gets one reminder while a viewer is open', async () => 
         content: { text: string }[];
       };
       expect(first.content[0]?.text).toBe('ok');
-      expect(first.content[1]?.text).toContain('awrit tool text');
+      expect(first.content[1]?.text).toContain('lumek tool text');
       expect(onResult(curl('wget https://example.com'))).toBeUndefined();
     },
   );
 });
 
 test('only the interactive or rpc session connects for feedback; subagents stay off the socket', async () => {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(tmpdir(), 'awrit-pi-mode-')));
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(tmpdir(), 'lumek-pi-mode-')));
   const sock = path.join(dir, 'ipc.sock');
-  const prev = process.env.AWRIT_IPC_SOCKET;
-  process.env.AWRIT_IPC_SOCKET = sock;
+  const prev = process.env.LUMEK_IPC_SOCKET;
+  process.env.LUMEK_IPC_SOCKET = sock;
   let connections = 0;
   const sockets = new Set<net.Socket>();
   const server = net.createServer((socket) => {
@@ -699,8 +699,8 @@ test('only the interactive or rpc session connects for feedback; subagents stay 
     server.closeAllConnections?.();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     fs.rmSync(dir, { recursive: true, force: true });
-    if (prev === undefined) delete process.env.AWRIT_IPC_SOCKET;
-    else process.env.AWRIT_IPC_SOCKET = prev;
+    if (prev === undefined) delete process.env.LUMEK_IPC_SOCKET;
+    else process.env.LUMEK_IPC_SOCKET = prev;
   }
 }, 10000);
 

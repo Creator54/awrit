@@ -58,7 +58,7 @@ let
 in
 
 pkgs.mkShell {
-  name = "awrit";
+  name = "lumek";
   buildInputs = with pkgs; [
     bun
     electron

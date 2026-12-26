@@ -1,4 +1,4 @@
-# Android emulator image for `awrit device`. Built locally, never published:
+# Android emulator image for `lumek device`. Built locally, never published:
 # the Android SDK license restricts redistribution.
 #
 # Nothing is downloaded or accepted implicitly. The build fails unless you pass:

@@ -3,10 +3,10 @@
 # The three packages (about 1 GB) come straight from dl.google.com, each checked against Google's published
 # SHA-1 from the SDK repository XML. Downloading them means the Android SDK License applies:
 # https://developer.android.com/studio/terms
-# Built automatically on first `awrit device start`; to build by hand:
-#   podman build -t localhost/awrit-android-aosp:latest containers/android-aosp
+# Built automatically on first `lumek device start`; to build by hand:
+#   podman build -t localhost/lumek-android-aosp:latest containers/android-aosp
 FROM docker.io/library/debian@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251 AS sdk
-LABEL awrit.build=android-aosp
+LABEL lumek.build=android-aosp
 ARG REPO=https://dl.google.com/android/repository
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates unzip python3-minimal \
  && rm -rf /var/lib/apt/lists/*

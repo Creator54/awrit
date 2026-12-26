@@ -96,7 +96,7 @@ describe('kittyDiscovery', () => {
   it('does not read a TUIOS pane id as a Kitty window id', async () => {
     const net = await import('node:net');
     const { mkdtempSync, rmSync } = await import('node:fs');
-    const dir = mkdtempSync('/tmp/awrit-kd-');
+    const dir = mkdtempSync('/tmp/lumek-kd-');
     const sock = `${dir}/kitty.sock`;
     const server = net.createServer((c) => c.end()).listen(sock);
     await new Promise((r) => server.once('listening', r));

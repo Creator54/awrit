@@ -31,8 +31,8 @@ function describeOverlay(o: ToggleOverlayResult): string {
 
 const TOOL_HELP = `Usage: ${BIN} tool <name|list> [JSON] [--pane ID]
 
-Control the page in the open Awrit viewer. "${BIN} tool list" shows each tool and its inputs.
-Example: awrit tool click '{"selector":"#go"}'
+Control the page in the open Lumek viewer. "${BIN} tool list" shows each tool and its inputs.
+Example: lumek tool click '{"selector":"#go"}'
 `;
 
 function kittyNote(
@@ -49,15 +49,15 @@ function kittyNote(
 
 function manualKittyNote(receipt?: { changes: { kind: string; path: string; action: string; warning?: string }[] }): string {
   const conf = receipt?.changes.find((c) => c.kind === 'kitty-conf' && c.action === 'manual');
-  return conf ? `\nWarning: ${conf.warning ?? `Could not edit ${conf.path}; remove the include awrit.conf block from its managed source.`}` : '';
+  return conf ? `\nWarning: ${conf.warning ?? `Could not edit ${conf.path}; remove the include lumek.conf block from its managed source.`}` : '';
 }
 
 async function runKittySetup(args: { dryRun: boolean; uninstall: boolean }) {
   const { setupKitty } = await import('./kittySetup');
   const { homedir } = await import('node:os');
   const path = await import('node:path');
-  const launcher = process.env.AWRIT_LAUNCHER;
-  const kittenPath = process.env.AWRIT_KITTEN_PATH;
+  const launcher = process.env.LUMEK_LAUNCHER;
+  const kittenPath = process.env.LUMEK_KITTEN_PATH;
   if (!launcher || !kittenPath) throw new Error('Kitty setup assets are missing');
   const configDir =
     process.env.KITTY_CONFIG_DIRECTORY ??
@@ -135,7 +135,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
     }
     if (showHelp) {
       process.stdout.write(
-        `Usage: ${BIN} status [--json]\n\nShows the Awrit viewer in this terminal window and what to do next, as JSON.\n`,
+        `Usage: ${BIN} status [--json]\n\nShows the Lumek viewer in this terminal window and what to do next, as JSON.\n`,
       );
       return 0;
     }
@@ -233,7 +233,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
     if (args.command === 'context') {
       if (args.visualize) {
         const { visualizationGuidance } = await import('./visualization');
-        const guidance = visualizationGuidance(process.env.AWRIT_SKILL_PATH);
+        const guidance = visualizationGuidance(process.env.LUMEK_SKILL_PATH);
         process.stdout.write(args.json ? JSON.stringify({ guidance }) + '\n' : guidance);
         return 0;
       }
@@ -292,7 +292,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
       if (adbStates.offline.length > 0) {
         liveLines.push(`- android: offline=[${adbStates.offline.join(', ')}]`);
       }
-      const live = liveLines.length > 0 ? ['Awrit live:', ...liveLines].join('\n') : '';
+      const live = liveLines.length > 0 ? ['Lumek live:', ...liveLines].join('\n') : '';
       // Codex and Agy already load static rules via AGENTS.md; send only the live card.
       const hookText =
         args.hook && (args.harness === 'agy' || args.harness === 'codex')
@@ -328,10 +328,10 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
       const { pluginRoot } = await import('./pluginSetup');
       const { checkboxPrompt } = await import('./prompt');
       const { homedir } = await import('node:os');
-      const launcher = process.env.AWRIT_LAUNCHER;
-      const skillPath = process.env.AWRIT_SKILL_PATH;
+      const launcher = process.env.LUMEK_LAUNCHER;
+      const skillPath = process.env.LUMEK_SKILL_PATH;
       if (!launcher || !skillPath)
-        throw new Error('Setup assets are missing; run through the Awrit launcher');
+        throw new Error('Setup assets are missing; run through the Lumek launcher');
       if (!args.uninstall) {
         const { visualizationGuidance } = await import('./visualization');
         visualizationGuidance(skillPath);
@@ -419,10 +419,10 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
         );
       const { setupClaudeDiscovery } = await import('./discovery');
       const { homedir } = await import('node:os');
-      const launcher = process.env.AWRIT_LAUNCHER;
-      const skillPath = process.env.AWRIT_SKILL_PATH;
+      const launcher = process.env.LUMEK_LAUNCHER;
+      const skillPath = process.env.LUMEK_SKILL_PATH;
       if (!launcher || !skillPath)
-        throw new Error('Setup assets are missing; run through the Awrit launcher');
+        throw new Error('Setup assets are missing; run through the Lumek launcher');
       if (!args.uninstall) {
         const { visualizationGuidance } = await import('./visualization');
         visualizationGuidance(skillPath);
@@ -440,8 +440,8 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
     }
     if (args.command === 'snapshot') {
       const { captureSnapshot } = await import('./capture');
-      const entryPath = process.env.AWRIT_CAPTURE_ENTRY;
-      if (!entryPath) throw new Error('Snapshot entry is missing; run through the Awrit launcher');
+      const entryPath = process.env.LUMEK_CAPTURE_ENTRY;
+      if (!entryPath) throw new Error('Snapshot entry is missing; run through the Lumek launcher');
       const receipt = await captureSnapshot({
         target: args.target ?? '',
         out: args.out ?? '',
@@ -450,7 +450,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
         waitMs: args.waitMs,
         waitSelector: args.waitSelector,
         entryPath,
-        electronPath: process.env.AWRIT_ELECTRON,
+        electronPath: process.env.LUMEK_ELECTRON,
       });
       process.stdout.write(
         args.json
@@ -480,7 +480,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
       !args.json &&
       args.target &&
       process.stdout.isTTY &&
-      process.env.AWRIT_TERMINAL_OWNER === 'shell'
+      process.env.LUMEK_TERMINAL_OWNER === 'shell'
     ) {
       const { validateImageFile } = await import('./images');
       const { resolvePresentationTarget } = await import('./target');
@@ -501,7 +501,7 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
       const { assertTerminalEligibility, presentInlineImage, presentSideBySideImage } =
         await import('./images');
       if (args.json) throw new UsageError('Inline graphics cannot use JSON stdout');
-      const ownedTerminal = process.env.AWRIT_TERMINAL_OWNER === 'shell';
+      const ownedTerminal = process.env.LUMEK_TERMINAL_OWNER === 'shell';
       assertTerminalEligibility({ ownedTerminal });
       const { getWindowSize } = await import('awrit-native-rs');
       const size = getWindowSize();
@@ -793,8 +793,8 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
 
       const { launchKitty, buildKittyLaunchSpec } = await import('./kitty');
       const { launchTuiosSplit, tuiosPaneContext } = await import('./tuios');
-      const launcher = process.env.AWRIT_LAUNCHER;
-      if (!launcher) throw new Error('Awrit launcher path is missing');
+      const launcher = process.env.LUMEK_LAUNCHER;
+      if (!launcher) throw new Error('Lumek launcher path is missing');
       const spec = buildKittyLaunchSpec({ launcher, target });
       if (args.text !== undefined) {
         spec.argv.push(
@@ -916,11 +916,11 @@ export async function runPresentationCli(argv: string[]): Promise<number | null>
         args.json
           ? JSON.stringify({
               ...preview,
-              marker: `awrit-video:${JSON.stringify(preview)}`,
+              marker: `lumek-video:${JSON.stringify(preview)}`,
               next_step:
-                'Frames prepared, not playing. In Claude with awrit-chat, put marker on its own line in your reply to play this prepared recording; do not call the video tool again. Other harnesses can share source or poster, but cannot play this marker inline.',
+                'Frames prepared, not playing. In Claude with lumek-chat, put marker on its own line in your reply to play this prepared recording; do not call the video tool again. Other harnesses can share source or poster, but cannot play this marker inline.',
             }) + '\n'
-          : `Prepared recording (${preview.duration.toFixed(1)}s, ${preview.count} frames): ${preview.poster}\nUse the awrit-chat video tool or /awrit-video to play it in chat.\n`,
+          : `Prepared recording (${preview.duration.toFixed(1)}s, ${preview.count} frames): ${preview.poster}\nUse the lumek-chat video tool or /lumek-video to play it in chat.\n`,
       );
       return 0;
     }

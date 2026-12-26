@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Isolated real-Kitty E2E for Awrit presentation: inline image, show --mode split,
+"""Isolated real-Kitty E2E for Lumek presentation: inline image, show --mode split,
 resize, and the custom kitten. Usage:
-  tests/kitty-presentation-e2e.py --launcher /path/to/awrit --evidence-dir DIR
+  tests/kitty-presentation-e2e.py --launcher /path/to/lumek --evidence-dir DIR
 Isolation: own kitty (--config NONE), abstract unix socket (no path-length limit),
 temp HOME/XDG, local file fixtures only. Cleans up only its own windows/PIDs."""
 import argparse, base64, hashlib, http.client, json, os, shutil, signal, socket, struct
@@ -10,7 +10,7 @@ from collections import Counter
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 FINCH = os.path.join(ROOT, "src", "tty", "finch.png")
-KITTEN = os.path.join(ROOT, "kittens", "awrit.py")
+KITTEN = os.path.join(ROOT, "kittens", "lumek.py")
 BANDS = [(400, "ff0000"), (600, "0000ff"), (800, "ffff00")]  # innerWidth < n; else 00ff00
 HTML = ("<!doctype html><title>e2e</title><style>html,body{margin:0;height:100%%}"
         "body{background:#00ff00}%s</style><body>")
@@ -102,7 +102,7 @@ def free_port():
 
 
 def clean_env(extra=None):
-    drop = ("CLAUDE", "AI_AGENT", "CODEX", "KITTY_", "AWRIT_")
+    drop = ("CLAUDE", "AI_AGENT", "CODEX", "KITTY_", "LUMEK_")
     e = {k: v for k, v in os.environ.items() if not k.startswith(drop)}
     e.update(extra or {}); return e
 
@@ -116,12 +116,12 @@ def main():
     launcher = os.path.realpath(a.launcher); assert os.access(launcher, os.X_OK), launcher
     ev = os.path.abspath(a.evidence_dir); os.makedirs(ev, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="awe2e_")
-    sock = f"unix:@awrit-e2e-{os.getpid()}-{os.urandom(3).hex()}"
+    sock = f"unix:@lumek-e2e-{os.getpid()}-{os.urandom(3).hex()}"
     home = os.path.join(tmp, "home"); os.makedirs(home)
     port = free_port()
-    # The packaged wrapper force-exports AWRIT_LAUNCHER, so env injection is ignored. Test copies drop
+    # The packaged wrapper force-exports LUMEK_LAUNCHER, so env injection is ignored. Test copies drop
     # that one line: plain.sh honors the env; cdp.sh also adds an ephemeral CDP port to the browser.
-    src_txt = [l for l in open(launcher).read().splitlines(True) if "export AWRIT_LAUNCHER=" not in l]
+    src_txt = [l for l in open(launcher).read().splitlines(True) if "export LUMEK_LAUNCHER=" not in l]
     plain, wrapper = os.path.join(tmp, "plain.sh"), os.path.join(tmp, "cdp.sh")
     open(plain, "w").write("".join(src_txt))
     open(wrapper, "w").write("".join(src_txt).replace('--high-dpi-support=1 "$@"', f'--high-dpi-support=1 --debug-port={port} "$@"'))
@@ -134,14 +134,14 @@ def main():
     open(fx, "w").write(f'''#!/bin/sh
 echo ---BEFORE---
 while [ ! -e "{go}" ]; do sleep 0.2; done
-AWRIT_TERMINAL_OWNER=shell timeout 60 "{launcher}" show "{FINCH}" --mode inline {('--text="SAME-PANE NOTES\nExplanation beside the image.\nSecond paragraph stays left.\nMedia occupies the right column.\nBoth start on the same row." --columns=30:30 --height=10' if a.same_pane else '--width=30 --height=10')}
+LUMEK_TERMINAL_OWNER=shell timeout 60 "{launcher}" show "{FINCH}" --mode inline {('--text="SAME-PANE NOTES\nExplanation beside the image.\nSecond paragraph stays left.\nMedia occupies the right column.\nBoth start on the same row." --columns=30:30 --height=10' if a.same_pane else '--width=30 --height=10')}
 echo ---RC=$?---
 echo ---AFTER---
 sleep 600
 ''')
     os.chmod(fx, 0o755)
     base_env = clean_env({"HOME": home, "XDG_CONFIG_HOME": home + "/c", "XDG_CACHE_HOME": home + "/k",
-                          "XDG_DATA_HOME": home + "/d", "AWRIT_LAUNCHER": plain})
+                          "XDG_DATA_HOME": home + "/d", "LUMEK_LAUNCHER": plain})
     kitty = subprocess.Popen(
         ["kitty", "--config", "NONE", "-o", "allow_remote_control=yes", "-o", "enabled_layouts=splits",
          "-o", "remember_window_size=no", "-o", "initial_window_width=120c",
@@ -191,7 +191,7 @@ sleep 600
         # show --mode split through the real launcher with exact isolated source/socket
         env = clean_env({"HOME": home, "XDG_CONFIG_HOME": home + "/c", "XDG_CACHE_HOME": home + "/k",
                          "XDG_DATA_HOME": home + "/d", "KITTY_LISTEN_ON": sock,
-                         "KITTY_WINDOW_ID": str(src), "AWRIT_LAUNCHER": wrapper})
+                         "KITTY_WINDOW_ID": str(src), "LUMEK_LAUNCHER": wrapper})
         r = run([plain, "show", page, "--mode", "split", "--json"], timeout=60, env=env)
         assert r.returncode == 0, f"show failed rc={r.returncode} {r.stdout} {r.stderr}"
         rec = json.loads(r.stdout); log(f"show receipt: {rec}")
@@ -239,7 +239,7 @@ sleep 600
         log(f"PASS kitten: new window {nw['id']} cmdline={nw['cmdline']}")
         assert wins()[src]["is_focused"]
         if a.same_pane:
-            # Keep text + image inside one Awrit viewport, with host chat untouched.
+            # Keep text + image inside one Lumek viewport, with host chat untouched.
             for wid in tracked:
                 rc("close-window", "--match", f"id:{wid}")
             tracked.clear()
@@ -282,7 +282,7 @@ sleep 600
         except Exception as error:
             log(f"Could not capture final diagnostics: {error}")
         for directory in (os.path.join(home, "d"), os.path.join(home, ".local", "share")):
-            viewer_log = os.path.join(directory, "awrit", "awrit.log")
+            viewer_log = os.path.join(directory, "lumek", "lumek.log")
             if os.path.isfile(viewer_log):
                 shutil.copyfile(viewer_log, os.path.join(ev, "viewer.log"))
         for wid in tracked:

@@ -37,7 +37,7 @@ test('successful installation retains verified bytes until explicit disposal', a
 });
 
 test('chosen-file source transfers exact bytes into a verified private receiver', async () => {
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'awrit-upload-integration-'));
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'lumek-upload-integration-'));
   try {
     const file = path.join(directory, 'chosen.txt');
     await fs.writeFile(file, bytes);
@@ -195,22 +195,22 @@ test('a simultaneous replay cannot race the first transfer', async () => {
 });
 
 test('sweep removes only same-user upload dirs of dead owners', async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'awrit-sweep-test-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'lumek-sweep-test-'));
   try {
-    const dead = path.join(root, 'awrit-upload-999999-a');
-    const live = path.join(root, 'awrit-upload-424242-b');
-    const own = path.join(root, `awrit-upload-${process.pid}-c`);
+    const dead = path.join(root, 'lumek-upload-999999-a');
+    const live = path.join(root, 'lumek-upload-424242-b');
+    const own = path.join(root, `lumek-upload-${process.pid}-c`);
     const other = path.join(root, 'unrelated-999999-d');
     const target = path.join(root, 'target');
     for (const dir of [dead, live, own, other, target]) await fs.mkdir(dir);
     await fs.writeFile(path.join(dead, 'chosen.txt'), 'left behind');
-    await fs.symlink(target, path.join(root, 'awrit-upload-999998-e'));
+    await fs.symlink(target, path.join(root, 'lumek-upload-999998-e'));
     await sweepStaleUploads((pid) => pid === 424242, root);
     expect((await fs.readdir(root)).sort()).toEqual(
       [
-        'awrit-upload-424242-b',
-        `awrit-upload-${process.pid}-c`,
-        'awrit-upload-999998-e',
+        'lumek-upload-424242-b',
+        `lumek-upload-${process.pid}-c`,
+        'lumek-upload-999998-e',
         'target',
         'unrelated-999999-d',
       ].sort(),

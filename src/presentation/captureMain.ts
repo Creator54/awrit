@@ -480,7 +480,7 @@ function runCaptureInElectron(config: CaptureMainConfig): void {
 
 function start(): void {
   // Only execute when spawned as child worker with explicit marker
-  if (process.env.AWRIT_CAPTURE_CHILD !== '1') {
+  if (process.env.LUMEK_CAPTURE_CHILD !== '1') {
     return;
   }
   if (typeof process === 'undefined' || !process.versions?.electron) {

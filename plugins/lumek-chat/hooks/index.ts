@@ -14,7 +14,7 @@ import {
   type VideoMarkerPayload,
 } from './video';
 
-const BIN = 'awrit';
+const BIN = 'lumek';
 
 interface ImageCacheEntry {
   base64: string;
@@ -102,8 +102,8 @@ function parsePngHeader(base64: string): { width: number; height: number } | nul
   }
 }
 
-// Standalone marker line: ![awrit:caption](/absolute/path.png)
-const MARKER_REGEX = /^!\[awrit:([^\]]*)\]\((\/[^\s\)\r\n]+\.png)\)[ \t]*$/m;
+// Standalone marker line: ![lumek:caption](/absolute/path.png)
+const MARKER_REGEX = /^!\[lumek:([^\]]*)\]\((\/[^\s\)\r\n]+\.png)\)[ \t]*$/m;
 
 interface PaneFrame {
   base64: string;
@@ -157,7 +157,7 @@ const PANE_KEYS = [
   { key: 'btn-pane-recents', label: '■ Recents', keycode: '187' },
 ];
 
-const CAPTURE_TOOL = 'mcp__awrit-chat__awrit_capture';
+const CAPTURE_TOOL = 'mcp__lumek-chat__lumek_capture';
 
 // Tool output arrives as a string or as content blocks with `text`.
 function toolText(output: unknown): string {
@@ -173,7 +173,7 @@ interface CaptureView {
   changes: string[];
   summary: { label: string; ok: boolean; passed?: number; total?: number }[];
 }
-const VIEW_PREFIX = 'awrit-view:';
+const VIEW_PREFIX = 'lumek-view:';
 const WIDE_ENOUGH = 110;
 const SIDE = 38;
 
@@ -291,7 +291,7 @@ function fitCellDimensions(
   return { cols, rows };
 }
 
-// Shared by the /awrit-capture row and the awrit_capture tool result: text with its marker drawn as an image.
+// Shared by the /lumek-capture row and the lumek_capture tool result: text with its marker drawn as an image.
 async function renderCaptureText(
   $: EngineInterface,
   e: RenderInput,
@@ -327,7 +327,7 @@ async function renderCaptureText(
     const rest = text.replace(MARKER_REGEX, '').trim();
     const view = split.view;
     const sidebar = view ? viewPanel($.ui.resolve(e), view, sideBySide) : null;
-    const picture = Image({ key: `awrit-capture-${e.requestId}`, source: { png: base64 }, columns: cols, rows, alt: match[1] || 'capture' });
+    const picture = Image({ key: `lumek-capture-${e.requestId}`, source: { png: base64 }, columns: cols, rows, alt: match[1] || 'capture' });
     return Box({
       flexDirection: 'column', borderStyle: 'round', borderColor: 'subtle', paddingX: 1,
       children: [
@@ -706,7 +706,7 @@ async function renderVideoText(
   return Box({ flexDirection: 'column', children: [...(restMarkdown ? [restMarkdown] : []), card] });
 }
 
-// Shared by awrit_capture and awrit_video: rejects malformed text, layout, changes and summary.
+// Shared by lumek_capture and lumek_video: rejects malformed text, layout, changes and summary.
 function invalidViewInput(input: Record<string, unknown>): string | null {
   if (input.text !== undefined && typeof input.text !== 'string') return 'Invalid text';
   if (input.layout !== undefined && input.layout !== 'side' && input.layout !== 'stacked') return 'Invalid layout';
@@ -745,10 +745,10 @@ export const register: Register = async (on) => {
 
   on('session.start', async ($, e, next) => {
     await $.tool.register({
-      name: 'awrit_capture',
+      name: 'lumek_capture',
       description:
         "Show the user a screenshot of an Android device or web page in chat. Use unasked after visual changes or checks. " +
-        '`target` (URL/file); omit it to capture the open viewer, or else the only connected Android device. For a named device run `awrit device screenshot NAME --out FILE`. The user sees the image; you do not get it back.',
+        '`target` (URL/file); omit it to capture the open viewer, or else the only connected Android device. For a named device run `lumek device screenshot NAME --out FILE`. The user sees the image; you do not get it back.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -770,11 +770,11 @@ export const register: Register = async (on) => {
       },
       isDeferred: false,
     });
-    await $.command.register({ name: 'awrit-pane', description: 'Open the Awrit visual workspace; use close to dismiss it' });
-    await $.command.register({ name: 'awrit-overlay', description: 'Toggle the Awrit visual overlay over chat; close or status' });
-    await $.command.register({ name: 'awrit-capture', description: 'Capture an immutable frozen screenshot with optional note' });
+    await $.command.register({ name: 'lumek-pane', description: 'Open the Lumek visual workspace; use close to dismiss it' });
+    await $.command.register({ name: 'lumek-overlay', description: 'Toggle the Lumek visual overlay over chat; close or status' });
+    await $.command.register({ name: 'lumek-capture', description: 'Capture an immutable frozen screenshot with optional note' });
     await $.tool.register({
-      name: 'awrit_video',
+      name: 'lumek_video',
       description:
         'Play a recorded video (e.g. screen recording) in chat with play/pause/seek. ' +
         '`path` is an absolute file path; `caption` is optional.',
@@ -801,13 +801,13 @@ export const register: Register = async (on) => {
       isDeferred: false,
     });
     await $.command.register({
-      name: 'awrit-video',
-      description: 'Display a recorded video with playback controls; usage: /awrit-video PATH [caption]',
+      name: 'lumek-video',
+      description: 'Display a recorded video with playback controls; usage: /lumek-video PATH [caption]',
     });
     return next(e);
   });
 
-  on('command.run', { command: 'awrit-overlay' }, async ($, e) => {
+  on('command.run', { command: 'lumek-overlay' }, async ($, e) => {
     const rawArgs = e.args.trim();
     const launcher = BIN;
     const cmdArgs = ['overlay'];
@@ -819,7 +819,7 @@ export const register: Register = async (on) => {
     try {
       const res = await $.process.run([launcher, ...cmdArgs]);
       if (res.exitCode !== 0) {
-        return { text: `awrit-overlay error: ${res.stderr || res.stdout || 'command failed'}` };
+        return { text: `lumek-overlay error: ${res.stderr || res.stdout || 'command failed'}` };
       }
       const data = JSON.parse(res.stdout);
       if (data.action === 'opened') {
@@ -846,7 +846,7 @@ export const register: Register = async (on) => {
     }
   });
 
-  on('command.run', { command: 'awrit-capture' }, async ($, e) => {
+  on('command.run', { command: 'lumek-capture' }, async ($, e) => {
     const rawArgs = e.args.trim();
     const launcher = BIN;
     const cmdArgs = ['capture'];
@@ -858,7 +858,7 @@ export const register: Register = async (on) => {
     try {
       const res = await $.process.run([launcher, ...cmdArgs]);
       if (res.exitCode !== 0) {
-        return { text: `awrit-capture error: ${res.stderr || res.stdout || 'capture failed'}` };
+        return { text: `lumek-capture error: ${res.stderr || res.stdout || 'capture failed'}` };
       }
       const data = JSON.parse(res.stdout);
       return {
@@ -869,10 +869,10 @@ export const register: Register = async (on) => {
     }
   });
 
-  on('command.run', { command: 'awrit-video' }, async ($, e) => {
+  on('command.run', { command: 'lumek-video' }, async ($, e) => {
     const trimmed = e.args.trim();
     if (!trimmed) {
-      return { text: 'Usage: /awrit-video PATH [caption]' };
+      return { text: 'Usage: /lumek-video PATH [caption]' };
     }
     let path = '';
     let caption = '';
@@ -926,23 +926,23 @@ export const register: Register = async (on) => {
           if (res.stderr) err = res.stderr.trim();
           else if (res.stdout) err = res.stdout.trim();
         }
-        return { text: `awrit-video error: ${err}` };
+        return { text: `lumek-video error: ${err}` };
       }
 
       const parsed = JSON.parse(res.stdout);
       const receipt = parseVideoReceipt(parsed);
       if (!receipt) {
-        return { text: 'awrit-video error: invalid video receipt returned' };
+        return { text: 'lumek-video error: invalid video receipt returned' };
       }
 
       let stat;
       try {
         stat = await $.fs.stat(receipt.poster, { resolve: true });
       } catch {
-        return { text: 'awrit-video error: poster frame missing or invalid' };
+        return { text: 'lumek-video error: poster frame missing or invalid' };
       }
       if (stat.kind !== 'file' || stat.size <= 0) {
-        return { text: 'awrit-video error: poster frame missing or invalid' };
+        return { text: 'lumek-video error: poster frame missing or invalid' };
       }
 
       const payload: VideoMarkerPayload = {
@@ -952,10 +952,10 @@ export const register: Register = async (on) => {
 
       freshCalls.add(receipt.id);
       return {
-        text: `Video loaded (${receipt.width}x${receipt.height}, ${receipt.count} frames, ${receipt.duration}s):\nawrit-video:${JSON.stringify(payload)}`,
+        text: `Video loaded (${receipt.width}x${receipt.height}, ${receipt.count} frames, ${receipt.duration}s):\nlumek-video:${JSON.stringify(payload)}`,
       };
     } catch (err) {
-      return { text: `awrit-video error: ${err instanceof Error ? err.message : String(err)}` };
+      return { text: `lumek-video error: ${err instanceof Error ? err.message : String(err)}` };
     }
   });
 
@@ -977,16 +977,16 @@ export const register: Register = async (on) => {
     paneStatusText = frame.status;
   };
 
-  on('command.run', { command: 'awrit-pane' }, async ($, e) => {
+  on('command.run', { command: 'lumek-pane' }, async ($, e) => {
     if (e.args.trim() === 'close') {
-      await $.ui.close({ id: 'awrit-workspace' });
-      return { text: 'Awrit workspace close requested. Devices are unchanged.' };
+      await $.ui.close({ id: 'lumek-workspace' });
+      return { text: 'Lumek workspace close requested. Devices are unchanged.' };
     }
     const arg = e.args.trim();
     if (arg && arg !== 'refresh') {
       // Same serial rule as the kitten: no option-like or shell-significant values.
       if (!/^[A-Za-z0-9._:-]{1,128}$/.test(arg) || arg.startsWith('-')) {
-        return { text: 'Usage: /awrit-pane [SERIAL|refresh|close]' };
+        return { text: 'Usage: /lumek-pane [SERIAL|refresh|close]' };
       }
       paneDeviceTarget = arg;
     }
@@ -994,21 +994,21 @@ export const register: Register = async (on) => {
       paneStatusText = 'Capturing...';
       applyFrame(await capturePaneFrame($, paneDeviceTarget));
     }
-    const result = await $.ui.open({ id: 'awrit-workspace', title: 'Awrit Device' });
+    const result = await $.ui.open({ id: 'lumek-workspace', title: 'Lumek Device' });
     return {
       text: result.isPlaced
-        ? 'Awrit visual workspace opened beside chat. Use buttons to navigate.'
-        : `Awrit workspace opened: ${result.reason ?? 'placement pending'}`,
+        ? 'Lumek visual workspace opened beside chat. Use buttons to navigate.'
+        : `Lumek workspace opened: ${result.reason ?? 'placement pending'}`,
     };
   });
 
-  on('ui.render', { component: 'Pane', requestId: 'awrit-workspace' }, ($, e) => {
+  on('ui.render', { component: 'Pane', requestId: 'lumek-workspace' }, ($, e) => {
     if (e.surface !== 'terminal') {
       const { Box, Text, Button } = $.ui.resolve(e);
       return Box({
         children: [
-          Text({ children: 'Awrit workspace is available on terminal surface.' }),
-          Button({ key: 'close-workspace', label: 'Close', onPress: () => $.ui.close({ id: 'awrit-workspace' }) }),
+          Text({ children: 'Lumek workspace is available on terminal surface.' }),
+          Button({ key: 'close-workspace', label: 'Close', onPress: () => $.ui.close({ id: 'lumek-workspace' }) }),
         ],
       });
     }
@@ -1039,7 +1039,7 @@ export const register: Register = async (on) => {
           flexDirection: 'row',
           gap: 1,
           children: [
-            Text({ bold: true, children: '📱 Awrit Android' }),
+            Text({ bold: true, children: '📱 Lumek Android' }),
             Text({ dimColor: true, children: `[${paneStatusText}]` }),
           ],
         }),
@@ -1079,7 +1079,7 @@ export const register: Register = async (on) => {
             Button({
               key: 'close-workspace',
               label: '✕ Close',
-              onPress: () => $.ui.close({ id: 'awrit-workspace' }),
+              onPress: () => $.ui.close({ id: 'lumek-workspace' }),
             }),
           ],
         }),
@@ -1087,13 +1087,13 @@ export const register: Register = async (on) => {
     });
   });
 
-  // /awrit-capture prints a command row; render its marker as an image there too.
-  on('ui.render', { component: 'CommandOutput', props: { command: 'awrit-capture' } }, ($, e, next) =>
+  // /lumek-capture prints a command row; render its marker as an image there too.
+  on('ui.render', { component: 'CommandOutput', props: { command: 'lumek-capture' } }, ($, e, next) =>
     e.surface !== 'terminal' ? next(e) : renderCaptureText($, e, e.props.text, () => next(e)),
   );
 
   // The model calls this tool unprompted; no Bash step to remember. Same CLI underneath.
-  on('tool.call', { tool: /^mcp__awrit-chat__awrit_capture$/ }, async ($, e) => {
+  on('tool.call', { tool: /^mcp__lumek-chat__lumek_capture$/ }, async ($, e) => {
     const input = e as Record<string, unknown>;
     // Only declared tool properties are read below; the event envelope carries host-defined
     // keys (prompt_id, permission_mode, agent_id, ...) that must not be rejected.
@@ -1160,7 +1160,7 @@ export const register: Register = async (on) => {
     }
   }).catch(() => ({ deny: `${BIN} capture failed` }));
 
-  on('tool.call', { tool: /^mcp__awrit-chat__awrit_video$/ }, async ($, e) => {
+  on('tool.call', { tool: /^mcp__lumek-chat__lumek_video$/ }, async ($, e) => {
     const input = e as Record<string, unknown>;
     const ENVELOPE = new Set(['tool', 'tool_use_id', 'consent', 'agentId', 'requestMeta', 'cwd', 'session_id', 'transcript_path', 'hook_event_name']);
     const ALLOWED = new Set(['path', 'caption', 'text', 'layout', 'changes', 'summary']);
@@ -1245,7 +1245,7 @@ export const register: Register = async (on) => {
     const view = cleanView(input);
     const extra = view ? `\n${VIEW_PREFIX}${JSON.stringify(view)}` : '';
     return {
-      result: `Video loaded (${receipt.width}x${receipt.height}, ${receipt.count} frames, ${receipt.duration}s).\nawrit-video:${JSON.stringify(payload)}${extra}`,
+      result: `Video loaded (${receipt.width}x${receipt.height}, ${receipt.count} frames, ${receipt.duration}s).\nlumek-video:${JSON.stringify(payload)}${extra}`,
     };
   }).catch(() => ({ deny: `${BIN} video failed` }));
 
@@ -1255,13 +1255,13 @@ export const register: Register = async (on) => {
     if (props.tool === CAPTURE_TOOL) {
       return renderCaptureText($, e, toolText(props.output), () => next(e));
     }
-    if (props.tool === 'mcp__awrit-chat__awrit_video' || /^mcp__.*__awrit_video$/.test(props.tool)) {
+    if (props.tool === 'mcp__lumek-chat__lumek_video' || /^mcp__.*__lumek_video$/.test(props.tool)) {
       return renderVideoText($, e, videoToolText(props.output), () => next(e));
     }
     return next(e);
   });
 
-  on('ui.render', { component: 'CommandOutput', props: { command: 'awrit-video' } }, ($, e, next) =>
+  on('ui.render', { component: 'CommandOutput', props: { command: 'lumek-video' } }, ($, e, next) =>
     e.surface !== 'terminal' ? next(e) : renderVideoText($, e, e.props.text, () => next(e)),
   );
 
@@ -1269,13 +1269,13 @@ export const register: Register = async (on) => {
   on('prompt.compose', async ($, e, next) => {
     const res = await next(e);
     const instructionSection = {
-      id: 'awrit-chat:instructions',
+      id: 'lumek-chat:instructions',
       scope: 'session' as const,
       // Shared guidance (feedback key, browsing preference) comes from the SessionStart hook
-      // `awrit context --claude`, installed by `awrit setup` with this plugin; only plugin-specific lines live here.
+      // `lumek context --claude`, installed by `lumek setup` with this plugin; only plugin-specific lines live here.
       text: [
-        '# awrit-chat: visual tools',
-        '/awrit-pane opens a side pane for the user; do not claim it is open unless they opened it.',
+        '# lumek-chat: visual tools',
+        '/lumek-pane opens a side pane for the user; do not claim it is open unless they opened it.',
       ].join('\n'),
     };
 
@@ -1296,7 +1296,7 @@ export const register: Register = async (on) => {
       return next(e);
     }
 
-    if (originalText.includes('awrit-video:')) {
+    if (originalText.includes('lumek-video:')) {
       return renderVideoText($, e, originalText, () => next(e));
     }
 
@@ -1386,11 +1386,11 @@ export const register: Register = async (on) => {
     const { cols: imgCols, rows: imgRows } = fitCellDimensions(cached.width, cached.height, maxCols, maxRows);
 
     const imageElement = Image({
-      key: `awrit-chat-img-${e.requestId}`,
+      key: `lumek-chat-img-${e.requestId}`,
       source: { png: cached.base64 },
       columns: imgCols,
       rows: imgRows,
-      alt: caption || 'awrit screenshot',
+      alt: caption || 'lumek screenshot',
     });
 
     if (!hostNode) {

@@ -24,7 +24,7 @@ test('owner respects disabled Ctrl+C quit and consumed copy input', () => {
 });
 
 test('owner reloads config after invalid and atomic edits and stops watching', async () => {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-config-')));
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-config-')));
   try {
     const build = await Bun.build({
       entrypoints: [path.join(import.meta.dir, 'config.ts')],

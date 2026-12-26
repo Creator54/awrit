@@ -28,7 +28,7 @@ async function bounded<T>(pending: Promise<T>): Promise<T> {
 }
 
 function tempDir(): { dir: string; cleanup: () => void } {
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-android-owner-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-android-owner-'));
   return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 

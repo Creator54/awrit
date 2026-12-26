@@ -39,7 +39,7 @@ export interface RemoteClientDeps {
   android?: string;
   alias: string;
   url: string;
-  /** Absolute path of the awrit runtime on the host. */
+  /** Absolute path of the lumek runtime on the host. */
   runtimePath: string;
   terminal: TerminalContext;
   size: () => WindowSize;
@@ -511,7 +511,7 @@ export function createRemoteClient(deps: RemoteClientDeps): RemoteClient {
     let lane: RemoteLane | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      dir = await fs.mkdtemp(path.join(deps.artifactRoot ?? os.tmpdir(), 'awrit-artifact-'));
+      dir = await fs.mkdtemp(path.join(deps.artifactRoot ?? os.tmpdir(), 'lumek-artifact-'));
       const current = deps.spawn(laneArgv('bulk'));
       lane = current;
       current.onClose((failure) => {
@@ -851,7 +851,7 @@ export function createRemoteClient(deps: RemoteClientDeps): RemoteClient {
   /** Sends hello, then create for a new page or attach to the existing session. */
   function beginSession(lane: RemoteLane, token: number, allocated?: number) {
     if (finished || token !== laneToken || control !== lane) return;
-    write({ type: 'hello', version: 1, build: deps.build ?? 'awrit', codecs: ['png'] });
+    write({ type: 'hello', version: 1, build: deps.build ?? 'lumek', codecs: ['png'] });
     if (session === undefined && deps.session !== undefined)
       write({ type: 'attach', request, session: deps.session });
     else if (session === undefined) {
@@ -966,7 +966,7 @@ export function createRemoteClient(deps: RemoteClientDeps): RemoteClient {
       finish(
         0,
         deps.android !== undefined
-          ? `Disconnected; the device stream stays on ${deps.alias} for 10 minutes. Reattach: ${BIN} device view ${deps.android} --host ${deps.alias} --remote-awrit ${deps.runtimePath} --session ${kept}`
+          ? `Disconnected; the device stream stays on ${deps.alias} for 10 minutes. Reattach: ${BIN} device view ${deps.android} --host ${deps.alias} --remote-bin ${deps.runtimePath} --session ${kept}`
           : `Disconnected; the page stays on ${deps.alias} for 10 minutes. Reattach: ${BIN} show ${deps.url} --host ${deps.alias} --session ${kept}`,
         'detach',
       );
@@ -1054,10 +1054,10 @@ export interface RemoteShowOptions {
   session?: string;
 }
 
-/** `awrit show <url> --host <alias>`: draw one remote page in this terminal. */
+/** `lumek show <url> --host <alias>`: draw one remote page in this terminal. */
 export async function runRemoteShow(options: RemoteShowOptions): Promise<number> {
   if (!process.stdin.isTTY || !process.stdout.isTTY)
-    throw new Error('Awrit remote view needs an interactive terminal.');
+    throw new Error('Lumek remote view needs an interactive terminal.');
   const { getWindowSize, listenForInput, termDisableFeatures, termEnableFeatures } = await import(
     'awrit-native-rs'
   );
@@ -1077,7 +1077,7 @@ export async function runRemoteShow(options: RemoteShowOptions): Promise<number>
       REMOTE_SETTINGS,
     );
     // Same neighbour resolution as the local viewer: local-only, never on the wire.
-    let sourceWindowId = process.env.AWRIT_SOURCE_WINDOW_ID;
+    let sourceWindowId = process.env.LUMEK_SOURCE_WINDOW_ID;
     if (!sourceWindowId && process.env.KITTY_WINDOW_ID) {
       try {
         const { findKittyNeighborWindowId } = await import('../presentation/kittyDiscovery');
@@ -1091,7 +1091,7 @@ export async function runRemoteShow(options: RemoteShowOptions): Promise<number>
       type: RemoteRequestType,
       payload: Record<string, unknown>,
     ): Promise<unknown> => {
-      // `awrit status` waits 2 s; a longer cap would leave the request pending.
+      // `lumek status` waits 2 s; a longer cap would leave the request pending.
       if (type === 'viewer:status') return await client.call('status', {}, 2_000);
       if (type === 'tools:list') return await client.call('list', {});
       if (type === 'capture:request') {

@@ -2,7 +2,7 @@
  * Run: bun tests/feedback-loop-smoke.ts
  * Real sandboxed Electron rendering + production capture/feedback delivery.
  * The agent is a deterministic stub, NOT an LLM or UI acceptance test.
- * Set AWRIT_FEEDBACK_SMOKE_NO_UPDATE=1 to prove stale software fails verification.
+ * Set LUMEK_FEEDBACK_SMOKE_NO_UPDATE=1 to prove stale software fails verification.
  * Evidence stays in the printed /tmp directory; owned worker/profile are cleaned up.
  */
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -10,9 +10,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dir, '..');
-const electron = process.env.AWRIT_ELECTRON || Bun.which('electron') || String((await import('electron')).default);
-if (!electron) throw new Error('Electron unavailable; set AWRIT_ELECTRON');
-const evidence = mkdtempSync(join(tmpdir(), 'awrit-feedback-loop-'));
+const electron = process.env.LUMEK_ELECTRON || Bun.which('electron') || String((await import('electron')).default);
+if (!electron) throw new Error('Electron unavailable; set LUMEK_ELECTRON');
+const evidence = mkdtempSync(join(tmpdir(), 'lumek-feedback-loop-'));
 const cache = join(root, 'node_modules', '.cache');
 mkdirSync(cache, { recursive: true });
 const buildDir = mkdtempSync(join(cache, 'feedback-loop-'));
@@ -97,7 +97,7 @@ try {
   assert.equal(delivered.ok, true, JSON.stringify(delivered));
   assert(received, 'Agent must receive feedback before updating fixture');
   stages.push('feedback-acknowledged-by-stub');
-  if (process.env.AWRIT_FEEDBACK_SMOKE_NO_UPDATE !== '1') writeFileSync(fixture, html('B'));
+  if (process.env.LUMEK_FEEDBACK_SMOKE_NO_UPDATE !== '1') writeFileSync(fixture, html('B'));
   await window.loadURL(url);
   const after = await capturePagePng(view);
   writeFileSync(join(evidence, 'after.png'), after.png);

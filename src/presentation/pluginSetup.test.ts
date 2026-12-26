@@ -14,7 +14,7 @@ describe('setupPlugins', () => {
     expect(calls).toEqual([]);
     expect(r.commands).toEqual([
       ['claude', 'plugin', 'marketplace', 'add', '/r'],
-      ['claude', 'plugin', 'install', 'awrit-chat@awrit'],
+      ['claude', 'plugin', 'install', 'lumek-chat@lumek'],
     ]);
   });
   test('--yes runs both commands in order', async () => {
@@ -22,7 +22,7 @@ describe('setupPlugins', () => {
     await setupPlugins({ ...base, exec });
     expect(calls).toEqual([
       ['claude', 'plugin', 'marketplace', 'add', '/r'],
-      ['claude', 'plugin', 'install', 'awrit-chat@awrit'],
+      ['claude', 'plugin', 'install', 'lumek-chat@lumek'],
     ]);
   });
   test('skip runs nothing', async () => {
@@ -46,15 +46,15 @@ describe('setupPlugins', () => {
     await expect(setupPlugins({ ...base, yes: false, interactive: false })).rejects.toThrow('TTY');
   });
   test('root resolution', () => {
-    expect(pluginRoot({ AWRIT_PLUGIN_ROOT: '/a' })).toBe('/a');
-    expect(pluginRoot({ AWRIT_CHAT_PLUGIN_DIR: '/x/plugins/awrit-chat' })).toBe('/x');
+    expect(pluginRoot({ LUMEK_PLUGIN_ROOT: '/a' })).toBe('/a');
+    expect(pluginRoot({ LUMEK_CHAT_PLUGIN_DIR: '/x/plugins/lumek-chat' })).toBe('/x');
   });
   test('uninstallPlugins runs plugin uninstall and marketplace remove', async () => {
     const { calls, exec } = record();
     const r = await uninstallPlugins({ ...base, exec });
     expect(calls).toEqual([
-      ['claude', 'plugin', 'uninstall', 'awrit-chat@awrit'],
-      ['claude', 'plugin', 'marketplace', 'remove', 'awrit'],
+      ['claude', 'plugin', 'uninstall', 'lumek-chat@lumek'],
+      ['claude', 'plugin', 'marketplace', 'remove', 'lumek'],
     ]);
     expect(r.uninstalled).toBe(true);
     expect(r.dryRun).toBe(false);
@@ -64,8 +64,8 @@ describe('setupPlugins', () => {
     const r = await uninstallPlugins({ ...base, dryRun: true, exec });
     expect(calls).toEqual([]);
     expect(r.commands).toEqual([
-      ['claude', 'plugin', 'uninstall', 'awrit-chat@awrit'],
-      ['claude', 'plugin', 'marketplace', 'remove', 'awrit'],
+      ['claude', 'plugin', 'uninstall', 'lumek-chat@lumek'],
+      ['claude', 'plugin', 'marketplace', 'remove', 'lumek'],
     ]);
   });
 });

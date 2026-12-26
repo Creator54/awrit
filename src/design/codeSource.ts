@@ -22,7 +22,7 @@ export async function readCodeSnapshot(url: string, root?: string): Promise<{ pa
   }
 }
 
-/** Only Awrit-generated snapshots carry trusted source identity; page DOM is untrusted. */
+/** Only Lumek-generated snapshots carry trusted source identity; page DOM is untrusted. */
 export async function readCodeSource(url: string, root = path.join(getAppDataPath(), 'code-pages')): Promise<FrozenSource | undefined> {
   let file: string;
   try { file = fileURLToPath(url); } catch { return undefined; }

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 test('bundled resolver uses packaged content identity and refuses altered source', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'awrit-resolver-'));
+  const root = mkdtempSync(join(tmpdir(), 'lumek-resolver-'));
   try {
     const entry = join(root, 'entry.ts');
     writeFileSync(
@@ -20,7 +20,7 @@ test('bundled resolver uses packaged content identity and refuses altered source
       format: 'cjs',
     });
     expect(result.success).toBe(true);
-    const source = join(root, 'lib/awrit/remote-install');
+    const source = join(root, 'lib/lumek/remote-install');
     mkdirSync(source, { recursive: true });
     const bytes = Buffer.from('fixture source');
     const sha256 = createHash('sha256').update(bytes).digest('hex');
@@ -33,7 +33,7 @@ test('bundled resolver uses packaged content identity and refuses altered source
     const bin = join(root, 'bin');
     mkdirSync(bin);
     const probe = [
-      'AWRIT-PROBE-1',
+      'LUMEK-PROBE-1',
       'os=Linux',
       'arch=aarch64',
       'kernel=fixture',
@@ -50,7 +50,7 @@ test('bundled resolver uses packaged content identity and refuses altered source
       'adb=false',
       'runtimeDir=/home/fixture/runtime',
       `runtime=${version}`,
-      'AWRIT-PROBE-END',
+      'LUMEK-PROBE-END',
     ].join('\n');
     writeFileSync(join(bin, 'ssh'), `#!/bin/sh\ncat >/dev/null\ncat <<'PROBE'\n${probe}\nPROBE\n`, {
       mode: 0o700,
@@ -60,7 +60,7 @@ test('bundled resolver uses packaged content identity and refuses altered source
         env: {
           ...process.env,
           PATH: `${bin}:${process.env.PATH}`,
-          AWRIT_LAUNCHER: join(bin, 'awrit'),
+          LUMEK_LAUNCHER: join(bin, 'lumek'),
         },
         encoding: 'utf8',
         timeout: 10000,
@@ -68,7 +68,7 @@ test('bundled resolver uses packaged content identity and refuses altered source
     const good = run();
     expect(good.stderr).not.toContain('error:');
     expect(good.status).toBe(0);
-    expect(good.stdout.trim()).toBe(`/home/fixture/runtime/${version}/bin/awrit`);
+    expect(good.stdout.trim()).toBe(`/home/fixture/runtime/${version}/bin/lumek`);
     writeFileSync(join(source, 'source.tar'), Buffer.alloc(bytes.length));
     const bad = run();
     expect(bad.status).not.toBe(0);

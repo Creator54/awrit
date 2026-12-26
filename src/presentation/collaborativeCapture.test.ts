@@ -27,7 +27,7 @@ let tempDir: string;
 
 describe('collaborativeCapture', () => {
   beforeEach(() => {
-    tempDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-test-capture-')));
+    tempDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-test-capture-')));
     process.env.XDG_DATA_HOME = tempDir;
   });
 
@@ -163,7 +163,7 @@ describe('collaborativeCapture', () => {
   });
 
   test('history skips oversized and symlinked metadata and fills limit with valid captures', () => {
-    const root = path.join(tempDir, 'awrit', 'captures');
+    const root = path.join(tempDir, 'lumek', 'captures');
     fs.mkdirSync(root, { recursive: true });
     const good = 'cap-111111111111';
     fs.writeFileSync(path.join(root, `${good}.json`), JSON.stringify({ id: good }));
@@ -257,7 +257,7 @@ describe('collaborativeCapture', () => {
     expect(capture.sha256.length).toBe(64);
     expect(fs.existsSync(capture.imagePath)).toBe(true);
     expect(capture.caption).toBe('Test comment alert');
-    expect(capture.marker).toContain(`![awrit:Test comment alert](${capture.imagePath})`);
+    expect(capture.marker).toContain(`![lumek:Test comment alert](${capture.imagePath})`);
 
     // Verify loading by ID
     const loaded = loadFrozenCapture(capture.id);
@@ -272,7 +272,7 @@ describe('collaborativeCapture', () => {
   });
 
   test('sent revisions accumulate so reverting to earlier sent text stays sent', () => {
-    const dir = path.join(tempDir, 'awrit', 'captures');
+    const dir = path.join(tempDir, 'lumek', 'captures');
     fs.mkdirSync(dir, { recursive: true });
     const id = 'cap-cccccccccccc';
     const png = path.join(dir, `${id}.png`);
@@ -285,18 +285,18 @@ describe('collaborativeCapture', () => {
   });
 
   test('updating a saved capture note rewrites only comment, caption and marker', () => {
-    const dir = path.join(tempDir, 'awrit', 'captures');
+    const dir = path.join(tempDir, 'lumek', 'captures');
     fs.mkdirSync(dir, { recursive: true });
     const id = 'cap-aaaaaaaaaaaa';
     const png = path.join(dir, `${id}.png`);
     fs.writeFileSync(png, VALID_2X2_PNG);
-    const old = { id, timestamp: 1, target: 'https://x.test/', isAdb: false, imagePath: png, width: 2, height: 2, sha256: 'abc', comment: 'old', caption: 'old', marker: `![awrit:old](${png})`, author: 'user' as const, source: { path: '/p', sha256: 's', text: 't' } };
+    const old = { id, timestamp: 1, target: 'https://x.test/', isAdb: false, imagePath: png, width: 2, height: 2, sha256: 'abc', comment: 'old', caption: 'old', marker: `![lumek:old](${png})`, author: 'user' as const, source: { path: '/p', sha256: 's', text: 't' } };
     fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify(old), { mode: 0o400 });
     const next = updateCaptureComment(id, 'new [note]\u0007');
     expect(next?.comment).toBe('new [note]');
     expect(next?.caption).toBe('new note');
-    expect(next?.marker).toBe(`![awrit:new note](${png})`);
-    expect(loadFrozenCapture(id)).toEqual({ ...old, comment: 'new [note]', caption: 'new note', marker: `![awrit:new note](${png})` });
+    expect(next?.marker).toBe(`![lumek:new note](${png})`);
+    expect(loadFrozenCapture(id)).toEqual({ ...old, comment: 'new [note]', caption: 'new note', marker: `![lumek:new note](${png})` });
     expect(updateCaptureComment('../etc', 'x')).toBeNull();
     expect(updateCaptureComment('cap-bbbbbbbbbbbb', 'x')).toBeNull();
     expect(fs.readdirSync(dir).filter((f) => f.endsWith('.tmp'))).toEqual([]);

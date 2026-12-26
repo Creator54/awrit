@@ -12,7 +12,7 @@ afterEach(() => {
 // A fake adb: the helper invocation (it mentions app_process) runs `helper`, anything else
 // is the stock dump and prints STOCK.
 function fakeAdb(helper: string): string {
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-uidump-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-uidump-'));
   dirs.push(dir);
   const file = path.join(dir, 'adb');
   writeFileSync(

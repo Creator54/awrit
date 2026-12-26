@@ -1,8 +1,8 @@
-"""Kitty kitten: launch awrit via the normal launcher in a split/tab/overlay/window.
+"""Kitty kitten: launch lumek via the normal launcher in a split/tab/overlay/window.
 
 Usage in kitty.conf (not installed by this repo):
-    map ctrl+shift+b kitten awrit.py split https://example.com
-    map ctrl+shift+a kitten awrit.py tab device view SERIAL
+    map ctrl+shift+b kitten lumek.py split https://example.com
+    map ctrl+shift+a kitten lumek.py tab device view SERIAL
 """
 import json
 import math
@@ -19,8 +19,8 @@ from urllib.parse import quote, unquote, urlsplit
 
 MODES = {'split': 'window', 'tab': 'tab', 'overlay': 'overlay', 'window': 'os-window'}
 USAGE = (
-    'usage: kitten awrit.py <split|tab|overlay|window> (<url|html-file> | device view SERIAL)\n'
-    'Run from a kitty mapping; standalone, run awrit directly instead.\n'
+    'usage: kitten lumek.py <split|tab|overlay|window> (<url|html-file> | device view SERIAL)\n'
+    'Run from a kitty mapping; standalone, run lumek directly instead.\n'
 )
 _CTRL = re.compile(r'[\x00-\x1f\x7f]')
 _SERIAL = re.compile(r'[A-Za-z0-9._:\-]{1,128}')
@@ -72,16 +72,16 @@ def _file_url(path, cwd):
 
 
 def resolve_launcher(env):
-    cand = env.get('AWRIT_LAUNCHER')
+    cand = env.get('LUMEK_LAUNCHER')
     if not cand:
         # Skip relative PATH entries (e.g. `.`) so cwd cannot shadow the installed launcher.
         abs_path = os.pathsep.join(
             entry for entry in env.get('PATH', os.environ.get('PATH', '')).split(os.pathsep)
             if entry and os.path.isabs(entry)
         )
-        cand = shutil.which('awrit', path=abs_path) if abs_path else None
+        cand = shutil.which('lumek', path=abs_path) if abs_path else None
     if not cand or not os.path.isabs(cand) or not os.access(cand, os.X_OK) or not os.path.isfile(cand):
-        raise ValueError('awrit launcher not found; set AWRIT_LAUNCHER to an absolute executable path')
+        raise ValueError('lumek launcher not found; set LUMEK_LAUNCHER to an absolute executable path')
     return cand
 
 
@@ -110,11 +110,11 @@ def build_launch(source, mode, target, launcher):
     return tuple(cmd + ['--', launcher] + target + overlay_flags)
 
 
-_AWRIT_MAIN = ('/dist/terminal/main.js', '/src/terminal/main.ts')
+_LUMEK_MAIN = ('/dist/terminal/main.js', '/src/terminal/main.ts')
 
 
-def runs_awrit(cmdlines):
-    return any(any(str(arg).endswith(_AWRIT_MAIN) for arg in (cmdline or ())) for cmdline in cmdlines)
+def runs_lumek(cmdlines):
+    return any(any(str(arg).endswith(_LUMEK_MAIN) for arg in (cmdline or ())) for cmdline in cmdlines)
 
 
 def group_cmdlines(pid):
@@ -165,7 +165,7 @@ def terminal_colors(background):
         raise ValueError('Invalid Kitty background color')
     channels = [int(background[i:i + 2], 16) / 255 for i in (1, 3, 5)]
     light = sum(c * weight for c, weight in zip(channels, (0.2126, 0.7152, 0.0722))) > 0.5
-    return {'AWRIT_TERMINAL_BACKGROUND': background.lower(), 'AWRIT_TERMINAL_SCHEME': 'light' if light else 'dark'}
+    return {'LUMEK_TERMINAL_BACKGROUND': background.lower(), 'LUMEK_TERMINAL_SCHEME': 'light' if light else 'dark'}
 
 
 def crop(pixels, image_width, image_height, box, columns, rows):
@@ -210,14 +210,14 @@ def review_pane(boss, source, pane, launcher, extra_env, run=subprocess.run):
                 raise ValueError('Kitty returned no screenshot')
             encoded = png(*crop(pixels, image_width, image_height, (x + 1, y + 1, width - 2, height - 2),
                                 pane['columns'], pane['rows']))
-            directory = tempfile.mkdtemp(prefix='awrit-review-')
+            directory = tempfile.mkdtemp(prefix='lumek-review-')
             image = os.path.join(directory, 'capture.png')
             with open(image, 'xb') as f:
                 f.write(encoded)
             # Every pane shares this Kitty window, so the pane id names the review's source agent.
             pane_id = window['window_id']
-            target = f'awrit://terminal-review/{pane_id}?image=' + quote(image, safe='')
-            env = ['AWRIT_SOURCE_WINDOW_ID=' + pane_id, *(k + '=' + v for k, v in extra_env.items())]
+            target = f'lumek://terminal-review/{pane_id}?image=' + quote(image, safe='')
+            env = ['LUMEK_SOURCE_WINDOW_ID=' + pane_id, *(k + '=' + v for k, v in extra_env.items())]
             # The review exits on Escape or the design key; its capture goes with it.
             command = ['/bin/sh', '-c', 'trap \'rm -rf -- "$0"\' EXIT HUP INT TERM; env "$@"', directory, *env,
                        launcher, target, '--overlay', '--source-window-id', pane_id]
@@ -231,7 +231,7 @@ def review_pane(boss, source, pane, launcher, extra_env, run=subprocess.run):
             detail = getattr(error, 'stderr', None) or str(error)
             if isinstance(detail, bytes):
                 detail = detail.decode(errors='replace')
-            boss.show_error('awrit', 'Could not open the pane review: ' + detail.strip())
+            boss.show_error('lumek', 'Could not open the pane review: ' + detail.strip())
 
     boss.request_thumbnail(source.os_window_id, captured, window_id=source.id, no_scaling=True)
 
@@ -248,7 +248,7 @@ from kittens.tui.handler import result_handler  # noqa: E402
 def handle_result(args, answer, target_window_id, boss):
     source = boss.window_id_map.get(target_window_id)
     if source is None:
-        boss.show_error('awrit', 'source window not found')
+        boss.show_error('lumek', 'source window not found')
         return
     try:
         env = getattr(getattr(source, 'child', None), 'environ', None) or {}
@@ -257,7 +257,7 @@ def handle_result(args, answer, target_window_id, boss):
         if command and command[0].endswith('.py'):
             command.pop(0)
         if command and command[0] == 'design':
-            helper = str(Path(args[0]).with_name('awrit_design.py'))
+            helper = str(Path(args[0]).with_name('lumek_design.py'))
             # Kitty consumes the global shortcut before the review can see it.
             # Identify our helper by argv: overlay_for is not exposed on all Kitty versions.
             if helper in getattr(source.child, 'cmdline', getattr(source.child, 'argv', ())):
@@ -274,7 +274,7 @@ def handle_result(args, answer, target_window_id, boss):
             # Inspect the foreground job, not the shell's initial argv or title.
             # A global Kitty mapping otherwise steals the browser's own toggle.
             foreground = getattr(source.child, 'foreground_processes', ())
-            if runs_awrit(process.get('cmdline') for process in foreground):
+            if runs_lumek(process.get('cmdline') for process in foreground):
                 source.send_key(design_key)
                 return
             review_launcher = command[1] if len(command) == 2 else launcher
@@ -291,7 +291,7 @@ def handle_result(args, answer, target_window_id, boss):
             except (OSError, ValueError, KeyError, TypeError, ImportError, StopIteration, subprocess.SubprocessError) as error:
                 raise ValueError('Could not find the focused TUIOS pane: ' + str(error))
             if pane is not None:
-                if runs_awrit(pane['jobs']):
+                if runs_lumek(pane['jobs']):
                     source.send_key(design_key)
                 else:
                     review_pane(boss, source, pane, review_launcher, terminal_colors(background))
@@ -309,7 +309,7 @@ def handle_result(args, answer, target_window_id, boss):
                     try:
                         boss.call_remote_control(source, ('set-spacing', '--match', 'id:' + str(target_window_id), *values))
                     except Exception as error:
-                        boss.show_error('awrit', 'Could not restore source padding: ' + str(error))
+                        boss.show_error('lumek', 'Could not restore source padding: ' + str(error))
             try:
                 boss.call_remote_control(source, ('set-spacing', '--match', 'id:' + str(target_window_id), 'padding=0'))
                 overlay = boss.run_kitten_with_metadata(
@@ -327,4 +327,4 @@ def handle_result(args, answer, target_window_id, boss):
                 raise ValueError('split needs the "splits" layout; use tab, overlay or window')
         boss.call_remote_control(source, build_launch(source, mode, target, launcher))
     except ValueError as e:
-        boss.show_error('awrit', str(e))
+        boss.show_error('lumek', str(e))

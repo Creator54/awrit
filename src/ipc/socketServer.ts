@@ -36,14 +36,14 @@ export interface IpcServer {
 }
 
 export function getSocketPath(): string {
-  if (process.env.AWRIT_IPC_SOCKET) {
-    return process.env.AWRIT_IPC_SOCKET;
+  if (process.env.LUMEK_IPC_SOCKET) {
+    return process.env.LUMEK_IPC_SOCKET;
   }
   if (process.env.XDG_RUNTIME_DIR) {
-    return path.join(process.env.XDG_RUNTIME_DIR, 'awrit', 'ipc.sock');
+    return path.join(process.env.XDG_RUNTIME_DIR, 'lumek', 'ipc.sock');
   }
   const uid = typeof process.getuid === 'function' ? process.getuid() : 'default';
-  return path.join('/tmp', `awrit-${uid}`, 'ipc.sock');
+  return path.join('/tmp', `lumek-${uid}`, 'ipc.sock');
 }
 
 export async function isSocketAlive(socketPath: string, timeoutMs = 250): Promise<boolean> {
@@ -90,7 +90,7 @@ export async function startIpcServer(options: { socketPath?: string } = {}): Pro
   if (fs.existsSync(socketPath)) {
     const alive = await isSocketAlive(socketPath);
     if (alive) {
-      console_.log(`[IPC] Another active Awrit instance is listening on ${socketPath}`);
+      console_.log(`[IPC] Another active Lumek instance is listening on ${socketPath}`);
     } else {
       try {
         fs.unlinkSync(socketPath);

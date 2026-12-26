@@ -29,7 +29,7 @@ async function listen(socketPath: string, onSocket: (socket: net.Socket) => void
 }
 
 function tempSocket(): { dir: string; socketPath: string; cleanup: () => void } {
-  const dir = mkdtempSync(path.join(tmpdir(), 'awrit-bridge-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'lumek-bridge-'));
   return {
     dir,
     socketPath: path.join(dir, 'supervisor.sock'),
@@ -229,13 +229,13 @@ describe('remoteOwnerCommand', () => {
   test('runs the packaged owner beside the CLI with headless ozone after the entry', () => {
     expect(
       remoteOwnerCommand(
-        { AWRIT_ELECTRON: '/e/electron' },
-        '/pkg/lib/awrit/dist/presentation-cli.js',
+        { LUMEK_ELECTRON: '/e/electron' },
+        '/pkg/lib/lumek/dist/presentation-cli.js',
       ),
     ).toEqual({
       electron: '/e/electron',
       args: [
-        '/pkg/lib/awrit/dist/browserOwner/main.js',
+        '/pkg/lib/lumek/dist/browserOwner/main.js',
         '--remote-owner',
         '--ozone-platform=headless',
         '--debug-port=disabled',
@@ -243,21 +243,21 @@ describe('remoteOwnerCommand', () => {
     });
   });
 
-  test('requires AWRIT_ELECTRON', () => {
-    expect(() => remoteOwnerCommand({}, '/pkg/dist/presentation-cli.js')).toThrow('AWRIT_ELECTRON');
+  test('requires LUMEK_ELECTRON', () => {
+    expect(() => remoteOwnerCommand({}, '/pkg/dist/presentation-cli.js')).toThrow('LUMEK_ELECTRON');
   });
 });
 
 describe('remoteAndroidOwnerCommand', () => {
   test('runs the headless Node owner beside the CLI, without Electron', () => {
-    expect(remoteAndroidOwnerCommand({}, '/pkg/lib/awrit/dist/presentation-cli.js')).toEqual({
+    expect(remoteAndroidOwnerCommand({}, '/pkg/lib/lumek/dist/presentation-cli.js')).toEqual({
       node: process.execPath,
-      args: ['/pkg/lib/awrit/dist/remote/androidOwner.js', '--remote-android-owner'],
+      args: ['/pkg/lib/lumek/dist/remote/androidOwner.js', '--remote-android-owner'],
     });
   });
 
   test('entry can be overridden, matching the browser owner variable', () => {
-    const env = { AWRIT_ANDROID_OWNER_ENTRY: '/custom/androidOwner.js' };
+    const env = { LUMEK_ANDROID_OWNER_ENTRY: '/custom/androidOwner.js' };
     expect(remoteAndroidOwnerEntry(env, '/pkg/dist/presentation-cli.js')).toBe(
       '/custom/androidOwner.js',
     );
@@ -340,7 +340,7 @@ describe('remote-bridge dispatch', () => {
   test('help output does not show the hidden subcommand', async () => {
     const show = await runCli(['show', '--help']);
     expect(show.code).toBe(0);
-    expect(show.stdout).toStartWith('Usage: awrit show');
+    expect(show.stdout).toStartWith('Usage: lumek show');
     expect(show.stdout).not.toContain('remote-bridge');
     const top = await runCli(['--help']);
     expect(top.stdout).not.toContain('remote-bridge');

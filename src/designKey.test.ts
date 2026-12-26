@@ -49,7 +49,7 @@ describe('parseDesignKey', () => {
 });
 
 describe('saved key', () => {
-  const file = () => makeTempFile('awrit-key-');
+  const file = () => makeTempFile('lumek-key-');
   test('defaults when missing or invalid', () => {
     const f = file();
     expect(readDesignKey(f)).toBe('<A-d>');
@@ -105,7 +105,7 @@ describe('askDesignKey', () => {
 
 describe('leader key', () => {
   test('is stored beside the feedback key without disturbing it', () => {
-    const file = makeTempFile('awrit-leader-');
+    const file = makeTempFile('lumek-leader-');
     expect(readLeaderKey(file)).toBe('<Space>');
     saveDesignKey('<A-g>', file);
     saveLeaderKey('<A-b>', file);
@@ -137,7 +137,7 @@ describe('leader key', () => {
 });
 
 describe('android action keys', () => {
-  const file = () => makeTempFile('awrit-android-');
+  const file = () => makeTempFile('lumek-android-');
 
   test('defaults when missing, unreadable or not an object', () => {
     const f = file();
@@ -173,9 +173,9 @@ describe('android action keys', () => {
 
 describe('homepage setting', () => {
   test('validates, saves, and clears homepage without disturbing other keys', () => {
-    const f = makeTempFile('awrit-home-');
+    const f = makeTempFile('lumek-home-');
     writeFileSync(f, '{"other":1}');
-    expect(normalizeHomepage('awrit://start')).toBe('awrit://start');
+    expect(normalizeHomepage('lumek://start')).toBe('lumek://start');
     expect(normalizeHomepage('https://example.com')).toBe('https://example.com/');
     expect(normalizeHomepage('javascript:alert(1)')).toBeUndefined();
     expect(normalizeHomepage('http://bad host')).toBeUndefined();
@@ -188,7 +188,7 @@ describe('homepage setting', () => {
   });
 
   test('saveSettings handles corrupt JSON and applies atomic patch', () => {
-    const f = makeTempFile('awrit-corrupt-');
+    const f = makeTempFile('lumek-corrupt-');
     writeFileSync(f, 'null');
     saveSettings({ modifier: 'ctrl', designKey: '<C-g>' }, f);
     expect(JSON.parse(readFileSync(f, 'utf8'))).toEqual({ modifier: 'ctrl', designKey: '<C-g>' });

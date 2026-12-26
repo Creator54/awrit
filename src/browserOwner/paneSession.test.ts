@@ -55,7 +55,7 @@ function harness(events: string[], options: { extra?: Record<string, unknown>; d
     build: 'test-build',
     socket: { destroyed: false, end: () => events.push('socket.end'), destroy: () => events.push('socket.destroy') },
     output: { writeOutput: () => true, writeControl: () => true },
-    assetDirectory: '/tmp/awrit-assets',
+    assetDirectory: '/tmp/lumek-assets',
     getConfig: () => ({ homepage: 'https://example.com' }),
     agentPanes,
     request,
@@ -69,7 +69,7 @@ function harness(events: string[], options: { extra?: Record<string, unknown>; d
     getProfileSession: async () => fakeProfileSession,
     createAdbControl: options.createAdbControl ?? (async () => stream),
     createCompanionFile: () => ({
-      filePath: '/tmp/awrit-companion/index.html',
+      filePath: '/tmp/lumek-companion/index.html',
       cleanup: () => events.push('companion.cleanup'),
     }),
     resizeKittyWindow: options.resizeKittyWindow,

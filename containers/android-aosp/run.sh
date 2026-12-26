@@ -54,7 +54,7 @@ disk.dataPartition.size=6442450944
 image.sysdir.1=system-images/android-33/default/x86_64/
 tag.id=default
 INI
-# First boot only (state lives in /data): disable stock apps Awrit never needs and apply guest RAM,
+# First boot only (state lives in /data): disable stock apps Lumek never needs and apply guest RAM,
 # background-process, and animation tuning. DEBLOAT=0 skips all of it.
 debloat() {
   adb=/opt/sdk/platform-tools/adb; dev=emulator-5560

@@ -12,9 +12,9 @@ import { startIpcServer, type ConnectedClient } from '../src/ipc/socketServer';
  * 4. Feedback delivery and ACK settlement round-trip
  */
 async function runBenchmarks() {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-timing-bench-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-timing-bench-'));
   const sockPath = path.join(tmpDir, 'test-bench.sock');
-  process.env.AWRIT_IPC_SOCKET = sockPath;
+  process.env.LUMEK_IPC_SOCKET = sockPath;
 
   const server = await startIpcServer();
 

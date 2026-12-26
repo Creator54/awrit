@@ -312,9 +312,9 @@ export async function createFrozenCapture(
 
     if (!capturedFromViewer) {
       const { captureSnapshot } = await import('./capture');
-      const entryPath = options.entryPath ?? process.env.AWRIT_CAPTURE_ENTRY;
+      const entryPath = options.entryPath ?? process.env.LUMEK_CAPTURE_ENTRY;
       if (!entryPath) {
-        throw new Error('AWRIT_CAPTURE_ENTRY is required for web snapshot captures');
+        throw new Error('LUMEK_CAPTURE_ENTRY is required for web snapshot captures');
       }
       const tempShot = path.join(capturesDir, `${id}.tmp-snap.png`);
       try {
@@ -322,7 +322,7 @@ export async function createFrozenCapture(
           target: targetUrl as string,
           out: tempShot,
           entryPath,
-          electronPath: options.electronPath ?? process.env.AWRIT_ELECTRON,
+          electronPath: options.electronPath ?? process.env.LUMEK_ELECTRON,
           overwrite: true,
           waitMs: options.waitMs,
           waitSelector: options.waitSelector,
@@ -430,7 +430,7 @@ export function persistCapture(
   const tmpPngPath = `${finalPngPath}.${randomBytes(4).toString('hex')}.tmp`;
   const tmpJsonPath = `${finalJsonPath}.${randomBytes(4).toString('hex')}.tmp`;
 
-  const marker = `![awrit:${caption}](${finalPngPath})`;
+  const marker = `![lumek:${caption}](${finalPngPath})`;
 
   const capture: CollaborativeCapture = {
     id,
@@ -509,7 +509,7 @@ export function updateCaptureComment(id: string, rawComment: string): Collaborat
   const comment = sanitizeCaptureComment(rawComment);
   const caption = formatMarkerCaption(comment, capture.isAdb ? `Android ${capture.target}` : 'Web capture');
   const { comment: _old, ...rest } = capture;
-  const next: CollaborativeCapture = { ...rest, ...(comment ? { comment } : {}), caption, marker: `![awrit:${caption}](${capture.imagePath})` };
+  const next: CollaborativeCapture = { ...rest, ...(comment ? { comment } : {}), caption, marker: `![lumek:${caption}](${capture.imagePath})` };
   return replaceCaptureMetadata(next);
 }
 

@@ -104,7 +104,7 @@ if __name__ == '__main__':
     for tool in ('kitty', 'bun', 'xdotool', 'magick', os.environ.get('XVFB_BIN', 'Xvfb')):
         if not shutil.which(tool):
             sys.exit(f'Required executable not found: {tool}')
-    root = pathlib.Path(tempfile.mkdtemp(prefix='awrit-recovery-'))
+    root = pathlib.Path(tempfile.mkdtemp(prefix='lumek-recovery-'))
     print(f'Artifacts: {root}', flush=True)
     for label, source in zip(('full', 'candidate'), sys.argv[1:]):
         run(pathlib.Path(source), root / label)

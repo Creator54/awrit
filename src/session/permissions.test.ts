@@ -10,7 +10,7 @@ async function permissionHarness() {
   let check: CheckHandler | undefined;
   let request: RequestHandler | undefined;
   const session = {
-    getUserAgent: () => 'Chromium awrit/test',
+    getUserAgent: () => 'Chromium lumek/test',
     setUserAgent: () => {},
     setSpellCheckerEnabled: () => {},
     setCertificateVerifyProc: () => {},

@@ -32,7 +32,7 @@ function hashBuffer(buf: Buffer): string {
 
 describe('video preview decoder', () => {
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-video-test-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-video-test-'));
     cacheRoot = path.join(tempDir, 'video-previews');
   });
 
@@ -362,7 +362,7 @@ describe('video preview decoder', () => {
           fps: 10,
           duration: 0.1,
           createdAt,
-          marker: `![awrit:video](${frame})`,
+          marker: `![lumek:video](${frame})`,
         };
         fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest), {
           mode: 0o600,

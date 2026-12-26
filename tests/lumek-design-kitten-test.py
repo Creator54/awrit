@@ -17,7 +17,7 @@ handler.result_handler = lambda **kwargs: lambda fn: fn
 sys.modules['kittens'] = types.ModuleType('kittens')
 sys.modules['kittens.tui'] = types.ModuleType('kittens.tui')
 sys.modules['kittens.tui.handler'] = handler
-spec = importlib.util.spec_from_file_location('design_helper', root / 'kittens/awrit_design.py')
+spec = importlib.util.spec_from_file_location('design_helper', root / 'kittens/lumek_design.py')
 helper = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(helper)
 
@@ -28,11 +28,11 @@ class CleanupTests(unittest.TestCase):
         process.poll.return_value = None
         screenshot = types.SimpleNamespace(returncode=0, stdout=b'capture', stderr=b'')
         helper.main.remote_control = Mock(return_value=screenshot)
-        with patch.dict(helper.os.environ, {'AWRIT_LAUNCHER': '/test/awrit'}), \
+        with patch.dict(helper.os.environ, {'LUMEK_LAUNCHER': '/test/lumek'}), \
                 patch.object(helper.subprocess, 'Popen', return_value=process) as launch, \
                 patch.object(helper.time, 'monotonic', side_effect=[0, 21]):
             with self.assertRaisesRegex(RuntimeError, 'too long'):
-                helper.main(['awrit_design.py', '7'])
+                helper.main(['lumek_design.py', '7'])
         process.terminate.assert_called_once()
         process.wait.assert_called_once_with(timeout=5)
         target = launch.call_args.args[0][1]
@@ -58,7 +58,7 @@ class CleanupTests(unittest.TestCase):
                 with patch.object(helper.subprocess, 'Popen', side_effect=launch), \
                         patch.object(helper.time, 'monotonic', side_effect=[0, 21]):
                     with self.assertRaises(RuntimeError) as raised:
-                        helper.main(['awrit_design.py', '7', '/test/awrit'])
+                        helper.main(['lumek_design.py', '7', '/test/lumek'])
                 self.assertIn('Native review startup: ' + (stage or 'waiting for browser owner'), str(raised.exception))
                 process.terminate.assert_called_once()
                 self.assertEqual(len(captures), 1)
@@ -68,7 +68,7 @@ class CleanupTests(unittest.TestCase):
         helper.main.remote_control = Mock(return_value=types.SimpleNamespace(returncode=0, stdout=b'capture'))
         with patch.object(helper.subprocess, 'Popen') as launch:
             with self.assertRaisesRegex(ValueError, 'Invalid Kitty background'):
-                helper.main(['awrit_design.py', '7', '/test/awrit', '#nothex'])
+                helper.main(['lumek_design.py', '7', '/test/lumek', '#nothex'])
         launch.assert_not_called()
 
     def test_source_background_reaches_packaged_launcher(self):
@@ -78,10 +78,10 @@ class CleanupTests(unittest.TestCase):
         helper.main.remote_control = Mock(return_value=types.SimpleNamespace(returncode=0, stdout=b'capture'))
         with patch.object(helper.subprocess, 'Popen', return_value=process) as launch:
             with self.assertRaisesRegex(RuntimeError, 'closed before it became ready'):
-                helper.main(['awrit_design.py', '7', '/test/awrit', '#FAFAFA'])
+                helper.main(['lumek_design.py', '7', '/test/lumek', '#FAFAFA'])
         env = launch.call_args.kwargs['env']
-        self.assertEqual(env['AWRIT_TERMINAL_BACKGROUND'], '#fafafa')
-        self.assertEqual(env['AWRIT_TERMINAL_SCHEME'], 'light')
+        self.assertEqual(env['LUMEK_TERMINAL_BACKGROUND'], '#fafafa')
+        self.assertEqual(env['LUMEK_TERMINAL_SCHEME'], 'light')
 
     def test_termination_unwinds_capture_and_stops_child(self):
         process = Mock()
@@ -89,11 +89,11 @@ class CleanupTests(unittest.TestCase):
         helper.main.remote_control = Mock(return_value=types.SimpleNamespace(returncode=0, stdout=b'capture'))
         def terminate(_):
             helper.signal.raise_signal(helper.signal.SIGTERM)
-        with patch.dict(helper.os.environ, {'AWRIT_LAUNCHER': '/test/awrit'}), \
+        with patch.dict(helper.os.environ, {'LUMEK_LAUNCHER': '/test/lumek'}), \
                 patch.object(helper.subprocess, 'Popen', return_value=process) as launch, \
                 patch.object(helper.time, 'sleep', side_effect=terminate):
             with self.assertRaises(SystemExit):
-                helper.main(['awrit_design.py', '7'])
+                helper.main(['lumek_design.py', '7'])
         process.terminate.assert_called_once()
         from urllib.parse import parse_qs, urlparse
         capture = pathlib.Path(parse_qs(urlparse(launch.call_args.args[0][1]).query)['image'][0])
@@ -123,10 +123,10 @@ class CleanupTests(unittest.TestCase):
                 self.assertEqual(helper.main.remote_control.call_args.args[0], ['focus-window', '--match', 'id:9'])
                 pathlib.Path(str(capture) + '.ready').write_text('generation-1')
         helper.main.remote_control = Mock(side_effect=remote)
-        with patch.dict(helper.os.environ, {'AWRIT_LAUNCHER': '/test/awrit', 'KITTY_WINDOW_ID': '9'}), \
+        with patch.dict(helper.os.environ, {'LUMEK_LAUNCHER': '/test/lumek', 'KITTY_WINDOW_ID': '9'}), \
                 patch.object(helper.subprocess, 'Popen', side_effect=launch) as popen, \
                 patch.object(helper.time, 'sleep', side_effect=sleep):
-            helper.main(['awrit_design.py', '7'])
+            helper.main(['lumek_design.py', '7'])
         self.assertEqual(popen.call_count, 1)
         self.assertEqual([call.args[0] for call in helper.main.remote_control.call_args_list], [
             ['focus-window', '--match', 'id:7'],
@@ -156,14 +156,14 @@ class CleanupTests(unittest.TestCase):
         ])
         with patch.dict(os.environ, {'KITTY_WINDOW_ID': '9'}):
             with self.assertRaisesRegex(RuntimeError, 'screenshot failed\nCould not restore Design focus: focus failed'):
-                helper.main(['awrit_design.py', '7', '/test/awrit'])
+                helper.main(['lumek_design.py', '7', '/test/lumek'])
 
     def test_failed_capture_never_launches_review(self):
         helper.main.remote_control = Mock(return_value=types.SimpleNamespace(returncode=1, stderr=b'not visible'))
-        with patch.dict(helper.os.environ, {'AWRIT_LAUNCHER': '/test/awrit'}), \
+        with patch.dict(helper.os.environ, {'LUMEK_LAUNCHER': '/test/lumek'}), \
                 patch.object(helper.subprocess, 'Popen') as launch:
             with self.assertRaisesRegex(RuntimeError, 'not visible'):
-                helper.main(['awrit_design.py', '7'])
+                helper.main(['lumek_design.py', '7'])
         launch.assert_not_called()
 
 

@@ -77,7 +77,7 @@ export function showHelp(opts: ParsedOptions = options): void {
     }
     if (command === 'build')
       footer =
-        `Builds an SDK-only base image. It cannot run Android. The minimal AOSP 13 image builds itself on first start: ${BIN} device create NAME --image=localhost/awrit-android-aosp:latest\n`;
+        `Builds an SDK-only base image. It cannot run Android. The minimal AOSP 13 image builds itself on first start: ${BIN} device create NAME --image=localhost/lumek-android-aosp:latest\n`;
     if (command === 'create')
       footer =
         'Default: minimal AOSP 13 (same as --image=aosp; built locally on first start, about 2 GB, no Play Services).\nGoogle APIs Android (12 GB, with Play Services): --api=13.\n';

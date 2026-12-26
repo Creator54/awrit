@@ -12,7 +12,7 @@ import { acceptedRevisions } from './sentRevisions';
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 test('saved review restores verified image and matching annotations; rejects tampered PNG', async () => {
   const old = process.env.XDG_DATA_HOME;
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-review-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-review-'));
   process.env.XDG_DATA_HOME = root;
   try {
     const id = 'cap-12345678abcd';
@@ -51,7 +51,7 @@ test('saved review restores verified image and matching annotations; rejects tam
 
 test('capture without a review draft opens with its saved comment and attachment identity', async () => {
   const old = process.env.XDG_DATA_HOME;
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-capture-review-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-capture-review-'));
   process.env.XDG_DATA_HOME = root;
   try {
     const id = 'cap-abcdefabcdef';
@@ -83,7 +83,7 @@ test('capture without a review draft opens with its saved comment and attachment
 });
 
 test('fresh process restores source identity without original file or page cache', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-source-restart-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-source-restart-'));
   const old = process.env.XDG_DATA_HOME;
   process.env.XDG_DATA_HOME = root;
   try {

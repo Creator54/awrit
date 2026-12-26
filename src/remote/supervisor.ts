@@ -24,13 +24,13 @@ const LOCK_NAME = 'supervisor.lock';
 const SOCKET_NAME = 'supervisor.sock';
 
 /**
- * $XDG_RUNTIME_DIR/awrit-remote/<build>, else <app data>/remote/<build>. One
+ * $XDG_RUNTIME_DIR/lumek-remote/<build>, else <app data>/remote/<build>. One
  * supervisor per owner build, so a new runtime never attaches to an older
  * owner that is still serving sessions.
  */
 export function supervisorDir(build: string, env: NodeJS.ProcessEnv = process.env): string {
   const base = env.XDG_RUNTIME_DIR
-    ? path.join(env.XDG_RUNTIME_DIR, 'awrit-remote')
+    ? path.join(env.XDG_RUNTIME_DIR, 'lumek-remote')
     : path.join(getAppDataPath(), 'remote');
   return path.join(base, build.slice(0, 16));
 }
@@ -48,16 +48,16 @@ export function ensurePrivateDir(dir: string): void {
   try {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   } catch (error) {
-    throw new Error(`Cannot create the Awrit remote directory ${dir}: ${String(error)}`);
+    throw new Error(`Cannot create the Lumek remote directory ${dir}: ${String(error)}`);
   }
   const stat = fs.lstatSync(dir);
-  if (stat.isSymbolicLink()) throw new Error(`Awrit remote directory ${dir} is a symlink`);
-  if (!stat.isDirectory()) throw new Error(`Awrit remote directory ${dir} is not a directory`);
+  if (stat.isSymbolicLink()) throw new Error(`Lumek remote directory ${dir} is a symlink`);
+  if (!stat.isDirectory()) throw new Error(`Lumek remote directory ${dir} is not a directory`);
   const uid = process.getuid?.();
   if (uid !== undefined && stat.uid !== uid)
-    throw new Error(`Awrit remote directory ${dir} is not owned by uid ${uid}`);
+    throw new Error(`Lumek remote directory ${dir} is not owned by uid ${uid}`);
   if ((stat.mode & 0o077) !== 0)
-    throw new Error(`Awrit remote directory ${dir} must be private (0700)`);
+    throw new Error(`Lumek remote directory ${dir} must be private (0700)`);
 }
 
 export function pidAlive(pid: number): boolean {
@@ -106,7 +106,7 @@ function acquireLock(dir: string): { path: string; release: () => void } {
       if (!errno(error, 'EEXIST')) throw error;
       const pid = lockPid(lockPath);
       if (pid !== undefined && pidAlive(pid))
-        throw new Error(`Awrit remote supervisor is already running (pid ${pid})`);
+        throw new Error(`Lumek remote supervisor is already running (pid ${pid})`);
       // Move the stale lock aside atomically; another process may have replaced it
       // between the read above and this rename.
       const aside = `${lockPath}.${process.pid}.${attempt}`;

@@ -2,14 +2,14 @@ import { randomBytes } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-const BEGIN = '<!-- awrit:begin (managed by `awrit setup`; do not edit) -->';
-const END = '<!-- awrit:end -->';
-const BEGIN_PREFIX = '<!-- awrit:begin';
+const BEGIN = '<!-- lumek:begin (managed by `lumek setup`; do not edit) -->';
+const END = '<!-- lumek:end -->';
+const BEGIN_PREFIX = '<!-- lumek:begin';
 
 export interface BlockChange {
   path: string;
   action: 'create' | 'update' | 'remove' | 'unchanged';
-  /** Exact text managed by awrit (omitted on removal). */
+  /** Exact text managed by lumek (omitted on removal). */
   block?: string;
 }
 
@@ -25,7 +25,7 @@ function read(file: string): string | undefined {
   }
 }
 
-/** Creates, updates or removes the awrit block in `file`, preserving all other content. */
+/** Creates, updates or removes the lumek block in `file`, preserving all other content. */
 export function applyInstructionsBlock(opts: {
   file: string;
   text: string;
@@ -41,7 +41,7 @@ export function applyInstructionsBlock(opts: {
   if (old !== undefined && start >= 0) {
     const end = old.indexOf(END, start);
     if (end < 0 || old.indexOf(BEGIN_PREFIX, start + 1) >= 0)
-      throw new Error(`Malformed awrit block in ${file}; fix or remove it manually`);
+      throw new Error(`Malformed lumek block in ${file}; fix or remove it manually`);
     const before = old.slice(0, start);
     const after = old.slice(end + END.length);
     if (uninstall) {

@@ -11,10 +11,10 @@ import {
 } from './workspace';
 
 describe('session workspace', () => {
-  const testRoot = path.join(os.tmpdir(), `awrit-session-test-${Date.now()}`);
+  const testRoot = path.join(os.tmpdir(), `lumek-session-test-${Date.now()}`);
 
   beforeEach(() => {
-    process.env.AWRIT_RUNTIME_DIR = testRoot;
+    process.env.LUMEK_RUNTIME_DIR = testRoot;
     fs.mkdirSync(testRoot, { recursive: true, mode: 0o700 });
   });
 
@@ -25,7 +25,7 @@ describe('session workspace', () => {
         fs.rmSync(testRoot, { recursive: true, force: true });
       }
     } catch {}
-    delete process.env.AWRIT_RUNTIME_DIR;
+    delete process.env.LUMEK_RUNTIME_DIR;
   });
 
   test('creates session workspace with 0700 mode in runtime root', () => {

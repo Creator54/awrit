@@ -12,7 +12,7 @@ import {
 
 declare module 'claude-code' {
   interface McpToolInputs {
-    'mcp__awrit-chat__awrit_video': {
+    'mcp__lumek-chat__lumek_video': {
       path: string;
       caption?: string;
       text?: unknown;
@@ -65,19 +65,19 @@ test('fitCellDimensions preserves aspect ratios up to 110 maxCols', async () => 
 });
 
 test('extractVideoPayload parses wire marker and isolates rest text', async () => {
-  const rawText = `Video ready\nawrit-video:${JSON.stringify(VALID_RECEIPT)}\nFooter note`;
+  const rawText = `Video ready\nlumek-video:${JSON.stringify(VALID_RECEIPT)}\nFooter note`;
   const { payload, rest } = extractVideoPayload(rawText);
   expect(payload).toEqual(VALID_RECEIPT);
   expect(rest).toBe('Video ready\nFooter note');
 });
 
-test('session.start registers awrit_video tool and awrit-video command', async ($, on) => {
+test('session.start registers lumek_video tool and lumek-video command', async ($, on) => {
   let registeredToolName = '';
   let registeredToolHasPath = false;
   let registeredCmdName = '';
 
   on('tool.register', async (_$, e) => {
-    if (e.name === 'awrit_video') {
+    if (e.name === 'lumek_video') {
       registeredToolName = e.name;
       const properties = typeof e.inputSchema.properties === 'object' && e.inputSchema.properties !== null ? e.inputSchema.properties : {};
       registeredToolHasPath = 'path' in properties;
@@ -86,7 +86,7 @@ test('session.start registers awrit_video tool and awrit-video command', async (
   });
 
   on('command.register', async (_$, e) => {
-    if (e.name === 'awrit-video') {
+    if (e.name === 'lumek-video') {
       registeredCmdName = e.name;
     }
     return { value: { command: e.name } };
@@ -95,12 +95,12 @@ test('session.start registers awrit_video tool and awrit-video command', async (
   on('session.start', async () => ({ cwd: '/tmp' }));
 
   await $.session.start({ cwd: '/tmp', surface: 'terminal', isInteractive: true });
-  expect(registeredToolName).toBe('awrit_video');
+  expect(registeredToolName).toBe('lumek_video');
   expect(registeredToolHasPath).toBe(true);
-  expect(registeredCmdName).toBe('awrit-video');
+  expect(registeredCmdName).toBe('lumek-video');
 });
 
-test('awrit_video tool dispatches CLI, validates receipt, and returns wire marker', async ($, on) => {
+test('lumek_video tool dispatches CLI, validates receipt, and returns wire marker', async ($, on) => {
   let capturedArgv: readonly string[] = [];
 
   on('process.run', async (_$, e) => {
@@ -120,52 +120,52 @@ test('awrit_video tool dispatches CLI, validates receipt, and returns wire marke
   on('fs.stat', async () => ({ value: statResult }));
 
   const result = await $.tool.call({
-    tool: 'mcp__awrit-chat__awrit_video',
+    tool: 'mcp__lumek-chat__lumek_video',
     path: '/tmp/test-video.mp4',
     caption: 'Android record test',
   });
 
-  expect(capturedArgv).toEqual(['awrit', 'video', '--json', '--', '/tmp/test-video.mp4']);
+  expect(capturedArgv).toEqual(['lumek', 'video', '--json', '--', '/tmp/test-video.mp4']);
   expect(result.deny).toBeUndefined();
   expect(result.result).toContain('Video loaded (1280x720, 50 frames, 5s).');
-  expect(result.result).toContain(`awrit-video:{"id":"${VALID_RECEIPT.id}"`);
+  expect(result.result).toContain(`lumek-video:{"id":"${VALID_RECEIPT.id}"`);
   expect(result.result).toContain('"caption":"Android record test"');
 });
 
-test('awrit_video tool rejects flags, urls, control characters, and unexpected args', async ($) => {
+test('lumek_video tool rejects flags, urls, control characters, and unexpected args', async ($) => {
   const flagRes = await $.tool.call({
-    tool: 'mcp__awrit-chat__awrit_video',
+    tool: 'mcp__lumek-chat__lumek_video',
     path: '--flag',
   });
   expect(flagRes.deny).toContain('flags not allowed');
 
   const urlRes = await $.tool.call({
-    tool: 'mcp__awrit-chat__awrit_video',
+    tool: 'mcp__lumek-chat__lumek_video',
     path: 'https://example.com/v.mp4',
   });
   expect(urlRes.deny).toContain('URLs not allowed');
 
   const relRes = await $.tool.call({
-    tool: 'mcp__awrit-chat__awrit_video',
+    tool: 'mcp__lumek-chat__lumek_video',
     path: 'rel/video.mp4',
   });
   expect(relRes.deny).toContain('must be an absolute path');
 
   const ctrlRes = await $.tool.call({
-    tool: 'mcp__awrit-chat__awrit_video',
+    tool: 'mcp__lumek-chat__lumek_video',
     path: '/tmp/\x1b/video.mp4',
   });
   expect(ctrlRes.deny).toContain('control characters not allowed');
 
   const unexpRes = await $.tool.call({
-    tool: 'mcp__awrit-chat__awrit_video',
+    tool: 'mcp__lumek-chat__lumek_video',
     path: '/tmp/v.mp4',
     extra_bad_field: 123,
   });
   expect(unexpRes.deny).toContain('Unexpected argument');
 });
 
-test('awrit_video tool handles CLI failure', async ($, on) => {
+test('lumek_video tool handles CLI failure', async ($, on) => {
   const runFail: ProcessRunResult = {
     exitCode: 1,
     stdout: JSON.stringify({ error: 'ffmpeg missing' }),
@@ -176,13 +176,13 @@ test('awrit_video tool handles CLI failure', async ($, on) => {
   on('process.run', async () => ({ value: runFail }));
 
   const failRes = await $.tool.call({
-    tool: 'mcp__awrit-chat__awrit_video',
+    tool: 'mcp__lumek-chat__lumek_video',
     path: '/tmp/v.mp4',
   });
-  expect(failRes.deny).toContain('awrit video failed (exit code 1): ffmpeg missing');
+  expect(failRes.deny).toContain('lumek video failed (exit code 1): ffmpeg missing');
 });
 
-test('awrit_video tool handles missing poster stat', async ($, on) => {
+test('lumek_video tool handles missing poster stat', async ($, on) => {
   const runOk: ProcessRunResult = {
     exitCode: 0,
     stdout: JSON.stringify(VALID_RECEIPT),
@@ -196,13 +196,13 @@ test('awrit_video tool handles missing poster stat', async ($, on) => {
   });
 
   const statRes = await $.tool.call({
-    tool: 'mcp__awrit-chat__awrit_video',
+    tool: 'mcp__lumek-chat__lumek_video',
     path: '/tmp/v.mp4',
   });
   expect(statRes.deny).toContain('Cannot verify video poster frame');
 });
 
-test('awrit-video slash command parses arguments and runs process', async ($, on) => {
+test('lumek-video slash command parses arguments and runs process', async ($, on) => {
   const runOk: ProcessRunResult = {
     exitCode: 0,
     stdout: JSON.stringify(VALID_RECEIPT),
@@ -215,34 +215,34 @@ test('awrit-video slash command parses arguments and runs process', async ($, on
   on('fs.stat', async () => ({ value: statResult }));
 
   const empty = await $.command.run({
-    command: 'awrit-video',
+    command: 'lumek-video',
     args: '',
     origin: { kind: 'composer' },
     presentation: { isFullscreen: true, columns: 120 },
   });
-  expect(empty.text).toContain('Usage: /awrit-video PATH [caption]');
+  expect(empty.text).toContain('Usage: /lumek-video PATH [caption]');
 
   const res = await $.command.run({
-    command: 'awrit-video',
+    command: 'lumek-video',
     args: '"/tmp/test-video.mp4" Recorded screen',
     origin: { kind: 'composer' },
     presentation: { isFullscreen: true, columns: 120 },
   });
   expect(res.text).toContain('Video loaded (1280x720, 50 frames, 5s):');
-  expect(res.text).toContain(`awrit-video:{"id":"${VALID_RECEIPT.id}"`);
+  expect(res.text).toContain(`lumek-video:{"id":"${VALID_RECEIPT.id}"`);
   expect(res.text).toContain('"caption":"Recorded screen"');
 });
 
 test('renders ToolResult with Image and full player controls', async ($, _on) => {
-  const marker = `awrit-video:${JSON.stringify(VALID_RECEIPT)}`;
+  const marker = `lumek-video:${JSON.stringify(VALID_RECEIPT)}`;
   const ui = await $.ui.mount({
-    plugin: 'awrit-chat',
+    plugin: 'lumek-chat',
     surface: 'terminal',
     component: 'ToolResult',
     requestId: 'req-vid-1',
     props: {
       tool_use_id: 'tu-vid-1',
-      tool: 'mcp__awrit-chat__awrit_video',
+      tool: 'mcp__lumek-chat__lumek_video',
       output: `Video summary:\n${marker}`,
       isErrored: false,
     },
@@ -295,15 +295,15 @@ test('playback controls: seek blits target frame and pause cancels clock', async
     return { value: res };
   });
 
-  const marker = `awrit-video:${JSON.stringify(VALID_RECEIPT)}`;
+  const marker = `lumek-video:${JSON.stringify(VALID_RECEIPT)}`;
   const ui = await $.ui.mount({
-    plugin: 'awrit-chat',
+    plugin: 'lumek-chat',
     surface: 'terminal',
     component: 'ToolResult',
     requestId: 'req-playback-1',
     props: {
       tool_use_id: 'tu-playback-1',
-      tool: 'mcp__awrit-chat__awrit_video',
+      tool: 'mcp__lumek-chat__lumek_video',
       output: marker,
       isErrored: false,
     },
@@ -329,14 +329,14 @@ test('playback controls: seek blits target frame and pause cancels clock', async
 
 test('timeline segments do not invert a whole block on hover', async ($) => {
   const ui = await $.ui.mount({
-    plugin: 'awrit-chat',
+    plugin: 'lumek-chat',
     surface: 'terminal',
     component: 'ToolResult',
     requestId: 'req-hover-1',
     props: {
       tool_use_id: 'tu-hover-1',
-      tool: 'mcp__awrit-chat__awrit_video',
-      output: `awrit-video:${JSON.stringify(VALID_RECEIPT)}`,
+      tool: 'mcp__lumek-chat__lumek_video',
+      output: `lumek-video:${JSON.stringify(VALID_RECEIPT)}`,
       isErrored: false,
     },
     viewport: { columns: 100, rows: 40 },
@@ -360,15 +360,15 @@ test('handles blit deny safely by pausing without crash', async ($, on) => {
     return { value: { deny: 'surface shm exhausted' } };
   });
 
-  const marker = `awrit-video:${JSON.stringify(VALID_RECEIPT)}`;
+  const marker = `lumek-video:${JSON.stringify(VALID_RECEIPT)}`;
   const ui = await $.ui.mount({
-    plugin: 'awrit-chat',
+    plugin: 'lumek-chat',
     surface: 'terminal',
     component: 'ToolResult',
     requestId: 'req-deny-1',
     props: {
       tool_use_id: 'tu-deny-1',
-      tool: 'mcp__awrit-chat__awrit_video',
+      tool: 'mcp__lumek-chat__lumek_video',
       output: marker,
       isErrored: false,
     },
@@ -383,15 +383,15 @@ test('handles blit deny safely by pausing without crash', async ($, on) => {
 });
 
 test('pauses playback when scrolled offscreen (onScreen: null)', async ($, _on) => {
-  const marker = `awrit-video:${JSON.stringify(VALID_RECEIPT)}`;
+  const marker = `lumek-video:${JSON.stringify(VALID_RECEIPT)}`;
   const ui = await $.ui.mount({
-    plugin: 'awrit-chat',
+    plugin: 'lumek-chat',
     surface: 'terminal',
     component: 'ToolResult',
     requestId: 'req-offscreen-1',
     props: {
       tool_use_id: 'tu-offscreen-1',
-      tool: 'mcp__awrit-chat__awrit_video',
+      tool: 'mcp__lumek-chat__lumek_video',
       output: marker,
       isErrored: false,
       onScreen: null,
@@ -405,15 +405,15 @@ test('pauses playback when scrolled offscreen (onScreen: null)', async ($, _on) 
 
 test('session.end cancels active player state', async ($, on) => {
   on('classic.SessionEnd', async () => ({}));
-  const marker = `awrit-video:${JSON.stringify(VALID_RECEIPT)}`;
+  const marker = `lumek-video:${JSON.stringify(VALID_RECEIPT)}`;
   await $.ui.mount({
-    plugin: 'awrit-chat',
+    plugin: 'lumek-chat',
     surface: 'terminal',
     component: 'ToolResult',
     requestId: 'req-end-1',
     props: {
       tool_use_id: 'tu-end-1',
-      tool: 'mcp__awrit-chat__awrit_video',
+      tool: 'mcp__lumek-chat__lumek_video',
       output: marker,
       isErrored: false,
     },
@@ -445,19 +445,19 @@ test('mock.clock drives delayed autoplay and advancing frames', async ($, on) =>
   on('fs.stat', async () => ({ value: statResult }));
 
   const toolRes = await $.tool.call({
-    tool: 'mcp__awrit-chat__awrit_video',
+    tool: 'mcp__lumek-chat__lumek_video',
     path: '/tmp/test-video.mp4',
   });
-  expect(toolRes.result).toContain('awrit-video:');
+  expect(toolRes.result).toContain('lumek-video:');
 
   const ui = await $.ui.mount({
-    plugin: 'awrit-chat',
+    plugin: 'lumek-chat',
     surface: 'terminal',
     component: 'ToolResult',
     requestId: 'req-fresh-autoplay',
     props: {
       tool_use_id: 'tu-autoplay-1',
-      tool: 'mcp__awrit-chat__awrit_video',
+      tool: 'mcp__lumek-chat__lumek_video',
       output: toolRes.result,
       isErrored: false,
     },
@@ -494,11 +494,11 @@ test('seeking during playback keeps advancing and pause still stops it', async (
     return { value: {} };
   });
   const ui = await $.ui.mount({
-    plugin: 'awrit-chat', surface: 'terminal', component: 'ToolResult',
+    plugin: 'lumek-chat', surface: 'terminal', component: 'ToolResult',
     requestId: 'req-seek-playing',
     props: {
-      tool_use_id: 'tu-seek-playing', tool: 'mcp__awrit-chat__awrit_video',
-      output: `awrit-video:${JSON.stringify(VALID_RECEIPT)}`, isErrored: false,
+      tool_use_id: 'tu-seek-playing', tool: 'mcp__lumek-chat__lumek_video',
+      output: `lumek-video:${JSON.stringify(VALID_RECEIPT)}`, isErrored: false,
     },
     viewport: { columns: 100, rows: 40 },
   });
@@ -538,9 +538,9 @@ test('seek waits for pending playback and does not steal a newly active player',
     return { value: {} };
   });
   const mount = (id: string) => $.ui.mount({
-    plugin: 'awrit-chat', surface: 'terminal', component: 'ToolResult', requestId: id,
-    props: { tool_use_id: id, tool: 'mcp__awrit-chat__awrit_video',
-      output: `awrit-video:${JSON.stringify(VALID_RECEIPT)}`, isErrored: false },
+    plugin: 'lumek-chat', surface: 'terminal', component: 'ToolResult', requestId: id,
+    props: { tool_use_id: id, tool: 'mcp__lumek-chat__lumek_video',
+      output: `lumek-video:${JSON.stringify(VALID_RECEIPT)}`, isErrored: false },
     viewport: { columns: 100, rows: 40 },
   });
   const a = await mount('req-race-a');
@@ -576,10 +576,10 @@ test('pause during a pending seek prevents playback from resuming', async ($, on
     return { value: {} };
   });
   const ui = await $.ui.mount({
-    plugin: 'awrit-chat', surface: 'terminal', component: 'ToolResult',
+    plugin: 'lumek-chat', surface: 'terminal', component: 'ToolResult',
     requestId: 'req-pending-seek',
-    props: { tool_use_id: 'tu-pending-seek', tool: 'mcp__awrit-chat__awrit_video',
-      output: `awrit-video:${JSON.stringify(VALID_RECEIPT)}`, isErrored: false },
+    props: { tool_use_id: 'tu-pending-seek', tool: 'mcp__lumek-chat__lumek_video',
+      output: `lumek-video:${JSON.stringify(VALID_RECEIPT)}`, isErrored: false },
     viewport: { columns: 100, rows: 40 },
   });
   await ui.press({ key: 'video-play-req-pending-seek' });
@@ -612,9 +612,9 @@ test('media card has a clickable track with start and end instead of percentage 
     return { value: {} };
   });
   const ui = await $.ui.mount({
-    plugin: 'awrit-chat', surface: 'terminal', component: 'ToolResult', requestId: 'req-track',
-    props: { tool_use_id: 'tu-track', tool: 'mcp__awrit-chat__awrit_video',
-      output: `awrit-video:${JSON.stringify(VALID_RECEIPT)}`, isErrored: false },
+    plugin: 'lumek-chat', surface: 'terminal', component: 'ToolResult', requestId: 'req-track',
+    props: { tool_use_id: 'tu-track', tool: 'mcp__lumek-chat__lumek_video',
+      output: `lumek-video:${JSON.stringify(VALID_RECEIPT)}`, isErrored: false },
     viewport: { columns: 100, rows: 40 },
   });
   const text = JSON.stringify(await ui.drawn());
@@ -632,15 +632,15 @@ test('bounds old player states when capacity exceeded', async ($, _on) => {
     const id = `vid-0123456789abcdef0123456${i % 10}`;
     const dir = `/appdata/video-previews/${id}`;
     const poster = `${dir}/f00001.png`;
-    const marker = `awrit-video:${JSON.stringify({ ...VALID_RECEIPT, id, dir, poster })}`;
+    const marker = `lumek-video:${JSON.stringify({ ...VALID_RECEIPT, id, dir, poster })}`;
     await $.ui.mount({
-      plugin: 'awrit-chat',
+      plugin: 'lumek-chat',
       surface: 'terminal',
       component: 'ToolResult',
       requestId: `req-bound-${i}`,
       props: {
         tool_use_id: `tu-bound-${i}`,
-        tool: 'mcp__awrit-chat__awrit_video',
+        tool: 'mcp__lumek-chat__lumek_video',
         output: marker,
         isErrored: false,
       },
@@ -649,13 +649,13 @@ test('bounds old player states when capacity exceeded', async ($, _on) => {
   }
 });
 
-test('awrit_video carries LLM text and layout; wide puts text left of the video, narrow and stacked do not', async ($, on) => {
+test('lumek_video carries LLM text and layout; wide puts text left of the video, narrow and stacked do not', async ($, on) => {
   on('process.run', async () => ({
     value: { exitCode: 0, stdout: JSON.stringify(VALID_RECEIPT), stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
   }));
   on('fs.stat', async () => ({ value: { kind: 'file', size: 1024, mtimeMs: 2000, isLink: false } }));
   const call = (extra: Record<string, unknown>) =>
-    $.tool.call({ tool: 'mcp__awrit-chat__awrit_video', path: '/tmp/test-video.mp4', ...extra } as never);
+    $.tool.call({ tool: 'mcp__lumek-chat__lumek_video', path: '/tmp/test-video.mp4', ...extra } as never);
 
   expect((await call({ layout: 'diagonal' })).deny).toBe('Invalid layout');
   expect((await call({ text: 42 })).deny).toBe('Invalid text');
@@ -663,14 +663,14 @@ test('awrit_video carries LLM text and layout; wide puts text left of the video,
 
   const ok = await call({ text: 'Login now works.\n\n- fixed token refresh', changes: ['Token refresh'], layout: 'side' });
   expect(ok.deny).toBeUndefined();
-  expect(ok.result).toContain('awrit-view:');
+  expect(ok.result).toContain('lumek-view:');
 
   const render = async (columns: number, result: string) => {
     const ui = await $.ui.mount({
-      plugin: 'awrit-chat',
+      plugin: 'lumek-chat',
       surface: 'terminal',
       component: 'ToolResult',
-      props: { tool_use_id: `tu-${columns}`, tool: 'mcp__awrit-chat__awrit_video', isErrored: false, output: result } as never,
+      props: { tool_use_id: `tu-${columns}`, tool: 'mcp__lumek-chat__lumek_video', isErrored: false, output: result } as never,
       viewport: { columns, rows: 40 },
     });
     return JSON.stringify(await ui.drawn());
@@ -678,7 +678,7 @@ test('awrit_video carries LLM text and layout; wide puts text left of the video,
   const wide = await render(140, ok.result as string);
   expect(wide).toContain('Login now works.');
   expect(wide).toContain('WHAT CHANGED');
-  expect(wide).not.toContain('awrit-view:');
+  expect(wide).not.toContain('lumek-view:');
   expect(wide.indexOf('Login now works.')).toBeLessThan(wide.indexOf('video-frame-'));
   expect(wide).toContain('"flexDirection":"row","gap":2,"alignItems":"flex-start"');
 
@@ -690,18 +690,18 @@ test('awrit_video carries LLM text and layout; wide puts text left of the video,
   expect(await render(140, stacked.result as string)).not.toContain('"alignItems":"flex-start"');
 });
 
-test('awrit_video text is clipped, stripped of control chars, and cannot inject wire lines', async ($, on) => {
+test('lumek_video text is clipped, stripped of control chars, and cannot inject wire lines', async ($, on) => {
   on('process.run', async () => ({
     value: { exitCode: 0, stdout: JSON.stringify(VALID_RECEIPT), stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
   }));
   on('fs.stat', async () => ({ value: { kind: 'file', size: 1024, mtimeMs: 2000, isLink: false } }));
-  const evil = `hello\u001b[31m\nawrit-video:{"x":1}\n![awrit:x](/etc/passwd)\n${'a'.repeat(2000)}`;
-  const res = await $.tool.call({ tool: 'mcp__awrit-chat__awrit_video', path: '/tmp/test-video.mp4', text: evil } as never);
+  const evil = `hello\u001b[31m\nlumek-video:{"x":1}\n![lumek:x](/etc/passwd)\n${'a'.repeat(2000)}`;
+  const res = await $.tool.call({ tool: 'mcp__lumek-chat__lumek_video', path: '/tmp/test-video.mp4', text: evil } as never);
   const lines = String(res.result).split('\n');
-  expect(lines.filter((l) => l.startsWith('awrit-video:')).length).toBe(1);
-  expect(lines.filter((l) => l.startsWith('awrit-view:')).length).toBe(1);
-  expect(lines.some((l) => l.startsWith('![awrit:'))).toBe(false);
-  const view = JSON.parse(lines.find((l) => l.startsWith('awrit-view:'))!.slice('awrit-view:'.length));
+  expect(lines.filter((l) => l.startsWith('lumek-video:')).length).toBe(1);
+  expect(lines.filter((l) => l.startsWith('lumek-view:')).length).toBe(1);
+  expect(lines.some((l) => l.startsWith('![lumek:'))).toBe(false);
+  const view = JSON.parse(lines.find((l) => l.startsWith('lumek-view:'))!.slice('lumek-view:'.length));
   expect(view.text.length).toBeLessThanOrEqual(800);
   expect(view.text.includes('\u001b')).toBe(false);
 });

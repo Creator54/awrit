@@ -240,8 +240,8 @@ function recoveryPage(
     <h1>${escapeHtml(title)}</h1>
     <p>${escapeHtml(message)}</p>
     <div class="actions">
-      <button class="primary" id="awrit-retry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>Retry</button>
-      <button id="awrit-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5"/></svg>Back</button>
+      <button class="primary" id="lumek-retry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>Retry</button>
+      <button id="lumek-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5"/></svg>Back</button>
     </div>
     <details><summary>Details</summary>
       ${failedUrl.startsWith('data:') ? '' : `<p class="url">${escapeHtml(failedUrl)}</p>`}
@@ -252,13 +252,13 @@ function recoveryPage(
     (function () {
       var url = ${scriptString(failedUrl)};
       function goBack() {
-        if (window.awrit && window.awrit.goBack) window.awrit.goBack();
+        if (window.lumek && window.lumek.goBack) window.lumek.goBack();
       }
-      var back = document.getElementById('awrit-back');
-      var retryButton = document.getElementById('awrit-retry');
+      var back = document.getElementById('lumek-back');
+      var retryButton = document.getElementById('lumek-retry');
       back.onclick = goBack;
       retryButton.onclick = function () {
-        if (window.awrit && window.awrit.retry) window.awrit.retry();
+        if (window.lumek && window.lumek.retry) window.lumek.retry();
         else location.href = url;
       };
       document.addEventListener('keydown', function (e) {

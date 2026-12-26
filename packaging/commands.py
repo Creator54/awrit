@@ -37,7 +37,7 @@ def build(destination, node, electron):
         raise ValueError(f'Refusing to overwrite: {destination}')
     subprocess.run(['sh', str(ROOT / 'packaging/build-native.sh')], check=True)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='.awrit-build-', dir=destination.parent) as temporary:
+    with tempfile.TemporaryDirectory(prefix='.lumek-build-', dir=destination.parent) as temporary:
         staged = pathlib.Path(temporary) / 'payload'
         subprocess.run(['bun', str(ROOT / 'packaging/build.ts'), str(staged), node, electron], check=True, cwd=ROOT)
         subprocess.run([sys.executable, str(ROOT / 'packaging/verify.py'), str(staged), '--record'], check=True)
@@ -59,7 +59,7 @@ def main(args):
         artifact, *extra = args
         artifact = pathlib.Path(artifact).absolute()
         if artifact.is_dir():
-            artifact = artifact / 'bin/awrit'
+            artifact = artifact / 'bin/lumek'
         if not artifact.is_file() or not os.access(artifact, os.X_OK):
             raise ValueError(f'Artifact is missing or not executable: {artifact}')
         if command == 'run':

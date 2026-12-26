@@ -81,7 +81,7 @@ export function resolveElectronFromLauncher(launcherPath?: string): {
   ldLibraryPath?: string;
 } {
   const candidate =
-    launcherPath ?? process.env.AWRIT_LAUNCHER ?? path.resolve(process.cwd(), 'result/bin/awrit');
+    launcherPath ?? process.env.LUMEK_LAUNCHER ?? path.resolve(process.cwd(), 'result/bin/lumek');
   if (!fs.existsSync(candidate)) return {};
   try {
     const content = fs.readFileSync(candidate, 'utf8');
@@ -220,7 +220,7 @@ export async function captureSnapshot(
 
   const childEnv: NodeJS.ProcessEnv = {
     ...process.env,
-    AWRIT_CAPTURE_CHILD: '1',
+    LUMEK_CAPTURE_CHILD: '1',
     ...(defaultLdLib && !process.env.LD_LIBRARY_PATH ? { LD_LIBRARY_PATH: defaultLdLib } : {}),
     ...options.env,
   };

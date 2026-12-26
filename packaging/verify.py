@@ -27,9 +27,9 @@ def verify(root):
     manifest = json.loads((root / 'manifest.json').read_text())
     if inventory(root) != manifest['files']:
         raise ValueError('Artifact contents differ from manifest')
-    app = root / 'lib/awrit'
-    for name in ['bin/awrit', 'lib/awrit/dist/browserOwner/main.js',
-                 'lib/awrit/dist/terminal/main.js', 'lib/awrit/runtime/node/bin/node']:
+    app = root / 'lib/lumek'
+    for name in ['bin/lumek', 'lib/lumek/dist/browserOwner/main.js',
+                 'lib/lumek/dist/terminal/main.js', 'lib/lumek/runtime/node/bin/node']:
         if not (root / name).is_file():
             raise ValueError(f'Missing required file: {name}')
     binaries = list((app / 'node_modules/awrit-native-rs').glob('*.node'))

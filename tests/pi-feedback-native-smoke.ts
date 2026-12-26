@@ -95,7 +95,7 @@ if (isWorker) {
   const extDir = path.join(agentDir, 'extensions');
   fs.mkdirSync(extDir, { recursive: true });
 
-  const extScriptPath = path.join(extDir, 'awrit-pi.ts');
+  const extScriptPath = path.join(extDir, 'lumek-pi.ts');
   fs.writeFileSync(extScriptPath, PI_EXTENSION_SCRIPT, 'utf8');
 
   const resourceLoader = new DefaultResourceLoader({
@@ -165,7 +165,7 @@ if (isWorker) {
   await new Promise(() => {});
 } else {
   // Parent: owns the socket and drives the worker.
-  const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'awrit-pi-smoke-'));
+  const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'lumek-pi-smoke-'));
   const socketPath = path.join(tmpBase, 'ipc.sock');
 
   interface ConnectedClient {
@@ -238,8 +238,8 @@ if (isWorker) {
         HOME: homeDir,
         PI_CODING_AGENT_DIR: agentDir,
         KITTY_WINDOW_ID: windowId,
-        AWRIT_IPC_SOCKET: socketPath,
-        AWRIT_TRACE_FEEDBACK: path.join(tmpBase, 'trace-' + windowId + '.jsonl'),
+        LUMEK_IPC_SOCKET: socketPath,
+        LUMEK_TRACE_FEEDBACK: path.join(tmpBase, 'trace-' + windowId + '.jsonl'),
         PI_SDK_PATH: sdkPath,
       },
       stdio: ['pipe', 'pipe', 'pipe'],

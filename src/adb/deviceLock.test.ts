@@ -14,7 +14,7 @@ describe('device lock', () => {
 
   beforeEach(() => {
     origXdg = process.env.XDG_DATA_HOME;
-    tmpDir = path.join(os.tmpdir(), `awrit-devlock-test-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    tmpDir = path.join(os.tmpdir(), `lumek-devlock-test-${Date.now()}-${Math.random().toString(36).slice(2)}`);
     mkdirSync(tmpDir, { recursive: true });
     process.env.XDG_DATA_HOME = tmpDir;
   });
@@ -79,7 +79,7 @@ describe('device lock', () => {
 
   it('returns false when lock path is a directory (fail path)', () => {
     const dev = `dev-${Date.now()}-3`;
-    const lockPath = path.join(tmpDir, 'awrit', 'locks', `${dev}.lock`);
+    const lockPath = path.join(tmpDir, 'lumek', 'locks', `${dev}.lock`);
     mkdirSync(lockPath, { recursive: true });
 
     const acq = acquireDeviceLock(dev);
@@ -100,7 +100,7 @@ describe('device lock', () => {
       }
     }
 
-    const lockPath = path.join(tmpDir, 'awrit', 'locks', `${dev}.lock`);
+    const lockPath = path.join(tmpDir, 'lumek', 'locks', `${dev}.lock`);
     mkdirSync(path.dirname(lockPath), { recursive: true });
     writeFileSync(lockPath, `${deadPid}:deadtoken\n`);
 
